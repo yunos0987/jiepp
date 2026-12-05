@@ -2,7 +2,7 @@
 
 1.0.0 以降の変更を記録します。0.8.0 以前は GitHub Releases（https://github.com/yunos0987/jiepp/releases）を参照してください。
 
-## Unreleased
+## 1.6.1 (2026-12-05)
 
 ### 不具合の修正 / Bug fixes
 
