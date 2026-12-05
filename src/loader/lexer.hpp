@@ -86,7 +86,12 @@ bool iec3_may_join(std::string_view before_left, std::string_view left, char rig
 // either side of the '#' of an IEC typed literal (`16 #`, `# FF`, `T #`,
 // `# 1s`; the lexer reads such a literal as several tokens) counts as one
 // token (Token::ANY).
-std::optional<int> iec3_pasted_token_type(std::string_view left, std::string_view right);
+// `ident`, if not null: on entry, true when the caller knows that `left` is
+// identifier characters only (it is then not scanned); on return, whether
+// the pasted text is identifier characters only (false when the result is
+// nullopt).
+std::optional<int> iec3_pasted_token_type(std::string_view left, std::string_view right,
+                                          bool* ident = nullptr);
 
 // True iff `s` is exactly one identifier as tokenize() lexes it:
 // [A-Za-z_][A-Za-z0-9_]* (ASCII only, like IEC 61131-3 identifiers).

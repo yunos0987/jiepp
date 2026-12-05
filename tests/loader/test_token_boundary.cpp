@@ -157,3 +157,30 @@ TEST_F(TokenBoundaryTest, PastedTokenType) {
     EXPECT_EQ(std::nullopt, iec3_pasted_token_type("{", "x"));
     EXPECT_TRUE(empty());
 }
+
+// The `ident` argument: whether the pasted text is identifier characters
+// only, and a left operand the caller knows to be so.
+TEST_F(TokenBoundaryTest, PastedTokenTypeIdent) {
+    const auto paste = [](std::string_view l, std::string_view r, bool known) {
+        bool ident = known;
+        const auto type = iec3_pasted_token_type(l, r, &ident);
+        return std::pair{type, ident};
+    };
+    using R = std::pair<std::optional<int>, bool>;
+    // Identifier characters on both sides.
+    EXPECT_EQ(R(Token::ANY, true), paste("ab", "c1", false));
+    EXPECT_EQ(R(Token::ANY, true), paste("ab", "c1", true));
+    EXPECT_EQ(R(Token::ANY, true), paste("1", "x", false));
+    // One token, but not identifier characters only.
+    EXPECT_EQ(R(Token::ANY, false), paste("ab", "#", false));
+    EXPECT_EQ(R(Token::ANY, false), paste("ab", "#", true));
+    EXPECT_EQ(R(Token::ANY, false), paste("ab#", "x", false));
+    EXPECT_EQ(R(Token::ANY, false), paste("1.5", "e3", false));
+    EXPECT_EQ(R(Token::ANY, false), paste(":", "=", false));
+    // Not one token: never reported as identifier characters.
+    EXPECT_EQ(R(std::nullopt, false), paste("ab#x", "y", false));
+    EXPECT_EQ(R(std::nullopt, false), paste("ab", ".", true));
+    EXPECT_EQ(R(std::nullopt, false), paste("ab", "", true));
+    EXPECT_EQ(R(std::nullopt, false), paste("", "b", false));
+    EXPECT_TRUE(empty());
+}

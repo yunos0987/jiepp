@@ -646,4 +646,83 @@ TEST_F(SubstCostTest, RepeatedStringize_TimingGuard) {
         EXPECT_LT(secs, 3.0) << "@__VA_ARGS__ x" << kK << " took " << secs << "s";
     }
 }
+
+// A chain of 80000 pastes onto one identifier: the growing left operand must
+// not be scanned again by every paste.
+// Pre-fix: 9.7 s (b675b48 Release build, jiepp.exe).
+TEST_F(SubstCostTest, PasteChain_TimingGuard) {
+    constexpr int kN = 80000;
+    {
+        auto [out, secs] = timed_pp("{#define M a" + repeat("@@a", kN - 1) + "}M;");
+        EXPECT_EQ(std::string(kN, 'a') + ";", out);
+        EXPECT_LT(secs, 3.0) << "object macro, " << kN << " pastes took " << secs << "s";
+    }
+    {
+        auto [out, secs] = timed_pp("{#define P(x) x" + repeat("@@x", kN - 1) + "}P(b);");
+        EXPECT_EQ(std::string(kN, 'b') + ";", out);
+        EXPECT_LT(secs, 3.0) << "parameter, " << kN << " pastes took " << secs << "s";
+    }
+    EXPECT_TRUE(empty());
+}
+
+// 80000 `//` comments at the start, and at the end, of the argument of a
+// call that is itself an argument: the edges of the argument must not be
+// found again for every comment.
+// Pre-fix: 11.7 s for the leading form (b675b48 Release build, jiepp.exe).
+TEST_F(SubstCostTest, EdgeLineCommentsOfNestedCall_TimingGuard) {
+    constexpr int kN = 80000;
+    const std::string defs = "{#define F(x) x}{#define G(x) x}";
+    const std::string comments = repeat("//c\n", kN);
+    // The kN + 1 line breaks after `1` are compacted into one line marker.
+    const std::string expected = "1\n(*{#:" + std::to_string(kN + 1) + "}*)\n;";
+    {
+        auto [out, secs] = timed_pp(defs + "F(G(\n" + comments + "1));");
+        EXPECT_EQ(expected, out);
+        EXPECT_LT(secs, 3.0) << "leading, " << kN << " comments took " << secs << "s";
+    }
+    {
+        auto [out, secs] = timed_pp(defs + "F(G(1\n" + comments + "));");
+        EXPECT_EQ(expected, out);
+        EXPECT_LT(secs, 3.0) << "trailing, " << kN << " comments took " << secs << "s";
+    }
+    EXPECT_TRUE(empty());
+}
 #endif
+
+// ---- Output of the two cases above (every build) ----
+//
+// These pin the output and diagnostics of the b675b48 build and pass both
+// before and after the change.
+
+// The result of a paste is known to be identifier characters only
+// (Token::pasted_ident) just as long as that is true: after a paste that
+// adds another character, the next paste is checked in full again.
+TEST_F(SubstCostTest, PasteChainOutput_Guard) {
+    EXPECT_EQ("[abc]", pp("{#define M a@@b@@c}[M]"));
+    EXPECT_EQ("[ab#x]", pp("{#define M a@@b@@#@@x}[M]"));
+    EXPECT_EQ("[ab]", pp("{#define P(x) a@@x@@b}[P()]"));
+    EXPECT_EQ("[ab1 2c]", pp("{#define P(x) a@@b@@x@@c}[P(1 2)]"));
+    EXPECT_TRUE(empty());
+    // `ab#x` is not identifier characters only, and `ab#xy` is not one token.
+    EXPECT_THROW(pp("{#define M a@@b@@#@@x@@y}[M]"), Issue::Exception);
+    EXPECT_EQ("PP32: Invalid token pasting (@@); 'ab#x @@ y'", diags().at(0));
+    EXPECT_THROW(pp("{#define P(x,y) x@@y@@x@@#@@y@@y}[P(a,b)]"), Issue::Exception);
+    EXPECT_EQ("PP32: Invalid token pasting (@@); 'aba#b @@ b'", diags().at(0));
+    EXPECT_THROW(pp("{#define M a@@b@@.}[M]"), Issue::Exception);
+    EXPECT_EQ("PP32: Invalid token pasting (@@); 'ab @@ .'", diags().at(0));
+}
+
+// Edge `//` comments of a nested call's arguments are dropped with their
+// line breaks; one inside an argument is kept. More than one argument, and
+// more than one call, so each argument's own edges are used.
+TEST_F(SubstCostTest, EdgeLineCommentsOfNestedCallOutput_Guard) {
+    const std::string one = "{#define F(x) [x]}{#define G(x) <x>}";
+    const std::string two = "{#define F(x) [x]}{#define G(x,y) <x|y>}";
+    EXPECT_EQ(pp(one + "F(G(\n\n\n1\n\n))\nend"), pp(one + "F(G(\n//a\n//b\n1\n//c\n))\nend"));
+    EXPECT_EQ(pp(two + "F(G(\n\n1\n\n,\n\n2 //d\n3\n\n))\nend"),
+              pp(two + "F(G(\n//a\n1\n//b\n,\n//c\n2 //d\n3\n//e\n))\nend"));
+    EXPECT_EQ(pp(two + "F(G(\n\n\n,\n\n))\nend"), pp(two + "F(G(\n//a\n//b\n,\n//c\n))\nend"));
+    EXPECT_EQ(pp(one + "F(G(\n\n1 //m\n2\n\n) G(\n\n3))\nend"),
+              pp(one + "F(G(\n//a\n1 //m\n2\n//c\n) G(\n//d\n3))\nend"));
+    EXPECT_TRUE(empty());
+}

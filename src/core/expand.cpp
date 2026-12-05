@@ -1331,12 +1331,21 @@ std::vector<Token>& expand(const std::vector<Token>& its, std::vector<Token>& ot
                     // the arguments recorded in counted_line_comments are
                     // still there (see the zero-args check below).
                     auto drop_counted_edge_comments = [&] {
+                        // The edges of an argument are found once, not once
+                        // per comment in it (the comments are recorded in
+                        // argument order).
+                        std::size_t edges_of = std::string::npos;
+                        std::size_t lead = 0;
+                        std::size_t last = 0;
                         for (const auto& c : counted_line_comments) {
                             const auto& p = params[c.param];
-                            std::size_t lead = 0;
-                            while (lead < p.size() && (p[lead].type & Token::MASK_WS)) ++lead;
-                            std::size_t last = p.size();
-                            while (last > lead && (p[last - 1].type & Token::MASK_WS)) --last;
+                            if (c.param != edges_of) {
+                                edges_of = c.param;
+                                lead = 0;
+                                while (lead < p.size() && (p[lead].type & Token::MASK_WS)) ++lead;
+                                last = p.size();
+                                while (last > lead && (p[last - 1].type & Token::MASK_WS)) --last;
+                            }
                             if (c.pos < lead || c.pos >= last) {
                                 sum_num_of_lines -= p[c.pos].num_of_lines;
                                 if (p[c.pos].output_only_lines)
