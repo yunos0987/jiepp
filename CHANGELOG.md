@@ -2,6 +2,12 @@
 
 1.0.0 以降の変更を記録します。0.8.0 以前は GitHub Releases（https://github.com/yunos0987/jiepp/releases）を参照してください。
 
+## Unreleased
+
+### ビルドと CI / Build and CI
+
+- Windows の `jiepp.exe` のアイコンを描き直した。IEC 61131-3 のファンクションブロック（入力 1 本・出力 1 本）の中に `{#}` を置いた図（1.6.0 は `{#` とラダー図の a 接点）。`docs/jiepp-icon.svg` も同じ図になる。作り方は変わらない（`tools/make_icon.py`、CONTRIBUTING.md）。Linux のビルドは変わらない
+
 ## 1.6.0 (2026-11-21)
 
 ### 互換性に影響する変更 / Breaking changes
