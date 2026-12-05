@@ -490,13 +490,20 @@ bool iec3_needs_space(std::string_view before, std::string_view after) {
     return is_concat(lex_for_boundary(text), true);
 }
 
-std::optional<int> iec3_pasted_token_type(std::string_view left, std::string_view right) {
+std::optional<int> iec3_pasted_token_type(std::string_view left, std::string_view right,
+                                          bool* ident) {
+    const bool left_is_ident = ident && *ident;
+    if (ident)
+        *ident = false;
     if (left.empty() || right.empty())
         return std::nullopt;
     // Identifiers and numbers: one identifier, or one number ("1" "x" is
     // the number token "1x").
-    if (is_all_ident_cont(left) && is_all_ident_cont(right))
+    if ((left_is_ident || is_all_ident_cont(left)) && is_all_ident_cont(right)) {
+        if (ident)
+            *ident = true;
         return Token::ANY;
+    }
     // The '#' of an IEC typed literal (16#FF, T#1s, INT#5, COLOR#RED): the
     // lexer reads the prefix, the '#' and the value as separate tokens
     // (except a based number such as 16#FF), so a paste on either side of

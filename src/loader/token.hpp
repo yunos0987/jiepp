@@ -178,6 +178,13 @@ struct Token {
     // tokens of the replacement, so stringizing (R2) skips it as a separator
     // candidate. Excluded from operator== like lineno_counted.
     bool        line_filler : 1 = false;
+    // True for the result of a token paste whose text glue_tokens() found to
+    // be identifier characters only. Read only by the next paste onto this
+    // token, which then does not scan the text again (a chain of n pastes
+    // would otherwise scan n^2 / 2 characters). Never a claim about a token
+    // it is not set on. Excluded from operator== like the other bookkeeping
+    // flags.
+    bool        pasted_ident : 1 = false;
     std::string text;
     int         num_of_lines = 0; // number of newlines this token contributes
     // The line of has_src_line.

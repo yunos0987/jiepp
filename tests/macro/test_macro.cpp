@@ -42,8 +42,10 @@ TEST_F(MacroTest, FileEscape) {
 
 TEST_F(MacroTest, Date) {
     auto result = pp("__DATE__");
+    // A one-digit day is padded with a space, not a zero ('Dec  5 2026',
+    // SPEC 12.2): the old pattern [012][0-9] failed on days 1 to 9.
     std::regex pattern(
-        R"('(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ([012][0-9]|30|31) (2[0-9]{3})')");
+        R"('(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( [1-9]|[12][0-9]|30|31) (2[0-9]{3})')");
     EXPECT_TRUE(std::regex_match(result, pattern)) << "unexpected date format: " << result;
     EXPECT_TRUE(empty());
 }

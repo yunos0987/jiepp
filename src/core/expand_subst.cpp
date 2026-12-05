@@ -176,7 +176,10 @@ static void glue_tokens(std::vector<Token>& src, std::vector<Token>& item, Env& 
     auto& prev = src.back();
     auto& next = item.front();
 
-    const std::optional<int> type = iec3_pasted_token_type(prev.text, next.text);
+    // Token::pasted_ident: the text of a chain of pastes is scanned once,
+    // not once per paste.
+    bool ident = prev.pasted_ident;
+    const std::optional<int> type = iec3_pasted_token_type(prev.text, next.text, &ident);
     if (!type) {
         // Report, then keep both operands as separate tokens (gcc/clang).
         // Nothing of prev (text, hide set) changes. ISSUE runs before the
@@ -198,6 +201,7 @@ static void glue_tokens(std::vector<Token>& src, std::vector<Token>& item, Env& 
     prev.type = *type;
     prev.hs = Token::HideSet::intersect(prev.hs, next.hs);
     prev.text += next.text;
+    prev.pasted_ident = ident;
     // A pasted token is not the lexer's own text: its pragma body (if it
     // is a PRAGMA) is re-lexed with every diagnostic reported (A2 / S-02).
     prev.relexed_pragma = false;

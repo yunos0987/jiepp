@@ -6,14 +6,13 @@ The drawing below is the source of truth. This script writes
     docs/jiepp-icon.svg    the vector form (for documents)
     src/jiepp/jiepp.ico    the Windows icon linked into jiepp.exe (jiepp.rc)
 
-The icon shows the directive opener {# above an IEC 61131-3 ladder rung
-with a normally open contact (--| |--). The colors are those of
-docs/jiepp-banner.svg.
+The icon is an IEC 61131-3 function block with one input and one output,
+and the directive braces with the hash, {#}, inside. The colors are those of
+docs/jiepp-banner.svg, and a lighter navy for the body of the block.
 
 Each icon size is drawn separately at 8x and box-filtered down. The 16, 20
 and 24 px images are the hand-drawn pixel grids of HAND_DRAWN instead, since
-the strokes of the drawing merge at those sizes (at 20 and 24 px, the two
-bars of the contact).
+the strokes of the drawing merge at those sizes (the braces and the hash).
 
 Requires Pillow (pip install Pillow). Run from the repository root:
 
@@ -28,6 +27,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 NAVY = "#0f172a"
+CELL = "#1e293b"
 AMBER = "#fbbf24"
 WHITE = "#f8fafc"
 GREEN = "#86efac"
@@ -36,110 +36,115 @@ ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 256]
 SUPERSAMPLE = 8
 VIEW = 64.0
 
-# The {# glyph is drawn at 0.8 scale, shifted to leave room for the rung.
-_GX, _GY, _GS = 6.4, -1.5, 0.8
-
-
-def _g(x, y):
-    return (_GX + _GS * x, _GY + _GS * y)
-
-
-# Each stroke: (color, width in view units, list of segments). A segment is
-# ("L", p0, p1) or ("C", p0, c1, c2, p1); a stroke's segments are contiguous.
-STROKES = [
+# Shapes, drawn in order, in a 64x64 view:
+#   ("rrect", color, (x0, y0, x1, y1), radius)   filled rounded rectangle
+#   ("stroke", color, width, [segments])         round caps and joins
+# A segment is ("L", p0, p1) or ("C", p0, c1, c2, p1); a stroke's segments are
+# contiguous.
+SHAPES = [
+    ("rrect", NAVY, (2, 2, 62, 62), 13),
+    # one input and one output; the block is drawn over their inner ends
+    ("stroke", GREEN, 3.4, [("L", (5, 32), (13, 32))]),
+    ("stroke", GREEN, 3.4, [("L", (51, 32), (59, 32))]),
+    # the block: a white frame 3 wide around the body
+    ("rrect", WHITE, (11.5, 9.5, 52.5, 54.5), 3),
+    ("rrect", CELL, (14.5, 12.5, 49.5, 51.5), 0.5),
     # {
-    (AMBER, 5.5 * _GS, [
-        ("C", _g(27, 13), _g(20.5, 13), _g(20, 17), _g(20, 23)),
-        ("L", _g(20, 23), _g(20, 27.5)),
-        ("C", _g(20, 27.5), _g(20, 30.5), _g(18.5, 32), _g(14.5, 32)),
-        ("C", _g(14.5, 32), _g(18.5, 32), _g(20, 33.5), _g(20, 36.5)),
-        ("L", _g(20, 36.5), _g(20, 41)),
-        ("C", _g(20, 41), _g(20, 47), _g(20.5, 51), _g(27, 51)),
+    ("stroke", WHITE, 3.3, [
+        ("C", (24.7, 21.06), (20.96, 21.06), (20.67, 23.36), (20.67, 26.82)),
+        ("L", (20.67, 26.82), (20.67, 29.41)),
+        ("C", (20.67, 29.41), (20.67, 31.14), (19.8, 32), (17.5, 32)),
+        ("C", (17.5, 32), (19.8, 32), (20.67, 32.86), (20.67, 34.59)),
+        ("L", (20.67, 34.59), (20.67, 37.18)),
+        ("C", (20.67, 37.18), (20.67, 40.64), (20.96, 42.94), (24.7, 42.94)),
+    ]),
+    # }
+    ("stroke", WHITE, 3.3, [
+        ("C", (39.3, 21.06), (43.04, 21.06), (43.33, 23.36), (43.33, 26.82)),
+        ("L", (43.33, 26.82), (43.33, 29.41)),
+        ("C", (43.33, 29.41), (43.33, 31.14), (44.2, 32), (46.5, 32)),
+        ("C", (46.5, 32), (44.2, 32), (43.33, 32.86), (43.33, 34.59)),
+        ("L", (43.33, 34.59), (43.33, 37.18)),
+        ("C", (43.33, 37.18), (43.33, 40.64), (43.04, 42.94), (39.3, 42.94)),
     ]),
     # #
-    (WHITE, 5.0 * _GS, [("L", _g(37, 19), _g(34.5, 45))]),
-    (WHITE, 5.0 * _GS, [("L", _g(47, 19), _g(44.5, 45))]),
-    (WHITE, 5.0 * _GS, [("L", _g(30, 27), _g(51, 27))]),
-    (WHITE, 5.0 * _GS, [("L", _g(29, 37), _g(50, 37))]),
-    # rung with a normally open contact
-    (GREEN, 3.5, [("L", (10, 51), (27, 51))]),
-    (GREEN, 3.5, [("L", (37, 51), (54, 51))]),
-    (GREEN, 3.5, [("L", (28.5, 45.5), (28.5, 56.5))]),
-    (GREEN, 3.5, [("L", (35.5, 45.5), (35.5, 56.5))]),
+    ("stroke", AMBER, 3.6, [("L", (29.96, 23.89), (28.4, 40.11))]),
+    ("stroke", AMBER, 3.6, [("L", (36.2, 23.89), (34.64, 40.11))]),
+    ("stroke", AMBER, 3.6, [("L", (25.59, 28.88), (38.7, 28.88))]),
+    ("stroke", AMBER, 3.6, [("L", (24.97, 35.12), (38.07, 35.12))]),
 ]
 
-TILE = (2.0, 2.0, 62.0, 62.0, 13.0)  # x0, y0, x1, y1, corner radius
-
-# Pixel grids: ' ' transparent, '.' tile, 'A' brace, 'W' hash, 'G' rung and
-# contact.
+# Pixel grids: ' ' transparent, '.' tile, '-' body of the block, 'W' frame
+# and braces, 'A' hash, 'G' pins. The block is wider than in the drawing, to
+# leave room for {#}. At 16 px the pins are one pixel.
 PIXELS_16 = [
     " .............. ",
-    "................",
-    "...AA..W..W.....",
-    "...A...W..W.....",
-    "...A..WWWWWW....",
-    "...A...W..W.....",
-    "..AA...W..W.....",
-    "...A..WWWWWW....",
-    "...A...W..W.....",
-    "...A...W..W.....",
-    "...AA...........",
-    ".......G.G......",
-    ".GGGGGGG.GGGGGG.",
-    ".......G.G......",
-    "................",
+    ".WWWWWWWWWWWWWW.",
+    ".W------------W.",
+    ".W---WW--WW---W.",
+    ".W--W------W--W.",
+    ".W--W-A--A-W--W.",
+    ".W--WAAAAAAW--W.",
+    "GW-W--A--A--W-WG",
+    ".W--WAAAAAAW--W.",
+    ".W--W-A--A-W--W.",
+    ".W--W------W--W.",
+    ".W---WW--WW---W.",
+    ".W------------W.",
+    ".W------------W.",
+    ".WWWWWWWWWWWWWW.",
     " .............. ",
 ]
 PIXELS_20 = [
     " .................. ",
     "....................",
-    "....AA...W...W......",
-    "....A....W...W......",
-    "....A....W...W......",
-    "....A..WWWWWWWWW....",
-    "....A....W...W......",
-    "...AA....W...W......",
-    "...AA....W...W......",
-    "....A..WWWWWWWWW....",
-    "....A....W...W......",
-    "....A....W...W......",
-    "....A....W...W......",
-    "....AA..............",
-    "....................",
-    "........G..G........",
-    ".GGGGGGGG..GGGGGGGG.",
-    "........G..G........",
+    "..WWWWWWWWWWWWWWWW..",
+    "..W--------------W..",
+    "..W---WW----WW---W..",
+    "..W--W--------W--W..",
+    "..W--W--------W--W..",
+    "..W--W--A--A--W--W..",
+    "..W--W-AAAAAA-W--W..",
+    "GGW-W---A--A---W-WGG",
+    "GGW-W---A--A---W-WGG",
+    "..W--W-AAAAAA-W--W..",
+    "..W--W--A--A--W--W..",
+    "..W--W--------W--W..",
+    "..W--W--------W--W..",
+    "..W---WW----WW---W..",
+    "..W--------------W..",
+    "..WWWWWWWWWWWWWWWW..",
     "....................",
     " .................. ",
 ]
 PIXELS_24 = [
     "  ....................  ",
     " ...................... ",
-    "......AAA...............",
-    ".....AA....WW...WW......",
-    ".....AA....WW...WW......",
-    ".....AA....WW...WW......",
-    ".....AA..WWWWWWWWWWW....",
-    ".....AA..WWWWWWWWWWW....",
-    "...AAA.....WW...WW......",
-    "...AAA.....WW...WW......",
-    ".....AA..WWWWWWWWWWW....",
-    ".....AA..WWWWWWWWWWW....",
-    ".....AA....WW...WW......",
-    ".....AA....WW...WW......",
-    ".....AA....WW...WW......",
-    "......AAA...............",
-    ".........GG..GG.........",
-    ".........GG..GG.........",
-    ".GGGGGGGGGG..GGGGGGGGGG.",
-    ".GGGGGGGGGG..GGGGGGGGGG.",
-    ".........GG..GG.........",
-    ".........GG..GG.........",
+    "..WWWWWWWWWWWWWWWWWWWW..",
+    "..W------------------W..",
+    "..W------------------W..",
+    "..W---WW--------WW---W..",
+    "..W--W------------W--W..",
+    "..W--W---AA--AA---W--W..",
+    "..W--W---AA--AA---W--W..",
+    "..W--W-AAAAAAAAAA-W--W..",
+    "..W--W-AAAAAAAAAA-W--W..",
+    "GGW-W----AA--AA----W-WGG",
+    "GGW-W----AA--AA----W-WGG",
+    "..W--W-AAAAAAAAAA-W--W..",
+    "..W--W-AAAAAAAAAA-W--W..",
+    "..W--W---AA--AA---W--W..",
+    "..W--W---AA--AA---W--W..",
+    "..W--W------------W--W..",
+    "..W---WW--------WW---W..",
+    "..W------------------W..",
+    "..W------------------W..",
+    "..WWWWWWWWWWWWWWWWWWWW..",
     " ...................... ",
     "  ....................  ",
 ]
 HAND_DRAWN = {len(rows): rows for rows in (PIXELS_16, PIXELS_20, PIXELS_24)}
-_PIXEL_COLORS = {".": NAVY, "A": AMBER, "W": WHITE, "G": GREEN}
+_PIXEL_COLORS = {".": NAVY, "-": CELL, "A": AMBER, "W": WHITE, "G": GREEN}
 
 
 def _fmt(v):
@@ -152,14 +157,20 @@ def _pt(p):
 
 
 def svg_text():
-    x0, y0, x1, y1, r = TILE
     lines = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-labelledby="title">',
         '  <title id="title">jiepp</title>',
         "  <!-- Generated by tools/make_icon.py; edit the drawing there. -->",
-        f'  <rect x="{_fmt(x0)}" y="{_fmt(y0)}" width="{_fmt(x1 - x0)}" height="{_fmt(y1 - y0)}" rx="{_fmt(r)}" fill="{NAVY}"/>',
     ]
-    for color, width, segs in STROKES:
+    for shape in SHAPES:
+        if shape[0] == "rrect":
+            color, (x0, y0, x1, y1), r = shape[1:]
+            lines.append(
+                f'  <rect x="{_fmt(x0)}" y="{_fmt(y0)}" width="{_fmt(x1 - x0)}" height="{_fmt(y1 - y0)}"'
+                f' rx="{_fmt(r)}" fill="{color}"/>'
+            )
+            continue
+        color, width, segs = shape[1:]
         d = [f"M{_pt(segs[0][1])}"]
         for seg in segs:
             if seg[0] == "L":
@@ -207,9 +218,12 @@ def render(size):
     k = big / VIEW
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    x0, y0, x1, y1, r = TILE
-    draw.rounded_rectangle((x0 * k, y0 * k, x1 * k, y1 * k), radius=r * k, fill=NAVY)
-    for color, width, segs in STROKES:
+    for shape in SHAPES:
+        if shape[0] == "rrect":
+            color, (x0, y0, x1, y1), r = shape[1:]
+            draw.rounded_rectangle((x0 * k, y0 * k, x1 * k, y1 * k), radius=r * k, fill=color)
+            continue
+        color, width, segs = shape[1:]
         w = width * k
         pts = [(x * k, y * k) for x, y in _flatten(segs)]
         draw.line(pts, fill=color, width=max(1, round(w)), joint="curve")
