@@ -337,8 +337,10 @@ Env setup(const std::vector<std::pair<std::string, std::string>>& predefine_macr
     env.define("__arg_lhs",             std::make_unique<ArgSplitBuiltin>(ArgSplitBuiltin::Kind::lhs));
     env.define("__arg_rhs",             std::make_unique<ArgSplitBuiltin>(ArgSplitBuiltin::Kind::rhs));
     env.define("__arg_dir",             std::make_unique<ArgSplitBuiltin>(ArgSplitBuiltin::Kind::dir));
-    // NOTE: "defined" is NOT installed permanently; it is installed temporarily
-    // by eval_cond_str during #if/#elif condition evaluation only.
+    // NOTE: "defined" is NOT installed permanently; DefinedScope
+    // (expand_ctrl.cpp) installs it temporarily for each condition evaluation
+    // ({#if}/{#elif} via eval_cond_str, __assert/__counter_set via
+    // eval_cond_value_tokens).
 
     // Predefined IEC 61131-3 type range/mask macros (matching jiecc_config.py)
     static const std::vector<std::pair<std::string, std::string>> builtin_macros = {
@@ -348,7 +350,7 @@ Env setup(const std::vector<std::pair<std::string, std::string>>& predefine_macr
     };
     for (auto& [k, v] : builtin_macros) {
         auto ts = iec3_tokens_from_string(v, false, 0);
-        env.define(k, std::make_unique<UserDefinedObjectMacro>(ts));
+        env.define(k, std::make_unique<UserDefinedObjectMacro>(std::move(ts)));
     }
 
     // Version macros derived from CMake PROJECT_VERSION
@@ -360,7 +362,7 @@ Env setup(const std::vector<std::pair<std::string, std::string>>& predefine_macr
                                + JIEPP_VERSION_MINOR;
         auto define_str = [&](const std::string& name, const std::string& val) {
             auto ts = iec3_tokens_from_string(val, false, 0);
-            env.define(name, std::make_unique<UserDefinedObjectMacro>(ts));
+            env.define(name, std::make_unique<UserDefinedObjectMacro>(std::move(ts)));
         };
         define_str("_JIEPP_FULL_VER", std::to_string(full_ver));
         define_str("_JIEPP_VER",      std::to_string(ver));

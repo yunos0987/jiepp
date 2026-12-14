@@ -316,8 +316,8 @@ TEST_F(ConstfoldTest, IntegerLiteralOverflow) {
 // (coordinator decision, option A) it accepts the magnitude as INT64_MIN
 // only when a unary minus is its *direct* operand (CF_MINUS
 // CF_INT_MIN_MAG in the grammar) or inside a typed literal, and keeps
-// today's PP52 "integer literal overflow" everywhere else. Edge-case table
-// from plan.md item h.
+// today's PP52 "integer literal overflow" everywhere else. The tests below
+// are the edge-case table.
 
 TEST_F(ConstfoldTest, LintMinMagDirectUnaryMinus) {
     EXPECT_NE(0LL, eval_const_expr("-9223372036854775808 < 0"));

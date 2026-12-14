@@ -26,7 +26,7 @@
 ## Code Rules
 
 - Do NOT remove `[[noreturn]]` attributes. They are required to inform the compiler that control never returns. If an "unused attribute" warning appears, keep the attribute and add `throw std::logic_error("unreachable");` immediately after the call.
-- After adding `FLEX_TARGET` / `BISON_TARGET` in CMakeLists.txt, always add `ADD_FLEX_BISON_DEPENDENCY(SCANNER PARSER)`. Omitting it causes the scanner to reference a stale parser header and breaks the build.
+- After adding `FLEX_TARGET` / `BISON_TARGET` in CMakeLists.txt, always add `ADD_FLEX_BISON_DEPENDENCY(<flex target> <bison target>)` with the target names given to those commands (e.g. `ADD_FLEX_BISON_DEPENDENCY(CfScanner CfParser)`). Omitting it causes the scanner to reference a stale parser header and breaks the build.
 - Line endings follow `.gitattributes`: most source/build/doc files are LF; `*.bat`/`*.cmd` are CRLF; `*.iec`/`*.piec`/`*.jiec` sample and golden files are `-text` (intentionally exempt) — do not "fix" their line endings.
 
 ## Sample and Test-Golden Regeneration

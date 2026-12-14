@@ -1,4 +1,4 @@
-﻿#include "option.hpp"
+#include "option.hpp"
 #include "../env/issue.hpp"
 #include "../env/param_constants.hpp"
 

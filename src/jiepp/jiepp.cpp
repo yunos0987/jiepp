@@ -138,14 +138,14 @@ void write_dep_rules(const std::string& target_text, DepMode dep_mode, std::ostr
 
 // E0/E1: codes that still stop processing outright in continue mode --
 // SEVERE (forced in by ContinueMode regardless) plus the File/IO and
-// Runtime/Limit codes plan.md unit E calls out by number: PP10-14
+// Runtime/Limit codes listed by number: PP10-14
 // (FILE_ERROR, FILE_NOT_FOUND, MAX_INCLUDE_DEPTH_EXCEEDED, INVALID_COMMAND,
 // INCLUDE_TARGET_IS_DIRECTORY) and PP60-61 (MAX_EXPANSION_DEPTH_EXCEEDED,
 // MAX_IF_NESTING_EXCEEDED). Every other ERROR code (expression/macro/
 // directive/lexical errors, and a -Werror-promoted WARNING) is counted via
 // Issue::error_count_ instead of aborting. Deliberately excludes PP62
-// (SANDBOX_RESTRICTED_DIRECTIVE): plan.md unit E's abort set is exactly
-// SEVERE + {10,11,12,13,14,60,61}. PP64 (MAX_EXPANSION_STEPS_EXCEEDED) is
+// (SANDBOX_RESTRICTED_DIRECTIVE): the abort set is exactly
+// SEVERE + {10,11,12,13,14,60,61} (SPECIFICATION.md §16). PP64 (MAX_EXPANSION_STEPS_EXCEEDED) is
 // SEVERE, so it stops processing without being listed here.
 std::set<Issue::Code> jiepp_continue_abort_codes() {
     return {
@@ -426,7 +426,7 @@ int jiepp_command(const JieppOptions& opts)
         // given, uses its argument but with a suffix of .d, otherwise it
         // takes the name of the input file, removes any directory
         // components and suffix, and applies a .d suffix"), verified
-        // empirically against GNU cpp 5.3.0 (see unit G's report):
+        // empirically against GNU cpp 5.3.0:
         std::optional<std::string> effective_dep_file = opts.dep_file;
         if ((opts.MD || opts.MMD) && !effective_dep_file.has_value()) {
             if (opts.output_filepath.has_value()) {
@@ -451,13 +451,14 @@ int jiepp_command(const JieppOptions& opts)
                 effective_dep_file = fs::path(opts.input_filepaths[0]).stem().string() + ".d";
             } else {
                 // stdin with no -o and no -MF: cannot write a separate dep
-                // file. NOTE (unit G): GNU cpp 5.3.0 does *not* error here
+                // file. NOTE: GNU cpp 5.3.0 does *not* error here
                 // -- it applies the same rule as any other input, treating
                 // "-" as the "file name" to strip (no directory, no
                 // suffix), and so silently writes "-.d" to the current
                 // directory instead. jiepp intentionally keeps its own
                 // long-standing PP13 diagnostic rather than replicating
-                // that quirk; see unit G's report for the rationale.
+                // that quirk (a stray "-.d" from stdin input is more likely
+                // a mistake than an intended file name).
                 ISSUE(INVALID_COMMAND, "-MD/-MMD requires -MF or -o when reading from stdin");
             }
         }

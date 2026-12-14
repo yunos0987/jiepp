@@ -3,8 +3,8 @@
 #include "core/preprocessor.hpp"
 
 // R4/D5: macro NAMEs (in {#define}/{#undef}/-D/-U/{#ifdef}/{#ifndef}/
-// `defined`) must be identifiers, like gcc/clang. See
-// scratchpad/design-r4.md for the full design; only "Part A" (C1..C6,
+// `defined`) must be identifiers, like gcc/clang (SPECIFICATION.md §3).
+// Only "Part A" (C1..C6,
 // settled by gcc/clang) is covered here.
 
 class MacroNameTest : public JieppTest {};

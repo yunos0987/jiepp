@@ -2,6 +2,18 @@
 
 1.0.0 以降の変更を記録します。0.8.0 以前は GitHub Releases（https://github.com/yunos0987/jiepp/releases）を参照してください。
 
+## Unreleased
+
+### ビルドと CI / Build and CI
+
+- GoogleTest が見つからないとき、configure で警告を出すようにした（以前は何も言わずに `jiepp_test` とすべてのテストが登録されず、`ctest` が「No tests were found」になるだけだった）。プリセットを使わずに configure したときの警告は、別名の `windows-clang-ninja` ではなく `windows-clang-ninja-debug`・`windows-clang-ninja-release` を案内する
+- エンドツーエンドテスト（`tests/jiepp/test_jiepp_command.cpp` の `run_e2e()`）は、ゴールデンファイル（`.piec`・`.d`・`.log`。エラーのケースは `.log`）が無いと失敗するようにした。以前は `.piec` が無ければ空の出力と比べ、`.d`・`.log` が無ければ比較を飛ばしたので、消えたゴールデンや名前の誤りに気づかなかった。jiepp の動作は変わらない
+
+### 文書 / Documentation
+
+- ARCHITECTURE.md の誤りを直した。ディレクティブのオペランドの展開（`expand_operand_text()` を使うのはメッセージだけで、ほかは `expand_operand_tokens()` か `read_include_operand()`）、`Token` のフィールド名（`kind` ではなく `type`）、`.rc` を使わないという記述（1.6.0 からアイコン用の `jiepp.rc` がある）、モジュール表の `jiepp/`・`env/` のファイル
+- AGENTS.md の `ADD_FLEX_BISON_DEPENDENCY` の例を、実際のターゲット名を書く形にした
+
 ## 1.6.1 (2026-12-05)
 
 ### 不具合の修正 / Bug fixes

@@ -601,7 +601,8 @@ bool handle_define(const std::string& raw_arg, Env& env, std::string* defined_na
     // the line after it) and before a PP35.
     auto make_and_define = [&]() {
         if (is_function) {
-            auto nm = std::make_unique<FunctionMacro>(param_names, body, named_variadic);
+            // body is still read by glue_at_an_end() below, so it is copied.
+            auto nm = std::make_unique<FunctionMacro>(std::move(param_names), body, named_variadic);
             std::optional<BodyError> bad = malformed_va_opt(*nm);
             if (auto stray = stray_stringize(*nm); stray && (!bad || stray->at < bad->at))
                 bad = stray;
@@ -643,7 +644,7 @@ bool handle_define(const std::string& raw_arg, Env& env, std::string* defined_na
         } else {
             if (glue_at_an_end())
                 return false;
-            auto nm = std::make_unique<UserDefinedObjectMacro>(body);
+            auto nm = std::make_unique<UserDefinedObjectMacro>(std::move(body));
             warn_rest();
             if (env.exist(name)) {
                 Macro* existing = env.lookup(name);

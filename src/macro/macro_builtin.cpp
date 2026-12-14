@@ -12,9 +12,6 @@
 #include <cstdint>
 #include <ctime>
 #include <filesystem>
-#if defined(__cpp_lib_format)
-#include <format>
-#endif
 #include <limits>
 #include <string>
 #include <vector>
@@ -22,7 +19,7 @@
 namespace {
 
 // Local time of `t` (the C runtime's localtime, thread-safe form).
-[[maybe_unused]] std::tm local_time(std::time_t t) {
+std::tm local_time(std::time_t t) {
     std::tm tm_buf{};
 #if defined(_WIN32)
     localtime_s(&tm_buf, &t);

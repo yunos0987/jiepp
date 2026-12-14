@@ -499,7 +499,7 @@ void expand_pragma_token(const Token& t, Env& env, std::vector<Token>& ots) {
     } else {
         out.text = "(*{" + expanded_body + "}*)";
     }
-    ots.push_back(out);
+    ots.push_back(std::move(out));
 }
 
 // SPEC §3.9: before the token `t` that meets the previous output token at a
@@ -1051,7 +1051,7 @@ std::vector<Token>& expand(const std::vector<Token>& its, std::vector<Token>& ot
                 // C3: the operand must be an identifier, like clang. Only
                 // the first such error within one #if/#elif condition is
                 // reported (defop->operand_error, reset per condition by
-                // eval_cond_str); every later 'defined' in the same
+                // DefinedScope); every later 'defined' in the same
                 // condition just pushes "0" silently, since eval_cond()
                 // discards the whole (already-erroring) condition anyway.
                 std::string operand;

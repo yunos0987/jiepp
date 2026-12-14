@@ -85,8 +85,8 @@ std::vector<std::uint8_t> operator_spacing(const std::vector<Token>& ts) {
 // for macro redefinition: "identical" ignores the AMOUNT of white-space
 // between tokens, only whether a separation is present or absent. Each
 // maximal run of whitespace-type tokens on either side collapses to a single
-// "whitespace present" marker before comparison; everything else (including
-// hide-sets via Token::operator==) is compared exactly as before.
+// "whitespace present" marker before comparison; everything else is compared
+// with Token::operator== (type, text and num_of_lines; not hide-sets).
 // Token::operator== itself is left untouched (tests/loader/test_token.cpp
 // depends on its current exact-text semantics).
 //

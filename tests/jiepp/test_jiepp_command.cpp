@@ -4,8 +4,6 @@
 
 #include <regex>
 
-namespace fs = std::filesystem;
-
 static const fs::path I_DIR = "tests/jiepp/input";
 static const fs::path O_DIR = "tests/jiepp/output";
 // C8: actual (not golden) e2e output goes under the build tree, not into the
@@ -72,8 +70,6 @@ static void run_e2e(const std::string& testid,
     for (const auto& [k, v] : macros)
         define_macros.push_back(k + "=" + v);
 
-    // Convert include_files to relative paths (for consistent golden output)
-
     JieppOptions opts;
     opts.input_filepaths = {input_filepath.generic_string()};
     opts.add_defines(define_macros);
@@ -107,16 +103,20 @@ static void run_e2e(const std::string& testid,
     } else {
         ASSERT_EQ(rc, 0) << "unexpected error for testid: " << testid;
 
-        // Compare .piec (preprocessor output)
+        // Compare .piec (preprocessor output). Every golden must exist: a
+        // missing one would otherwise read as "" (or skip the comparison)
+        // and pass silently.
         fs::path expect_out_filepath = O_DIR / (testid + ".piec");
+        ASSERT_TRUE(fs::exists(expect_out_filepath)) << "missing golden: " << expect_out_filepath.generic_string();
         std::ifstream ef(expect_out_filepath);
         std::string expect_out((std::istreambuf_iterator<char>(ef)), std::istreambuf_iterator<char>());
         std::ifstream af(actual_out_filepath);
         std::string actual_out((std::istreambuf_iterator<char>(af)), std::istreambuf_iterator<char>());
         EXPECT_EQ(expect_out, actual_out) << "out mismatch for: " << testid;
 
-        // Compare .d (dependency file) if expected exists
+        // Compare .d (dependency file)
         fs::path expect_dep_filepath = O_DIR / (testid + ".d");
+        EXPECT_TRUE(fs::exists(expect_dep_filepath)) << "missing golden: " << expect_dep_filepath.generic_string();
         if (fs::exists(expect_dep_filepath)) {
             std::ifstream ef(expect_dep_filepath);
             std::string expect_dep((std::istreambuf_iterator<char>(ef)), std::istreambuf_iterator<char>());
@@ -127,6 +127,7 @@ static void run_e2e(const std::string& testid,
     }
 
     fs::path expect_log_filepath = O_DIR / (testid + ".log");
+    EXPECT_TRUE(fs::exists(expect_log_filepath)) << "missing golden: " << expect_log_filepath.generic_string();
     if (fs::exists(expect_log_filepath)) {
         std::ifstream ef(expect_log_filepath);
         std::string expect_log((std::istreambuf_iterator<char>(ef)), std::istreambuf_iterator<char>());
@@ -2687,8 +2688,8 @@ TEST_F(JieppCommandTest, MDFromStdinWithoutMFOrOutputStillRejected) {
     // suffix from the input name" rule to the literal placeholder "-" and
     // silently writes a file named "-.d" to the current directory instead.
     // The coordinator's instruction was to keep this diagnostic unless gcc
-    // clearly differs, and report the difference rather than chase it; see
-    // unit G's report for the full rationale (an unconditional, unnamed
+    // clearly differs, and report the difference rather than chase it (an
+    // unconditional, unnamed
     // "-.d" appearing in the user's CWD on every stdin+-MD invocation seems
     // more likely to surprise than to help).
     fs::current_path(jiepp_root_dir());
@@ -2705,7 +2706,7 @@ TEST_F(JieppCommandTest, MDWithoutOutputDerivesDepFileInCwdNotInputDirectory) {
     // G: without -o, gcc's own -MD rule strips the input's directory
     // component (not just its suffix) and resolves the result against the
     // *current* directory, not the input file's own directory -- verified
-    // against GNU cpp 5.3.0 (see unit G's report): "cpp -MD subdir/in.c"
+    // against GNU cpp 5.3.0: "cpp -MD subdir/in.c"
     // run from a different CWD writes "in.d" there, not "subdir/in.d". Run
     // with CWD pointed at a scratch directory (restored afterward) so
     // nothing lands in the repo.
@@ -2748,7 +2749,7 @@ TEST_F(JieppCommandTest, MDWithOutputNoSuffixAppendsDotD) {
     // G: -o with no suffix at all (e.g. "-o out") still gets ".d" appended
     // wholesale rather than, say, being rejected or left as "out" -- matches
     // GNU cpp 5.3.0's plain "argument, with a suffix of .d" rule (verified
-    // empirically; see unit G's report).
+    // empirically).
     fs::path scratch_dir = fs::temp_directory_path() / "jiepp_md_nosuffix_test";
     std::error_code ec;
     fs::remove_all(scratch_dir, ec);
@@ -3081,8 +3082,8 @@ TEST_F(JieppCommandTest, AbortedMidExpandWithOutputFileWritesNothing) {
 TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildPrintsFullOutputToStdout) {
     // G: without -o, the auto-derived dep path is the input's stem (no
     // directory) with ".d", resolved against the *current directory* --
-    // not the input file's own directory (verified against GNU cpp 5.3.0;
-    // see unit G's report) -- so this test runs with CWD pointed at a
+    // not the input file's own directory (verified against GNU cpp 5.3.0)
+    // -- so this test runs with CWD pointed at a
     // scratch directory (restored afterward) rather than assuming the dep
     // file lands next to the input under temp_directory_path().
     fs::path scratch_dir = fs::temp_directory_path() / "jiepp_e4b_dep_stdout_test";
@@ -3153,7 +3154,7 @@ TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildWithOutputFileWritesNothing
 }
 
 // E4b, -o open failure specifically (as opposed to the dep-file open
-// failure above): per plan.md unit E's own note, an -o FILE that cannot be
+// failure above): an -o FILE that cannot be
 // opened can *never* coincide with a stdout destination (pp_output_to_stdout
 // requires -o to be omitted, or explicitly "-", neither of which ever fails
 // to open) -- so unlike the dep-file-open-failure case above, this always

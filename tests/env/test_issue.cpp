@@ -414,8 +414,8 @@ TEST_F(IssueTest, InitializeResetsContinueModeState) {
 // Issue::initialize() first used to crash the whole process with a silent
 // stack overflow on the very first diagnostic (Issue::top() on an empty
 // loc_stack_ -> FATAL() -> Issue::fatal() -> happen() -> filepath() -> top()
-// -> ... unbounded recursion, verified against the shipped release build --
-// see scratchpad's release-review/B-findings.md). loc_stack_.clear() below
+// -> ... unbounded recursion, verified against the shipped release
+// build). loc_stack_.clear() below
 // mirrors that "never initialized" process state (the only state that
 // matters for this bug) without needing a dedicated test-only reset, since
 // Issue::loc_stack_ is itself a public static member.
