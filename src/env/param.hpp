@@ -67,7 +67,6 @@ public:
     }
     void          set_max_include_count(int n) { max_include_count_ = n; }
     int           get_max_include_count() const { return max_include_count_; }
-    std::uint64_t include_count() const { return include_count_; }
     void          reset_include_count() { include_count_ = 0; }
 
     // ---- Input size budget (PP67; 0 = no limit) ----
@@ -85,7 +84,6 @@ public:
             raise_input_bytes_exceeded();
     }
     void          set_max_input_bytes(int n) { max_input_bytes_ = n; }
-    std::uint64_t input_bytes() const { return input_bytes_; }
     void          reset_input_bytes() { input_bytes_ = 0; }
 
     // ---- Conditional nesting limit ----

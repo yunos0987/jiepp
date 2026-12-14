@@ -845,43 +845,35 @@ TEST_F(SandboxIsystemTest, IsystemIsAcceptedLikeI) {
     const fs::path dir = fs::temp_directory_path() / "jiepp_sandbox_isystem";
     fs::remove_all(dir);
     fs::create_directories(dir / "sys");
-    auto write = [&](const std::string& name, const std::string& text) {
-        std::ofstream f(dir / name, std::ios::binary);
-        f << text;
-    };
-    auto read = [&](const std::string& name) {
-        std::ifstream f(dir / name, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    };
-    write("sys/p.iec", "P\n");
-    write("main.iec", "x\n");
-    write("inc.iec", "{#include <p.iec>}\n");
-    const fs::path cwd = fs::current_path();
-    fs::current_path(dir);
+    write_file(dir / "sys/p.iec", "P\n");
+    write_file(dir / "main.iec", "x\n");
+    write_file(dir / "inc.iec", "{#include <p.iec>}\n");
+    {
+        CwdGuard cwd(dir);
 
-    JieppOptions opts;
-    opts.input_filepaths = {"main.iec"};
-    opts.output_filepath = "out.piec";
-    opts.no_line_markers = true;
-    opts.system_paths = {"sys"};
-    opts.include_filepaths = {"p.iec"};
-    EXPECT_EQ(0, jiepp_command(opts));
-    EXPECT_EQ("P\nx\n", read("out.piec"));
-    opts.dep_mode = DepMode::USER;
-    opts.dep_file = "d.d";
-    EXPECT_EQ(0, jiepp_command(opts));
-    EXPECT_EQ("main.output: \\\n  main.iec\n", read("d.d"));
-    EXPECT_TRUE(empty());
+        JieppOptions opts;
+        opts.input_filepaths = {"main.iec"};
+        opts.output_filepath = "out.piec";
+        opts.no_line_markers = true;
+        opts.system_paths = {"sys"};
+        opts.include_filepaths = {"p.iec"};
+        EXPECT_EQ(0, jiepp_command(opts));
+        EXPECT_EQ("P\nx\n", read_file("out.piec"));
+        opts.dep_mode = DepMode::USER;
+        opts.dep_file = "d.d";
+        EXPECT_EQ(0, jiepp_command(opts));
+        EXPECT_EQ("main.output: \\\n  main.iec\n", read_file("d.d"));
+        EXPECT_TRUE(empty());
 
-    JieppOptions inc;
-    inc.input_filepaths = {"inc.iec"};
-    inc.system_paths = {"sys"};
-    inc.output_filepath = "out2.piec";
-    EXPECT_NE(0, jiepp_command(inc));
-    EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
-
-    fs::current_path(cwd);
-    fs::remove_all(dir);
+        JieppOptions inc;
+        inc.input_filepaths = {"inc.iec"};
+        inc.system_paths = {"sys"};
+        inc.output_filepath = "out2.piec";
+        EXPECT_NE(0, jiepp_command(inc));
+        EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
+    }
+    std::error_code ec;
+    fs::remove_all(dir, ec);
 }
 
 // ---- "In file included from" (SPEC 16): the same rule in a sandbox build,

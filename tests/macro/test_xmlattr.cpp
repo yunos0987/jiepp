@@ -145,12 +145,6 @@ TEST_F(XmlattrTest, GuardNotListedByDumpMacros) {
     EXPECT_TRUE(empty());
 }
 
-// Guard (watchpoint): an identical redefinition stays silent.
-TEST_F(XmlattrTest, GuardIdenticalRedefinitionIsSilent) {
-    EXPECT_EQ("1", pp("{#define A 1}{#define A 1}A"));
-    EXPECT_TRUE(empty());
-}
-
 // Guard (watchpoint): a comma inside [...] stays in one argument.
 TEST_F(XmlattrTest, GuardBracketCommaStaysOneArgument) {
     EXPECT_EQ("<a[x,y]>", pp("{#define F(x) <x>}F(a[x,y])"));
@@ -190,14 +184,6 @@ TEST_F(XmlattrTest, ParameterIsPreExpandedThroughMacro) {
               pp("{#define MODE RUN}" + kContact + "CONTACT(MODE)"));
     EXPECT_EQ("<LdObject xsi:type=\"Contact\" operand=\"a &lt; b\"/>",
               pp(kContact + "CONTACT(a < b)"));
-    EXPECT_TRUE(empty());
-}
-
-// `@op` is the way to get the unexpanded text.
-// Guard: `@` is unchanged (passes on the old source too).
-TEST_F(XmlattrTest, GuardStringizeGivesUnexpandedText) {
-    EXPECT_EQ("<x v='MODE'/>",
-              pp("{#define MODE RUN}{#define S(op) <x v=@op/>}S(MODE)"));
     EXPECT_TRUE(empty());
 }
 

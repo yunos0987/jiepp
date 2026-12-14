@@ -174,16 +174,16 @@ TEST(PragmaOnceNonFileTest, FileNamedStdinIsNotConfusedWithStdinInput) {
     fs::create_directories(d);
     { std::ofstream(d / "<stdin>") << "REAL;\n"; }
 
-    CwdGuard cwd(d);
-    Env env = setup();
     std::string out;
     {
+        // The guard leaves `d` again before it is removed below.
+        CwdGuard cwd(d);
+        Env env = setup();
         FileContext::FileScope scope(env, "<stdin>", /*from_disk=*/false);
         Issue::LineGuard lines(1, "<stdin>");
         out = pp(std::string("{#pragma once}\n{#include '<stdin>'}\n"), env);
     }
     EXPECT_NE(std::string::npos, out.find("REAL;"));
-    fs::current_path(d.parent_path(), ec);
     fs::remove_all(d, ec);
 }
 #endif

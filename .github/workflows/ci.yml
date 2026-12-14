@@ -62,6 +62,62 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
+  build-windows-sandbox:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        preset: [windows-clang-ninja-sandbox-release]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install LLVM/Clang
+        # upgrade, not install: the runner image already has an older LLVM,
+        # which install leaves in place, and the image's MSVC STL may require
+        # a newer Clang (STL1000 "expected Clang 22 or newer" with VS 18).
+        run: |
+          choco upgrade llvm --yes --no-progress
+          clang++ --version
+
+      - name: Install Ninja
+        run: choco install ninja --yes --no-progress
+
+      - name: Install Flex/Bison
+        run: choco install winflexbison3 --yes --no-progress
+
+      - name: Get vcpkg commit
+        id: vcpkg-rev
+        shell: bash
+        run: echo "rev=$(git rev-parse HEAD:vcpkg)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/${{ matrix.preset }}/vcpkg_installed
+          key: vcpkg-${{ matrix.preset }}-${{ steps.vcpkg-rev.outputs.rev }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-${{ matrix.preset }}-${{ steps.vcpkg-rev.outputs.rev }}-
+
+      - name: Bootstrap vcpkg
+        run: .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+
+      # Warnings are errors in CI only. The variable is passed here instead of
+      # being set in CMakePresets.json so local preset builds are unaffected.
+      # This is why the three workflow steps are run individually rather than
+      # with `cmake --workflow` (a workflow preset cannot take -D options).
+      - name: Configure (sandbox)
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+
+      - name: Build (sandbox)
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      # The sandbox test preset runs only the sandbox-specific and robustness
+      # tests (ordinary tests are expected to fail in sandbox builds; see
+      # AGENTS.md). --no-tests=error makes an empty match (e.g. the sandbox
+      # preset silently did not apply) fail the job instead of passing.
+      - name: Test (sandbox)
+        run: ctest --preset ${{ matrix.preset }} --no-tests=error
+
   build-linux:
     runs-on: ubuntu-latest
     strategy:

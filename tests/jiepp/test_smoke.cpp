@@ -1,34 +1,10 @@
-#include "test_helper.hpp"
+#include "cli_test_helper.hpp"
 #include <algorithm>
 #include <chrono>
 
-inline fs::path jiepp_exe_path() {
-#ifdef JIEPP_EXE_PATH
-    return fs::path(JIEPP_EXE_PATH);
-#else
-    return fs::path(); // fallback: empty
-#endif
-}
-
-class SmokeTest : public JieppTest {
+class SmokeTest : public CliRunnerTest {
 protected:
-    fs::path exe_ = jiepp_exe_path();
-    fs::path tmp_dir_;
-
-    void SetUp() override {
-        if (exe_.empty() || !fs::exists(exe_)) {
-            GTEST_SKIP() << "jiepp executable not found: " << exe_;
-        }
-        tmp_dir_ = fs::temp_directory_path() / "jiepp_smoke_test";
-        fs::create_directories(tmp_dir_);
-    }
-
-    void TearDown() override {
-        if (!tmp_dir_.empty() && fs::exists(tmp_dir_)) {
-            std::error_code ec;
-            fs::remove_all(tmp_dir_, ec);
-        }
-    }
+    SmokeTest() : CliRunnerTest("jiepp_smoke_test") {}
 
     // Shared input/output shape for the deeply-nested function-macro tests
     // below: I(I(...I(0)...)) at the given depth, inside a program body.
@@ -60,43 +36,6 @@ protected:
                 return true;
         }
         return false;
-    }
-
-    struct RunResult {
-        int exit_code;
-        std::string out;
-        std::string err;
-    };
-
-    RunResult run(const std::string& args,
-                  const std::string& stdin_file = "") {
-        fs::path out_f = tmp_dir_ / "stdout.txt";
-        fs::path err_f = tmp_dir_ / "stderr.txt";
-
-        // Build command: exe args [<stdin] >stdout 2>stderr
-        std::string cmd;
-#ifdef _WIN32
-        // On Windows cmd.exe, wrap entire command in outer quotes
-        // when the executable path is quoted.
-        cmd = "\"\"" + exe_.generic_string() + "\" " + args;
-        if (!stdin_file.empty())
-            cmd += " <\"" + stdin_file + "\"";
-        cmd += " >\"" + out_f.generic_string() + "\"";
-        cmd += " 2>\"" + err_f.generic_string() + "\"";
-        cmd += "\"";
-#else
-        cmd = "'" + exe_.generic_string() + "' " + args;
-        if (!stdin_file.empty())
-            cmd += " <'" + stdin_file + "'";
-        cmd += " >'" + out_f.generic_string() + "'";
-        cmd += " 2>'" + err_f.generic_string() + "'";
-#endif
-
-        int rc = std::system(cmd.c_str());
-#ifndef _WIN32
-        if (WIFEXITED(rc)) rc = WEXITSTATUS(rc);
-#endif
-        return {rc, read_file(out_f), read_file(err_f)};
     }
 };
 
@@ -496,22 +435,8 @@ TEST_F(SmokeTest, DeeplyNestedFunctionMacroExpansion) {
 
 // ---- 11. Default stack size (8 MiB) and the PP63 stack guard ----
 //
-// n=1000 nesting exceeds the pre-U3 default Debug-build recursion ceiling
-// (~161 levels with the old 1 MiB stack), so with the 8 MiB default stack
-// this must complete instead of crashing.
-
-TEST_F(SmokeTest, DefaultStackHandlesDeepNesting) {
-    constexpr int kDepth = 1000;
-    fs::path input = tmp_dir_ / "nested_fmacro_1000.iec";
-    write_file(input, nested_macro_source(kDepth));
-
-    // --max-expansion-depth raised well above kDepth: only the stack size is
-    // under test here, not the expansion depth limit (see the next test).
-    auto r = run("--max-expansion-depth 2000 \"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 0) << "stderr: " << r.err;
-    EXPECT_TRUE(output_has_line(r.out, nested_macro_expected_line(kDepth)))
-        << "expected line not found\nstdout: " << r.out;
-}
+// The n=1000 case lives in test_hideset_chain.cpp
+// (HideSetChainCliTest.H8_DeepNestedFunctionMacroWholeOutput).
 
 // n=300 with the default --max-expansion-depth (256): before U3, a Debug
 // build crashed around 161 levels -- well short of the depth-256 check --
@@ -1545,8 +1470,7 @@ ShResult run_sh(const std::string& script, const fs::path& err_file) {
         r.exit_code = WEXITSTATUS(status);
     else if (status != -1 && WIFSIGNALED(status))
         r.exit_code = 128 + WTERMSIG(status);
-    std::ifstream f(err_file, std::ios::binary);
-    r.err.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    r.err = read_file(err_file);
     return r;
 }
 
@@ -2280,11 +2204,6 @@ std::string u8_to_string(const std::u8string& s) {
     return std::string(reinterpret_cast<const char*>(s.data()), s.size());
 }
 
-std::string slurp_file(const fs::path& p) {
-    std::ifstream f(p, std::ios::binary);
-    return {std::istreambuf_iterator<char>(f), {}};
-}
-
 // Runs `exe` through CreateProcessW. `args` is the command line after the
 // quoted executable path (the caller quotes arguments); it is copied into a
 // writable std::wstring because CreateProcessW may modify its buffer. `cwd`
@@ -2355,8 +2274,8 @@ WinRunResult run_w(const fs::path& exe, const std::wstring& args,
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
 
-    res.out = slurp_file(out_f);
-    res.err = slurp_file(err_f);
+    res.out = read_file(out_f);
+    res.err = read_file(err_f);
     return res;
 }
 
@@ -2432,7 +2351,7 @@ WinRunResult run_w_closed_stdout_pipe(const fs::path& exe, const std::wstring& a
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
 
-    res.err = slurp_file(err_f);
+    res.err = read_file(err_f);
     return res;
 }
 
@@ -2493,7 +2412,7 @@ TEST_F(RobustnessTestSmoke, WindowsArgvNonAnsiPath) {
     r = run_w(exe_, L"-P -o \"" + fs::path(out8).wstring() + L"\" v.iec", tmp_dir_, tmp_dir_);
     EXPECT_EQ(r.exit_code, 0) << "stderr: " << r.err;
     EXPECT_TRUE(fs::exists(tmp_dir_ / fs::path(out8)));
-    EXPECT_EQ(slurp_file(tmp_dir_ / fs::path(out8)), "V\n");
+    EXPECT_EQ(read_file(tmp_dir_ / fs::path(out8)), "V\n");
 }
 
 TEST_F(RobustnessTestSmoke, WindowsArgvNoBestFit) {
