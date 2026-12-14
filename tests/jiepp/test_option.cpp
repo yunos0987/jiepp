@@ -167,7 +167,7 @@ TEST_F(OptionTest, ParseArgsMaxExpansionSteps) {
         EXPECT_EQ(*opts.max_expansion_steps, 0);
     }
     {
-        // Above 2^24 (PP04's cap for depth-like options does not apply).
+        // Above 2^24 (the cap of the depth-like options does not apply).
         char* argv[] = {const_cast<char*>("jiepp"),
                         const_cast<char*>("--max-expansion-steps"), const_cast<char*>("2147483647")};
         auto opts = parse_args(3, argv);
@@ -271,7 +271,7 @@ TEST_F(OptionTest, ParseArgsMaxIncludeCountMissingValue) {
 }
 
 // C11: --max-input-bytes N / --max_input_bytes N; 0 (no limit) is valid,
-// the 2^24 cap of the depth options (PP04) does not apply.
+// the 2^24 cap of the depth options does not apply.
 TEST_F(OptionTest, ParseArgsMaxInputBytesBothSpellings) {
     for (const char* spelling : {"--max-input-bytes", "--max_input_bytes"}) {
         for (const char* value : {"0", "1", "2147483647"}) {
@@ -507,6 +507,41 @@ TEST_F(OptionTest, ParseArgsMaxBlankLinesNegative) {
     ASSERT_EQ(1u, msgs.size()) << "expected exactly one diagnostic";
     EXPECT_NE(std::string::npos, msgs[0].find("PP71")) << msgs[0];
     EXPECT_NE(std::string::npos, msgs[0].find("must be a non-negative integer")) << msgs[0];
+}
+
+// The depth-like options are capped at 2^24 at option parsing: a larger
+// value is PP71 naming the option as typed, like any other bad value
+// (formerly PP04 from Param with the internal name, e.g. 'max_include_depth').
+// A run of digits too long for an int is above the cap too.
+TEST_F(OptionTest, DepthOptionsAboveCapArePP71WithOptionName) {
+    for (const char* spelling : {"--max-include-depth", "--max_include_depth",
+                                 "--max-expansion-depth", "--max-if-nesting",
+                                 "--max-blank-lines"}) {
+        {
+            char* argv[] = {const_cast<char*>("jiepp"), const_cast<char*>(spelling),
+                            const_cast<char*>("16777216")};
+            EXPECT_NO_THROW(parse_args(3, argv)) << spelling;
+            EXPECT_TRUE(messages().empty()) << spelling;
+        }
+        for (const char* bad : {"16777217", "2147483647", "99999999999"}) {
+            char* argv[] = {const_cast<char*>("jiepp"), const_cast<char*>(spelling),
+                            const_cast<char*>(bad)};
+            EXPECT_THROW(parse_args(3, argv), Issue::Exception) << spelling << " " << bad;
+            auto msgs = messages();
+            ASSERT_EQ(1u, msgs.size()) << spelling << " " << bad;
+            EXPECT_NE(std::string::npos, msgs[0].find("PP71")) << msgs[0];
+            EXPECT_NE(std::string::npos,
+                      msgs[0].find(std::string(spelling) + ": must be at most 16777216"))
+                << msgs[0];
+        }
+    }
+    // Out of int range but not a plain number stays "requires a valid integer".
+    char* argv[] = {const_cast<char*>("jiepp"), const_cast<char*>("--max-include-depth"),
+                    const_cast<char*>("-99999999999")};
+    EXPECT_THROW(parse_args(3, argv), Issue::Exception);
+    auto msgs = messages();
+    ASSERT_EQ(1u, msgs.size());
+    EXPECT_NE(std::string::npos, msgs[0].find("requires a valid integer")) << msgs[0];
 }
 
 TEST_F(OptionTest, ParseArgsMaxBlankLinesNonNumeric) {

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -34,12 +35,46 @@ namespace {
 // exactly one diagnostic is ever printed per invocation. `pos` additionally
 // guards against trailing garbage (e.g. "3abc"), which std::stoi alone
 // silently accepts by parsing only the leading numeric prefix.
+//
+// `cap` is the largest accepted value of the depth-like limits
+// (MAX_PARAMETER_VALUE, 2^24). Checking it here reports a value above it as
+// PP71 with the option name as written, like every other bad value of the
+// option; without it, Param's own check would report PP04 with the internal
+// parameter name (which is right for the directive forms, {#max_*}, where
+// that name is what was written). A run of digits too long for an int is
+// above the cap as well.
 
-int parse_positive_int(const std::string& arg, const std::string& opt_name) {
+void report_above_cap(const std::string& opt_name, int cap) {
+    ISSUE(INVALID_OPTION_VALUE, opt_name + ": must be at most " + std::to_string(cap));
+}
+
+// std::stoi threw out_of_range: a plain run of digits is above any cap.
+// Returns true when that was reported.
+bool check_cap_out_of_int_range(const std::string& arg, const std::string& opt_name,
+                                std::optional<int> cap) {
+    const bool all_digits = !arg.empty() && std::all_of(arg.begin(), arg.end(),
+        [](unsigned char c) { return std::isdigit(c) != 0; });
+    if (!cap || !all_digits)
+        return false;
+    report_above_cap(opt_name, *cap);
+    return true;
+}
+
+void check_cap(int val, const std::string& opt_name, std::optional<int> cap) {
+    if (cap && val > *cap)
+        report_above_cap(opt_name, *cap);
+}
+
+int parse_positive_int(const std::string& arg, const std::string& opt_name,
+                       std::optional<int> cap = std::nullopt) {
     int val;
     std::size_t pos = 0;
     try {
         val = std::stoi(arg, &pos);
+    } catch (const std::out_of_range&) {
+        check_cap_out_of_int_range(arg, opt_name, cap);
+        ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
+        return -1;
     } catch (const std::exception&) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
         return -1;
@@ -48,14 +83,20 @@ int parse_positive_int(const std::string& arg, const std::string& opt_name) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
     if (val <= 0)
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": must be a positive integer");
+    check_cap(val, opt_name, cap);
     return val;
 }
 
-int parse_nonnegative_int(const std::string& arg, const std::string& opt_name) {
+int parse_nonnegative_int(const std::string& arg, const std::string& opt_name,
+                          std::optional<int> cap = std::nullopt) {
     int val;
     std::size_t pos = 0;
     try {
         val = std::stoi(arg, &pos);
+    } catch (const std::out_of_range&) {
+        check_cap_out_of_int_range(arg, opt_name, cap);
+        ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
+        return -1;
     } catch (const std::exception&) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
         return -1;
@@ -64,6 +105,7 @@ int parse_nonnegative_int(const std::string& arg, const std::string& opt_name) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
     if (val < 0)
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": must be a non-negative integer");
+    check_cap(val, opt_name, cap);
     return val;
 }
 
@@ -446,13 +488,13 @@ JieppOptions parse_args(int argc, char* argv[]) {
 
         if (key == "--max-include-depth") {
             require_value(i, argc, arg);
-            opts.max_include_depth = parse_positive_int(argv[++i], arg);
+            opts.max_include_depth = parse_positive_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 
         if (key == "--max-expansion-depth") {
             require_value(i, argc, arg);
-            opts.max_expansion_depth = parse_positive_int(argv[++i], arg);
+            opts.max_expansion_depth = parse_positive_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 
@@ -482,13 +524,13 @@ JieppOptions parse_args(int argc, char* argv[]) {
 
         if (key == "--max-if-nesting") {
             require_value(i, argc, arg);
-            opts.max_if_nesting = parse_positive_int(argv[++i], arg);
+            opts.max_if_nesting = parse_positive_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 
         if (key == "--max-blank-lines") {
             require_value(i, argc, arg);
-            opts.max_blank_lines = parse_nonnegative_int(argv[++i], arg);
+            opts.max_blank_lines = parse_nonnegative_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 

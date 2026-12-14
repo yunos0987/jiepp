@@ -9,6 +9,7 @@
 - 条件式（`{#if}`・`{#elif}`・`__assert`・`__counter_set`）の真偽値 `TRUE`・`FALSE` の大文字小文字を区別しないようにした（`not`・`and` などの演算子や `BOOL`・`BYTE` などの型名と同じ。IEC 61131-3 のキーワードは大文字小文字を区別しない）。以前は `TRUE`・`true`・`FALSE`・`false` だけが真偽値で、`{#if True}` は未定義の識別子 `True`（`0`）として、`-Wundef` を付けなければ診断なしに偽だった。`BOOL#True` も使える。`True` という名前のマクロを定義していれば、従来どおりそちらを先に展開する（SPECIFICATION.md §6.1）
 - ディレクティブ名が、名前の途中の `(` で終わるようにした（gcc/clang の `#if(1)` と同じ）。`{#NAME(…)}` は `{#NAME (…)}` と同じ出力・同じ診断になる（`{#if(1)}` は式 `(1)` を評価し、`{#ifdef(X)}` は `PP40`、`{#error(msg)}` のメッセージは `(msg)`）。以前は `PP46`（`Invalid directive name; 'if(1)'`）で、読み飛ばし中のグループでは入れ子の `{#if(…)}` を数えなかった。表にない名前は `(` の前までの名前で `PP45` になる（`{#foo(1)}` は `'foo'`）。名前の先頭の `(`（`{#(5)}`）は今までどおり名前の一部（SPECIFICATION.md §2「基本形」）
 - `-o ''` と `-MF ''`（空の値）を、オプションの解析で `PP71`（`-o: output filename may not be empty`・`-MF: dependency filename may not be empty`、終了コード 1）にした（gcc と同じくエラー。clang は標準出力に書くか、依存関係を出さずに成功する）。以前は `-o ''` が補足情報のない `PP10`、`-MF ''` は依存関係ルールを標準出力に書いて終了コード 0（`-MD -MF '' -o FILE` では依存関係をどこにも書かずに終了コード 0）だった。`-MT ''`・`-MQ ''` は変わらない（gcc/clang と同じ `: a.iec`）（SPECIFICATION.md §13）
+- `--max-include-depth`・`--max-expansion-depth`・`--max-if-nesting`・`--max-blank-lines` に上限 16777216（2^24）を超える値を渡したときの診断を、`PP04`（内部名 `'max_include_depth'` 入り）から、ほかの不正な値と同じ `PP71`（`'--max-include-depth: must be at most 16777216'`。入力した綴りのまま）にした。int に収まらない数字の列も同じ。終了コードは変わらず 1。ディレクティブ形式（`{#max_include_depth N}` 等）は `PP04` のまま（SPECIFICATION.md §13・§16）
 
 ### 性能 / Performance
 

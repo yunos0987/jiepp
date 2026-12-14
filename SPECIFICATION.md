@@ -1274,7 +1274,7 @@ CLI オプションで設定した値はソースコード内のディレクテ�
 
 上限は既定で 16777216（2^24）ステップ、`0` で無制限。通常ビルドでもサンドボックスビルドでも同じ既定値である。超えると `MAX_EXPANSION_STEPS_EXCEEDED`（`PP64`、SEVERE）を出して処理を中断する（`{#ignore}`・`-w`・`--silent` でも止まり、終了コードは `1`）。出力は `PP60`・`PP63` と同じ規則に従う（§16「重大度」）。数える範囲は 1 回の `preprocess()` / `preprocess_text()` 呼び出し、または jiepp コマンド 1 回（`-include` ファイルと主入力で共通）で、呼び出しごとに 0 から数え直す。同じ `Env` で `expand()` を直接呼ぶ場合は戻らないので、呼び出し側が `Env::reset_expansion_steps()` で戻す。
 
-**入力サイズの上限（`PP67`）**: `--max-input-bytes N`（`--max_input_bytes N` も同じ。0〜2147483647 の整数。負数・数字以外・範囲外は `PP71`、値なしは `PP72`。深度系オプションの上限 2^24（`PP04`）は適用されない）で、読み込む入力の合計バイト数に上限を設けられる。既定は `0`（無制限）で、サンドボックスビルドも同じ。ライブラリの既定も `0`（`Env::set_max_input_bytes()`）。
+**入力サイズの上限（`PP67`）**: `--max-input-bytes N`（`--max_input_bytes N` も同じ。0〜2147483647 の整数。負数・数字以外・範囲外は `PP71`、値なしは `PP72`。深度系オプションの上限 2^24 は適用されない）で、読み込む入力の合計バイト数に上限を設けられる。既定は `0`（無制限）で、サンドボックスビルドも同じ。ライブラリの既定も `0`（`Env::set_max_input_bytes()`）。
 
 - 数えるのは読み込んだ生のバイト数で、BOM と CR も数える。対象は主入力ファイル、標準入力（Windows でもバイナリモードで読むので生のバイト数）、`-include` のファイル、`{#include}`/`{#sinclude}` のファイル、ライブラリでは呼び出し元のストリームが渡したバイト
 - 数える範囲は jiepp コマンド 1 回、またはライブラリの `preprocess()` / `preprocess_text()` 呼び出し 1 回で、呼び出しごとに 0 から数え直す。同じ `Env` で `expand()` を直接呼ぶ場合は戻らないので、呼び出し側が `Env::reset_input_bytes()` で戻す
@@ -1777,14 +1777,14 @@ jiepp [filepath] [options]
 | `-MT TARGET` | 依存関係ルールのターゲット名（`-MF` は出力先のみ変更しターゲット名には影響しない）。**指定した文字列はエスケープなしでそのまま出力**（後述）。複数回指定でき、書いた順に空白で区切って並べる（`-MT t1 -MT t2` は `t1 t2: …`） | 入力ファイル名（拡張子を `.output` に変更、Make エスケープ適用済み）。`-MD`/`-MMD` で `-o FILE` を指定したときは `FILE`（clang と同じ。`-o -` は標準出力なので入力ファイル名）。標準入力は `-.output` |
 | `-MQ TARGET` | `-MT` と同じだが、`TARGET` を Make 用にエスケープして出す（前提条件と同じ規則）。`-MT` と混ぜて指定でき、書いた順に並べる | — |
 | `-MP` | 依存関係ルールの後に、主入力以外の前提条件ごとに中身が空のルール（`a.iec:`）を出す（後述）。ヘッダを削除しても make が「No rule to make target」で止まらなくなる。`-M`/`-MM`/`-MD`/`-MMD` がなければ何もしない | off |
-| `--max-include-depth N` | インクルード深度上限 | 100 |
-| `--max-expansion-depth N` | マクロ展開深度上限 | 256 |
-| `--max-expansion-steps N` | マクロ展開の仕事量の上限（ステップ数、§11）。`0` で無制限。0〜2147483647 の整数で、負数・数字以外・範囲外は `INVALID_OPTION_VALUE` (`PP71`)、値なしは `MISSING_OPTION_VALUE` (`PP72`)。深度系オプションの上限 2^24（`PP04`）は適用されない。ディレクティブ形式はない | 16777216 |
+| `--max-include-depth N` | インクルード深度上限。1〜16777216（2^24）の整数で、0 以下・数字以外は `INVALID_max-include-depthION_VALUE` (`PP71`)、16777216 を超える値は `PP71`（`--max-include-depth: must be at most 16777216`）、値なしは `MISSING_max-include-depthION_VALUE` (`PP72`)。ディレクティブ形式で 2^24 を超えると `PARAMETER_VALUE_OVERFLOW` (`PP04`) | 100 |
+| `--max-expansion-depth N` | マクロ展開深度上限。1〜16777216（2^24）の整数で、0 以下・数字以外は `INVALID_max-expansion-depthION_VALUE` (`PP71`)、16777216 を超える値は `PP71`（`--max-expansion-depth: must be at most 16777216`）、値なしは `MISSING_max-expansion-depthION_VALUE` (`PP72`)。ディレクティブ形式で 2^24 を超えると `PARAMETER_VALUE_OVERFLOW` (`PP04`) | 256 |
+| `--max-expansion-steps N` | マクロ展開の仕事量の上限（ステップ数、§11）。`0` で無制限。0〜2147483647 の整数で、負数・数字以外・範囲外は `INVALID_OPTION_VALUE` (`PP71`)、値なしは `MISSING_OPTION_VALUE` (`PP72`)。深度系オプションの上限 2^24 は適用されない。ディレクティブ形式はない | 16777216 |
 | `--max-include-count N` / `--max_include_count N` | 実行した `{#include}` / `{#sinclude}` の回数の上限（§7.10）。`0` で無制限。超えると `MAX_INCLUDE_COUNT_EXCEEDED`（`PP66`、SEVERE）で中断する。0〜2147483647 の整数で、負数・数字以外・範囲外は `INVALID_OPTION_VALUE` (`PP71`)、値なしは `MISSING_OPTION_VALUE` (`PP72`)。ディレクティブ形式はない | 10000 |
-| `--error-limit N` / `--error_limit N` | エラー件数の上限（§16「jiepp コマンドラインでの継続モード」）。数えたエラーが `N` 件に達した後で次にエラーが起きると、そのエラーは出さずに `TOO_MANY_ERRORS`（`PP65`、SEVERE）で中断する。`0` で無制限。0〜2147483647 の整数で、負数・数字以外・範囲外は `INVALID_OPTION_VALUE` (`PP71`)、値なしは `MISSING_OPTION_VALUE` (`PP72`)。深度系オプションの上限 2^24（`PP04`）は適用されない。ディレクティブ形式はない | 1000（サンドボックスビルドは 100） |
-| `--max-input-bytes N` / `--max_input_bytes N` | 読み込む入力の合計バイト数の上限（§11「入力サイズの上限」）。`0` で無制限。超えると `MAX_INPUT_BYTES_EXCEEDED`（`PP67`、SEVERE）で中断する。0〜2147483647 の整数で、負数・数字以外・範囲外は `INVALID_OPTION_VALUE` (`PP71`)、値なしは `MISSING_OPTION_VALUE` (`PP72`)。深度系オプションの上限 2^24（`PP04`）は適用されない。ディレクティブ形式はない | 0（無制限。サンドボックスビルドも同じ） |
-| `--max-if-nesting N` | 条件分岐ネスト深度上限 | 256 |
-| `--max-blank-lines N` | 圧縮せず出力する連続空行の最大数（`0` で圧縮を無効化） | 7 |
+| `--error-limit N` / `--error_limit N` | エラー件数の上限（§16「jiepp コマンドラインでの継続モード」）。数えたエラーが `N` 件に達した後で次にエラーが起きると、そのエラーは出さずに `TOO_MANY_ERRORS`（`PP65`、SEVERE）で中断する。`0` で無制限。0〜2147483647 の整数で、負数・数字以外・範囲外は `INVALID_OPTION_VALUE` (`PP71`)、値なしは `MISSING_OPTION_VALUE` (`PP72`)。深度系オプションの上限 2^24 は適用されない。ディレクティブ形式はない | 1000（サンドボックスビルドは 100） |
+| `--max-input-bytes N` / `--max_input_bytes N` | 読み込む入力の合計バイト数の上限（§11「入力サイズの上限」）。`0` で無制限。超えると `MAX_INPUT_BYTES_EXCEEDED`（`PP67`、SEVERE）で中断する。0〜2147483647 の整数で、負数・数字以外・範囲外は `INVALID_OPTION_VALUE` (`PP71`)、値なしは `MISSING_OPTION_VALUE` (`PP72`)。深度系オプションの上限 2^24 は適用されない。ディレクティブ形式はない | 0（無制限。サンドボックスビルドも同じ） |
+| `--max-if-nesting N` | 条件分岐ネスト深度上限。1〜16777216（2^24）の整数で、0 以下・数字以外は `INVALID_max-if-nestingION_VALUE` (`PP71`)、16777216 を超える値は `PP71`（`--max-if-nesting: must be at most 16777216`）、値なしは `MISSING_max-if-nestingION_VALUE` (`PP72`)。ディレクティブ形式で 2^24 を超えると `PARAMETER_VALUE_OVERFLOW` (`PP04`) | 256 |
+| `--max-blank-lines N` | 圧縮せず出力する連続空行の最大数（`0` で圧縮を無効化）。0〜16777216（2^24）の整数で、負数・数字以外は `INVALID_max-blank-linesION_VALUE` (`PP71`)、16777216 を超える値は `PP71`（`--max-blank-lines: must be at most 16777216`）、値なしは `MISSING_max-blank-linesION_VALUE` (`PP72`)。ディレクティブ形式で 2^24 を超えると `PARAMETER_VALUE_OVERFLOW` (`PP04`) | 7 |
 | `--pp-output-pragma-style STYLE` | プラグマ出力スタイル (`annotated` / `standard`)。不正な値は `INVALID_OPTION_VALUE` (`PP71`) エラー | `annotated` |
 | `--remove-comments` / `-nC` | コメントを除去 | off |
 | `-dM` | 定義されたマクロの一覧を出力（プリプロセス結果は出力しない） | off |
@@ -2174,7 +2174,7 @@ jiepp コマンドは、コマンドラインの 4 形式を後勝ちで畳み�
 |--------|----------|--------|-----------|------|
 | PP01 | `FATAL` | SEVERE | A fatal error occurred. | 内部致命的エラー |
 | PP02 | `OPERATION_NOT_ALLOWED` | SEVERE | Operation not allowed | 禁止された操作（マクロ引数の中の制御・出力ディレクティブなど。`defined` の `{#define}`・`{#undef}` は `PP30`） |
-| PP04 | `PARAMETER_VALUE_OVERFLOW` | SEVERE | Parameter value exceeds maximum (2^24) | パラメータ値が上限（2^24）を超過（深度系の制限値が対象。`--max-expansion-steps` は仕事量の個数なので対象外） |
+| PP04 | `PARAMETER_VALUE_OVERFLOW` | SEVERE | Parameter value exceeds maximum (2^24) | パラメータ値が上限（2^24）を超過（深度系の制限値のディレクティブ形式（`{#max_include_depth}` 等）とライブラリの `Env` の設定が対象。コマンドラインのオプションでは `PP71`。`--max-expansion-steps` は仕事量の個数なので対象外） |
 | PP10 | `FILE_ERROR` | ERROR | An error occurred with the file | ファイル操作エラー（開けない、または読み取り・書き込み・クローズの失敗。標準入力の読み取りと標準出力への書き込みの失敗を含む） |
 | PP11 | `FILE_NOT_FOUND` | ERROR | No such file or directory | ファイルが見つからない |
 | PP12 | `MAX_INCLUDE_DEPTH_EXCEEDED` | ERROR | Maximum include depth exceeded | インクルード深度上限超過 |
@@ -2225,7 +2225,7 @@ jiepp コマンドは、コマンドラインの 4 形式を後勝ちで畳み�
 | PP66 | `MAX_INCLUDE_COUNT_EXCEEDED` | SEVERE | Maximum include count exceeded | 実行した `{#include}` / `{#sinclude}` の回数が上限を超えた。処理を中断する。`--max-include-count N` で上限を変えられる（既定 10000、`0` で無制限、§7.10・§13） |
 | PP67 | `MAX_INPUT_BYTES_EXCEEDED` | SEVERE | Maximum input size exceeded | 読み込んだ入力の合計バイト数が上限を超えた。処理を中断する。`--max-input-bytes N` で上限を設ける（既定 `0` で無制限、§11・§13） |
 | PP70 | `UNKNOWN_OPTION` | ERROR | Unknown command-line option | 未知のコマンドラインオプション |
-| PP71 | `INVALID_OPTION_VALUE` | ERROR | Invalid option value | オプション値が不正（正の整数でない、`-o`・`-MF` の値が空、等） |
+| PP71 | `INVALID_OPTION_VALUE` | ERROR | Invalid option value | オプション値が不正（正の整数でない、深度系の上限 2^24 を超える、`-o`・`-MF` の値が空、等） |
 | PP72 | `MISSING_OPTION_VALUE` | ERROR | Option requires a value | オプションに値が指定されていない |
 | PP73 | `INVALID_MACRO_DEF` | ERROR | Invalid macro definition | マクロ定義が不正（`-D` の引数が空等） |
 | PP74 | `RECURSION_LIMIT_RANGE` | ERROR | Recursion limit value out of range | `--recursion-limit` 値が上限を超過 |
