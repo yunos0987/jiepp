@@ -113,10 +113,14 @@ jobs:
 
       # The sandbox test preset runs only the sandbox-specific and robustness
       # tests (ordinary tests are expected to fail in sandbox builds; see
-      # AGENTS.md). --no-tests=error makes an empty match (e.g. the sandbox
-      # preset silently did not apply) fail the job instead of passing.
-      - name: Test (sandbox)
-        run: ctest --preset ${{ matrix.preset }} --no-tests=error
+      # AGENTS.md). RobustnessTest* also exists in non-sandbox builds, so the
+      # Sandbox* tests are run as a step of their own: with --no-tests=error
+      # it fails if JIEPP_SANDBOX silently did not apply (no Sandbox* test
+      # compiled), like build-linux-sandbox below.
+      - name: Test (sandbox-only tests)
+        run: ctest --preset ${{ matrix.preset }} -R "^Sandbox" --no-tests=error
+      - name: Test (robustness tests)
+        run: ctest --preset ${{ matrix.preset }} -R "^RobustnessTest" --no-tests=error
 
   build-linux:
     runs-on: ubuntu-latest

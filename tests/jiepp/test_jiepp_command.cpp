@@ -27,12 +27,14 @@ static fs::path actual_dir() {
 }
 
 // Strip the Debug build's source location suffix from diagnostics. The suffix
-// is "@<source file>.cpp:<line>" at the very end of a diagnostic line
-// (PlainTextMessage in src/env/issue_message.cpp, #ifndef NDEBUG), so the
-// pattern is anchored to ".cpp:<digits>" followed by the line end; an '@'
-// elsewhere in the message text is left alone.
+// is "@<source file>:<line>" at the very end of a diagnostic line
+// (PlainTextMessage in src/env/issue_message.cpp, #ifndef NDEBUG; the source
+// file is a .cpp, or constfold.y / constfold.l for expression diagnostics).
+// Like PlainTextMessage::strip_source_location(), the suffix starts at the
+// last '@' of the line, so an '@' earlier in the message text is left alone
+// (an '@' in the checkout path itself is not supported, there either).
 static std::string strip_debug_suffix(const std::string& text) {
-    static const std::regex suffix(R"(@[^@\n]*\.cpp:\d+(?=\r?\n|$))");
+    static const std::regex suffix(R"(@[^@\n]*:\d+(?=\r?\n|$))");
     return std::regex_replace(text, suffix, "");
 }
 
@@ -2730,8 +2732,8 @@ TEST_F(JieppCommandTest, OutputDashWithMDDerivesDepFileFromLiteralDashArgument) 
     // dep name from the input, unlike a bare "no -o at all" -- gcc's own
     // rule ("if -o is given, use its argument [literally], with a suffix of
     // .d") does not special-case "-" here the way it does for the main
-    // output. Empirically verified against GNU cpp 5.3.0 (see unit G's
-    // report): "cpp -MD in.c -o -" creates a file literally named "-.d" in
+    // output. Empirically verified against GNU cpp 5.3.0: "cpp -MD in.c
+    // -o -" creates a file literally named "-.d" in
     // the current directory. Run with CWD pointed at a scratch directory
     // (restored afterward), not the repo root, since that stray "-.d" is
     // exactly the kind of file this test must not leave behind.
