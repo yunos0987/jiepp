@@ -32,10 +32,11 @@ public:
                                  std::string* reached_path = nullptr,
                                  bool* in_system_dir = nullptr);
 
-    // Load tokens from file (with caching and comment stripping per env settings).
-    // On a cache hit with comment removal off, the returned pointer aliases the
-    // cached RAW token vector directly (no copy); otherwise a filtered copy is
-    // materialised.
+    // Load tokens from file, through the token cache of `env`: the returned
+    // pointer is the cached vector itself (no copy), with the tokens as
+    // lexed, comments included. Comment removal (-nC) is not applied here,
+    // since it can be switched between runs on one Env; the caller applies
+    // it to the copy it works on (expand(), file version).
     static std::shared_ptr<const std::vector<Token>> tokens(const std::string& path, Env& env);
 
     // C11: the bounded readers of every source the preprocessor reads. Both

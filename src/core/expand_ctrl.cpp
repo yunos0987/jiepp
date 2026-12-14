@@ -11,6 +11,7 @@
 #include "../macro/macro.hpp"
 #include "../util/text.hpp"
 
+#include <cassert>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -19,18 +20,41 @@
 
 namespace jiepp::expand_detail {
 
-bool ctrl_is_active(const std::vector<CtrlState>& stack) {
-    for (auto& s : stack) {
-        if (!s.condition.has_value() || !s.condition.value()) return false;
-    }
+namespace {
+
+bool is_taken(const CtrlState& s) { return s.condition.value_or(false); }
+
+#ifndef NDEBUG
+// The definition the O(1) checks below stand for: every group in the
+// first `n` entries of the stack is taken.
+bool all_taken(const std::vector<CtrlState>& stack, std::size_t n) {
+    for (std::size_t i = 0; i < n; ++i)
+        if (!is_taken(stack[i]))
+            return false;
     return true;
+}
+#endif
+
+} // namespace
+
+// "Active" means every group on the stack is taken. dispatch_directive()
+// keeps the invariant that a group can be taken only while all groups below
+// it are: {#if} pushes `false` when it is not active, and {#elif}/{#else}
+// set `true` only when ctrl_parent_active(); the groups below the top never
+// change while it is open (only the top is modified or popped, and the
+// bottom entry is always `true`). So "every group is taken" is "the top
+// group is taken", and these checks need not walk the stack, which may be
+// --max-if-nesting deep and is checked for every token expand() reads.
+bool ctrl_is_active(const std::vector<CtrlState>& stack) {
+    const bool active = is_taken(stack.back());
+    assert(active == all_taken(stack, stack.size()));
+    return active;
 }
 
 bool ctrl_parent_active(const std::vector<CtrlState>& stack) {
-    for (std::size_t i = 0; i + 1 < stack.size(); ++i) {
-        if (!stack[i].condition.has_value() || !stack[i].condition.value()) return false;
-    }
-    return true;
+    const bool active = stack.size() < 2 || is_taken(stack[stack.size() - 2]);
+    assert(active == all_taken(stack, stack.size() - 1));
+    return active;
 }
 
 namespace {

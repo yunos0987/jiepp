@@ -940,12 +940,22 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 } // namespace
 
 std::vector<Token>& expand(const std::vector<Token>& its, std::vector<Token>& ots, Env& env) {
+    return jiepp::preprocessor_detail::expand_reversed(
+        std::vector<Token>(its.rbegin(), its.rend()), ots, env);
+}
+
+// `work` is the input reversed (back() = next token to process) and is
+// consumed as the work stack: pop_back/push_back are O(1), eliminating the
+// O(N²) erase+insert pattern that previously shifted the entire vector on
+// every macro expansion. Taking it from the caller lets a caller that has
+// to copy its input anyway build it reversed (the file wrapper below), or
+// one that owns its input reverse it in place (preprocess()), instead of
+// expand() copying it once more.
+std::vector<Token>& jiepp::preprocessor_detail::expand_reversed(std::vector<Token>&& work,
+                                                                std::vector<Token>& ots,
+                                                                Env& env) {
     ExpansionDepthGuard depth_guard(env);
 
-    // Reversed work stack: back() = next token to process.
-    // pop_back/push_back are O(1), eliminating the O(N²) erase+insert pattern
-    // that previously shifted the entire vector on every macro expansion.
-    std::vector<Token> work(its.rbegin(), its.rend());
     std::vector<CtrlState> ctrl = {{true, false, 0, {}}};
 
     while (!work.empty()) {
@@ -1577,7 +1587,7 @@ std::vector<Token>& expand(const std::vector<Token>& its, std::vector<Token>& ot
 
         // Prosser's fallthrough: T_HS • expand(TS')
         // O2: `t` is a local by-value copy already popped off `work` above
-        // (its home in `work`/`its` is dead), so moving it into `ots`
+        // (its home in `work` is dead), so moving it into `ots`
         // avoids a redundant Token copy (string + HideSet handle) for every
         // non-macro token passed through unchanged -- the majority of
         // tokens in most inputs.
@@ -1675,8 +1685,19 @@ std::vector<Token>& expand(const std::string& filepath,
 
     ots.push_back(Token::line_pragma(0, disppath, env.is_standard_pragma_style()));
     ots.push_back(Token::newline());
-    auto its = Loader::tokens(fullpath, env);
-    expand(*its, ots, env);
+    // The work stack is the one copy of the cached tokens this include
+    // makes: built reversed, and with comments removed in place under -nC
+    // (the cache keeps the tokens as lexed, since comment removal can be
+    // switched between runs on one Env, Param::set_remove_comments()), so a
+    // header included again and again under -nC is not copied twice.
+    std::vector<Token> work;
+    {
+        const auto cached = Loader::tokens(fullpath, env);
+        work.assign(cached->rbegin(), cached->rend());
+    }
+    if (env.get_remove_comments())
+        iec3_remove_comments(work);
+    jiepp::preprocessor_detail::expand_reversed(std::move(work), ots, env);
 
     return ots;
 }

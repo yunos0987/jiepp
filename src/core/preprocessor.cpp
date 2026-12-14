@@ -7,6 +7,7 @@
 #include "../loader/loader.hpp"
 #include "../util/text.hpp"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <set>
@@ -38,7 +39,10 @@ void preprocess(std::istream& input, std::ostream& output, Env& env) {
     auto its = iec3_tokens_from_string(text ? *text : std::string(), env.get_remove_comments(),
                                        first_lineno);
     std::vector<Token> ots;
-    expand(its, ots, env);
+    // `its` is not used again: reversed in place, it is expand()'s work
+    // stack itself, instead of a reversed copy next to it.
+    std::reverse(its.begin(), its.end());
+    jiepp::preprocessor_detail::expand_reversed(std::move(its), ots, env);
     // No leading line marker here (unlike the jiepp command line), so tell
     // the compaction which line the stream starts on.
     jiepp::compact_blank_lines(ots, env.get_max_blank_lines(),

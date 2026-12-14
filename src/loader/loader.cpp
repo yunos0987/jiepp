@@ -121,15 +121,7 @@ std::shared_ptr<const std::vector<Token>> Loader::tokens(const std::string& path
         env.set_cache(path, std::move(raw));
         cached = env.get_cache(path);
     }
-    if (!env.get_remove_comments())
-        return cached;
-
-    // Comment removal is a runtime-mutable setting (Preprocessor::set_remove_comments()
-    // can flip it mid-run), so the cache always stores RAW tokens; materialise a
-    // filtered copy here instead of baking the filter into the cached entry.
-    auto filtered = std::make_shared<std::vector<Token>>(*cached);
-    iec3_remove_comments(*filtered);
-    return filtered;
+    return cached;
 }
 
 std::optional<std::string> Loader::read_file(const std::string& path, Env& env) {
