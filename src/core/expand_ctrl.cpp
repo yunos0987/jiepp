@@ -40,9 +40,10 @@ bool all_taken(const std::vector<CtrlState>& stack, std::size_t n) {
 // "Active" means every group on the stack is taken. dispatch_directive()
 // keeps the invariant that a group can be taken only while all groups below
 // it are: {#if} pushes `false` when it is not active, and {#elif}/{#else}
-// set `true` only when ctrl_parent_active(); the groups below the top never
-// change while it is open (only the top is modified or popped, and the
-// bottom entry is always `true`). So "every group is taken" is "the top
+// set `true` only when ctrl_parent_active(); the conditions of the groups
+// below the top never change while it is open (only the top's condition is
+// modified or popped; {#line} may rewrite a lower group's `file`, which does
+// not matter here; the bottom entry is always `true`). So "every group is taken" is "the top
 // group is taken", and these checks need not walk the stack, which may be
 // --max-if-nesting deep and is checked for every token expand() reads.
 bool ctrl_is_active(const std::vector<CtrlState>& stack) {
