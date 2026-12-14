@@ -1527,6 +1527,10 @@ TEST_F(DirectiveTest, DirectiveNameEndsAtParen) {
         {"{#pp_output_pragma_style(standard)}", "{#pp_output_pragma_style (standard)}"},
         {"{#syspath('x')}", "{#syspath ('x')}"},
         {"{#if 1}x{#else(1)}y{#endif(1)}", "{#if 1}x{#else (1)}y{#endif (1)}"},
+        // Nesting inside a skipped group is still tracked (before, the
+        // unrecognized "if(1)" left the first {#endif} to close the outer
+        // group, so x was output and the last {#endif} was PP27).
+        {"{#if 0}{#if(1)}{#endif}x{#endif}y", "{#if 0}{#if (1)}{#endif}x{#endif}y"},
         // An unknown name is PP45 for the name before '(', not PP46.
         {"{#foo(1)}", "{#foo (1)}"},
         // A comment-form directive and an escaped name read the same way.

@@ -54,8 +54,9 @@ bool compact_blank_lines(std::vector<Token>& ots, int max_blank_lines,
 // whose macro-expanded body begins with "#:" ({#define X #:5} then {X}).
 // The latter is deliberately treated as a marker too (SPEC 9 "Pragmas
 // Shaped Like Line Markers"): it looks exactly like one in the output and
-// downstream tools read it as one, so the compaction/resync markers count
-// on from it and -P drops it; jiepp's own line counter is not changed.
+// downstream tools read it as one, so -P drops it and, when its N is a
+// number (parse_line_marker()), the compaction/resync markers count on from
+// it; jiepp's own line counter is not changed.
 bool is_line_marker(const Token& t);
 
 struct LineMarker {

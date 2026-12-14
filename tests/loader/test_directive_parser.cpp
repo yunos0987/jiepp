@@ -416,7 +416,9 @@ TEST_F(DirectiveParserTest, UnclosedOpenersInKeyAreLinear_TimingGuard) {
     // search the rest of the text for the closer: quadratic. Measured before
     // the fix (Release, measured on the development machine; load-dependent):
     // "(*" x 400000 took 49.9 s and "/*x" x 200000 took 32.0 s. After: well
-    // under 0.1 s.
+    // under 0.1 s. Since a '(' after the first character ends the name (SPEC
+    // 2 "Basic Form"), a run of "(*" can no longer make a long key ({#(*(*…}
+    // has the key "(*"), so only the "/*" form still measures the key scan.
     const auto timed = [](const std::string& body, std::string& key) {
         const auto t0 = std::chrono::steady_clock::now();
         std::optional<std::string> invalid;
@@ -424,13 +426,6 @@ TEST_F(DirectiveParserTest, UnclosedOpenersInKeyAreLinear_TimingGuard) {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     };
     std::string body, key;
-    for (int i = 0; i < 400000; ++i)
-        body += "(*";
-    EXPECT_LT(timed(body, key), 3.0);
-    // The second '(' ends the name (SPEC 2 "Basic Form").
-    EXPECT_EQ("(*", key);
-
-    body.clear();
     for (int i = 0; i < 200000; ++i)
         body += "/*x";
     EXPECT_LT(timed(body, key), 3.0);
