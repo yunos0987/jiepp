@@ -336,6 +336,13 @@ std::pair<std::string, std::string> parse_directive(std::string_view text,
         if (c == ':' || c == ';' || c == '\'' || c == '"' || c == '<' || is_directive_ws(c)) {
             break;
         }
+        // '(' after at least one name character ends the name, like gcc/clang
+        // ("#if(1)" is "#if (1)"): "{#if(1)}" is "{#if (1)}" and
+        // "{#ifdef(X)}" is "{#ifdef (X)}". A '(' that starts the name (e.g.
+        // "{#(5)}", or a document comment "{#(*! d *)define X 1}") is kept
+        // in the name, as before, so those stay PP45.
+        if (c == '(' && pos > key_start)
+            break;
         ++pos;
     }
     std::string_view raw_key = inner.substr(key_start, pos - key_start);

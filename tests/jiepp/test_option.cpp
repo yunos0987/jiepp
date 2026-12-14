@@ -693,6 +693,45 @@ TEST_F(OptionTest, ParseArgsDepMF) {
     EXPECT_EQ(*opts.dep_file, "deps.d");
 }
 
+// An empty -o / -MF value is PP71 at option parsing, like gcc ("output
+// filename may not be empty"; -MF '' fails to open the file). Before, -o ''
+// was a PP10 with no context and -MF '' silently wrote the rule to stdout.
+TEST_F(OptionTest, EmptyOutputAndDependencyFilenameArePP71) {
+    {
+        char* argv[] = {const_cast<char*>("jiepp"), const_cast<char*>("a.iec"),
+                        const_cast<char*>("-o"), const_cast<char*>("")};
+        EXPECT_THROW(parse_args(4, argv), Issue::Exception);
+        EXPECT_EQ((std::vector<std::string>{
+                      "jiepp: error: PP71: Invalid option value; "
+                      "'-o: output filename may not be empty'"}),
+                  messages());
+    }
+    for (const char* dep : {"-M", "-MD", "-MMD"}) {
+        SCOPED_TRACE(dep);
+        char* argv[] = {const_cast<char*>("jiepp"), const_cast<char*>("a.iec"),
+                        const_cast<char*>(dep), const_cast<char*>("-MF"), const_cast<char*>("")};
+        EXPECT_THROW(parse_args(5, argv), Issue::Exception);
+        EXPECT_EQ((std::vector<std::string>{
+                      "jiepp: error: PP71: Invalid option value; "
+                      "'-MF: dependency filename may not be empty'"}),
+                  messages());
+    }
+    // -MT '' / -MQ '' stay accepted (an empty target, like gcc/clang); "-"
+    // (stdout) is an ordinary non-empty value.
+    char* ok[] = {const_cast<char*>("jiepp"), const_cast<char*>("a.iec"),
+                  const_cast<char*>("-M"), const_cast<char*>("-MT"), const_cast<char*>(""),
+                  const_cast<char*>("-MQ"), const_cast<char*>(""),
+                  const_cast<char*>("-MF"), const_cast<char*>("-"),
+                  const_cast<char*>("-o"), const_cast<char*>("-")};
+    auto opts = parse_args(11, ok);
+    ASSERT_EQ(2u, opts.dep_targets.size());
+    EXPECT_EQ("", opts.dep_targets[0].text);
+    EXPECT_EQ("", opts.dep_targets[1].text);
+    EXPECT_EQ(std::optional<std::string>("-"), opts.dep_file);
+    EXPECT_EQ(std::optional<std::string>("-"), opts.output_filepath);
+    EXPECT_TRUE(empty());
+}
+
 TEST_F(OptionTest, ParseArgsDepMT) {
     char* argv[] = {const_cast<char*>("jiepp"),
                     const_cast<char*>("-MT"), const_cast<char*>("target.o")};

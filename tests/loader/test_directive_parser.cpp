@@ -314,7 +314,9 @@ std::size_t ref_skip_ws_and_comments(std::string_view text, std::size_t pos) {
 
 bool ref_hex(unsigned char c) { return std::isxdigit(c) != 0; }
 
-// Returns the raw (key, value) split of the pre-fix parse_directive().
+// Returns the raw (key, value) split of the pre-fix parse_directive(), with
+// the later rule that '(' after at least one name character ends the name
+// (SPEC 2 "Basic Form").
 std::pair<std::string, std::string> ref_split(std::string_view inner) {
     std::size_t pos = ref_skip_ws_and_comments(inner, 0);
     const std::size_t key_start = pos;
@@ -335,6 +337,8 @@ std::pair<std::string, std::string> ref_split(std::string_view inner) {
         if (ref_skip_ws_and_comments(inner, pos) != pos)
             break;
         if (c == ':' || c == ';' || c == '\'' || c == '"' || c == '<' || ref_ws(c))
+            break;
+        if (c == '(' && pos > key_start)
             break;
         ++pos;
     }
@@ -401,7 +405,8 @@ TEST_F(DirectiveParserTest, MixedClosersInKey_Guard) {
     // A "(*" is closed only by "*)", a "/*" only by "*/".
     EXPECT_EQ((P{"a", "(*b/*c*)"}), parse_directive("{#a(*b/*c*)}"));
     EXPECT_EQ((P{"a/*b", "(*c*)"}), parse_directive("{#a/*b(*c*)}"));
-    EXPECT_EQ((P{"ab(*cd", "x"}), parse_directive("{#ab(*cd x}"));
+    // An unclosed "(*" is not a comment, but its '(' ends the name.
+    EXPECT_EQ((P{"ab", "(*cd x"}), parse_directive("{#ab(*cd x}"));
     EXPECT_TRUE(empty());
 }
 
@@ -422,7 +427,8 @@ TEST_F(DirectiveParserTest, UnclosedOpenersInKeyAreLinear_TimingGuard) {
     for (int i = 0; i < 400000; ++i)
         body += "(*";
     EXPECT_LT(timed(body, key), 3.0);
-    EXPECT_EQ(body, key);
+    // The second '(' ends the name (SPEC 2 "Basic Form").
+    EXPECT_EQ("(*", key);
 
     body.clear();
     for (int i = 0; i < 200000; ++i)

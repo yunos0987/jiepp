@@ -78,6 +78,19 @@ void require_value(int i, int argc, const std::string& opt_name) {
         ISSUE(MISSING_OPTION_VALUE, opt_name);
 }
 
+// -o '' and -MF '' are PP71 at option parsing, like gcc ("output filename
+// may not be empty"; gcc's -MF '' fails to open the file), instead of a
+// context-less PP10 later (-o) or dependency rules silently written to
+// stdout (-MF). clang writes both to stdout; jiepp follows gcc so an empty
+// value (e.g. an unset make variable) does not fail silently. Only the
+// separate-argument spelling can be empty: "-oX"/"-MFX" has a value by
+// construction. `what` is "output" or "dependency".
+void require_nonempty_filename(const std::string& value, const std::string& opt_name,
+                               const char* what) {
+    if (value.empty())
+        ISSUE(INVALID_OPTION_VALUE, opt_name + ": " + what + " filename may not be empty");
+}
+
 // "PP" and two digits, "PP" in either case: the shape of a code name in
 // -W<name> and friends. {#ignore}'s operand has the same shape but upper
 // case only (handle_ignore(), directive_handlers.cpp).
@@ -117,14 +130,14 @@ void add_warning_option(JieppOptions& opts, const std::string& arg,
     ISSUE(INVALID_OPTION_VALUE, arg + ": must be a warning code (PPnn) or undef");
 }
 
-// A8: --help and --version exit with `exit_code` only when their text got
-// out (flush_stdout()). Otherwise exit 1 without a diagnostic (clang 22 also
+// A8: --help and --version exit with 0 only when their text got out
+// (flush_stdout()). Otherwise exit 1 without a diagnostic (clang 22 also
 // exits nonzero without a message).
-[[noreturn]] void exit_after_stdout(int exit_code) {
-    std::exit(flush_stdout() ? exit_code : 1);
+[[noreturn]] void exit_after_stdout() {
+    std::exit(flush_stdout() ? 0 : 1);
 }
 
-void display_help_and_exit(int exit_code = 0) {
+[[noreturn]] void display_help_and_exit() {
     std::cout <<
         "Usage: jiepp [filepath] [options]\n"
         "Options:\n"
@@ -180,7 +193,7 @@ void display_help_and_exit(int exit_code = 0) {
         "  --help / -h              Show this help\n"
         "  --version                Show version\n"
         "Every --long-name option also accepts --long_name (for example --max_include_depth).\n";
-    exit_after_stdout(exit_code);
+    exit_after_stdout();
 }
 
 // Lookup key for a "--" option: a name that has no '-' after the leading
@@ -251,11 +264,11 @@ JieppOptions parse_args(int argc, char* argv[]) {
         }
 
         if (arg == "--help" || arg == "-h")
-            display_help_and_exit(0);
+            display_help_and_exit();
 
         if (arg == "--version") {
             std::cout << "jiepp " << JIEPP_VERSION << "\n";
-            exit_after_stdout(0);
+            exit_after_stdout();
         }
 
         // Options with a value take it either as the next argument or glued
@@ -265,6 +278,7 @@ JieppOptions parse_args(int argc, char* argv[]) {
         if (arg == "-o") {
             require_value(i, argc, "-o");
             opts.output_filepath = argv[++i];
+            require_nonempty_filename(*opts.output_filepath, "-o", "output");
             ++i; continue;
         }
 
@@ -408,6 +422,7 @@ JieppOptions parse_args(int argc, char* argv[]) {
         if (arg == "-MF") {
             require_value(i, argc, "-MF");
             opts.dep_file = argv[++i];
+            require_nonempty_filename(*opts.dep_file, "-MF", "dependency");
             ++i; continue;
         }
 

@@ -57,3 +57,25 @@ TEST_F(OutputOnlyLinesCommandTest, NoMarkerAtEndOfFile) {
     EXPECT_EQ("(*{#:0 'u6_output_only.iec'}*)\n\nL1 a\nb\n",
               run_jiepp_on("{#define Z a$nb}\nL1 Z", {}));
 }
+
+// An ordinary pragma whose macro-expanded body begins with "#:" prints
+// exactly like a line marker, and downstream tools read it as one, so jiepp
+// treats it as one too (SPEC 9 "Pragmas Shaped Like Line Markers"): the
+// compaction marker after it counts on from its N, -P drops it, and
+// __LINE__ is not changed by it. Pins the current, intended output.
+TEST_F(OutputOnlyLinesCommandTest, PragmaShapedLikeLineMarker) {
+    const std::string input = "{#define X #:5}\na\n{X}\n\n\n\n\n\n\n\n\n\n\nb __LINE__\n";
+    EXPECT_EQ("(*{#:0 'u6_marker_pragma.iec'}*)\n\na\n(*{#:5}*)\n"
+              "(*{#:15 'u6_marker_pragma.iec'}*)\nb 14\n",
+              run_jiepp_on(input, {}, "u6_marker_pragma.iec"));
+
+    JieppOptions standard;
+    standard.pp_output_pragma_style = "standard";
+    EXPECT_EQ("{#:0 'u6_marker_pragma.iec'}\n\na\n{#:5}\n"
+              "{#:15 'u6_marker_pragma.iec'}\nb 14\n",
+              run_jiepp_on(input, standard, "u6_marker_pragma.iec"));
+
+    JieppOptions no_markers;
+    no_markers.no_line_markers = true;
+    EXPECT_EQ("a\nb 14\n", run_jiepp_on(input, no_markers, "u6_marker_pragma.iec"));
+}
