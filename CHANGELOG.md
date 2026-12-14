@@ -8,6 +8,8 @@
 
 - GoogleTest が見つからないとき、configure で警告を出すようにした（以前は何も言わずに `jiepp_test` とすべてのテストが登録されず、`ctest` が「No tests were found」になるだけだった）。プリセットを使わずに configure したときの警告は、別名の `windows-clang-ninja` ではなく `windows-clang-ninja-debug`・`windows-clang-ninja-release` を案内する
 - エンドツーエンドテスト（`tests/jiepp/test_jiepp_command.cpp` の `run_e2e()`）は、ゴールデンファイル（`.piec`・`.d`・`.log`。エラーのケースは `.log`）が無いと失敗するようにした。以前は `.piec` が無ければ空の出力と比べ、`.d`・`.log` が無ければ比較を飛ばしたので、消えたゴールデンや名前の誤りに気づかなかった。jiepp の動作は変わらない
+- どのテストも使っていなかった入力ファイル `tests/jiepp/input/sinclude_syspath_option/b/module.iec`・`tests/jiepp/input/sinclude_with_syspath_directive/b/module.iec` を削除
+- vcpkg を `40e3fc7` に更新（GoogleTest は 1.18.0 のまま）
 
 ### 文書 / Documentation
 

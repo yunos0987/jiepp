@@ -1,7 +1,0 @@
-
-program b
-
-__LINE__;
-__COUNTER__;
-
-end_program
