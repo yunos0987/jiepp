@@ -37,6 +37,8 @@
 - SPECIFICATION.md §9 に、マクロ展開した本体が `#:` で始まる通常のプラグマ（`{#define X #:5}` のもとの `{X}` は `(*{#:5}*)`）を行マーカーとして扱うことを書いた。`-P` では出力せず、N が数字なら後に続く空行圧縮・再同期のマーカーはその N から数え、`__LINE__` は変わらない。下流のツールもこれを行マーカーとして読むため。動作は変わらない
 - SPECIFICATION.md §2 に、`%` で始まる直接表現が `%` の後の英数字・`.`・`_`・`*` までの 1 個のトークンになること（`%MW0*N`・`%MW0..N` の `N` は展開しない。`%IX0.0+N`・`%MW0 * N` は展開する）を書き、§17.1 に gcc/clang との違いを足した。動作は変わらない
 
+- SPECIFICATION.md §6.2 に、エスケープなしの `and`・`or`・`xor` と比較の優先順位が ST と逆で、Bool どうしでは診断なしに ST と違う真偽になることがあること（`{#if FALSE and FALSE = FALSE}` は真）を書いた。§6.1 に、整数型・実数型の型付きリテラル（`INT#5` など）が `{#if}` で使えないことを書いた。動作は変わらない
+- SPECIFICATION.md §17.2 に、`__VA_OPT__` についての gcc/clang との違いを 2 件足した。動作は変わらない
 - ARCHITECTURE.md の誤りを直した。ディレクティブのオペランドの展開（`expand_operand_text()` を使うのはメッセージだけで、ほかは `expand_operand_tokens()` か `read_include_operand()`）、`Token` のフィールド名（`kind` ではなく `type`）、`.rc` を使わないという記述（1.6.0 からアイコン用の `jiepp.rc` がある）、モジュール表の `jiepp/`・`env/` のファイル
 - AGENTS.md の `ADD_FLEX_BISON_DEPENDENCY` の例を、実際のターゲット名を書く形にした
 
