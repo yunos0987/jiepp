@@ -1,4 +1,4 @@
-#include "test_helper.hpp"
+#include "jiepp/cli_test_helper.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -179,68 +179,22 @@ TEST_F(HideSetChainTest, H7_TimingGuard) {
 // ---- H8: large-n byte-identical output for deep nested function macros ----
 //
 // Deferred item from design-arg-once.md: SmokeTest::DeeplyNestedFunctionMacroExpansion
-// / section 11 (tests/jiepp/test_smoke.cpp) only ever search for one expected
-// line in stdout; this asserts the WHOLE stdout (including the file marker,
+// (tests/jiepp/test_smoke.cpp) only searches for one expected line in stdout; this asserts the WHOLE stdout (including the file marker,
 // and exact blank-line placement) at a size
 // (n=1000) that would be badly quadratic (and so slow enough to make this
 // test impractical) before the hide-set fix.
 
-class HideSetChainCliTest : public JieppTest {
+class HideSetChainCliTest : public CliRunnerTest {
 protected:
-    fs::path exe_;
-    fs::path tmp_dir_;
-
-    void SetUp() override {
-        JieppTest::SetUp();
-#ifdef JIEPP_EXE_PATH
-        exe_ = fs::path(JIEPP_EXE_PATH);
-#endif
-        if (exe_.empty() || !fs::exists(exe_)) {
-            GTEST_SKIP() << "jiepp executable not found: " << exe_;
-        }
-        tmp_dir_ = fs::temp_directory_path() / "jiepp_hideset_chain_test";
-        fs::create_directories(tmp_dir_);
-    }
-
-    void TearDown() override {
-        if (!tmp_dir_.empty() && fs::exists(tmp_dir_)) {
-            std::error_code ec;
-            fs::remove_all(tmp_dir_, ec);
-        }
-        JieppTest::TearDown();
-    }
-
-    struct RunResult {
-        int exit_code;
-        std::string out;
-        std::string err;
-    };
-
-    // Same CLI-invocation shape as tests/jiepp/test_smoke.cpp's run(): a
-    // real jiepp.exe process, so the 8 MiB default stack (not this test
-    // binary's own stack) is what gets exercised at n=1000 nesting depth.
-    RunResult run(const std::string& args) {
-        fs::path out_f = tmp_dir_ / "stdout.txt";
-        fs::path err_f = tmp_dir_ / "stderr.txt";
-        std::string cmd;
-#ifdef _WIN32
-        cmd = "\"\"" + exe_.generic_string() + "\" " + args;
-        cmd += " >\"" + out_f.generic_string() + "\"";
-        cmd += " 2>\"" + err_f.generic_string() + "\"";
-        cmd += "\"";
-#else
-        cmd = "'" + exe_.generic_string() + "' " + args;
-        cmd += " >'" + out_f.generic_string() + "'";
-        cmd += " 2>'" + err_f.generic_string() + "'";
-#endif
-        int rc = std::system(cmd.c_str());
-#ifndef _WIN32
-        if (WIFEXITED(rc)) rc = WEXITSTATUS(rc);
-#endif
-        return {rc, read_file(out_f), read_file(err_f)};
-    }
+    HideSetChainCliTest() : CliRunnerTest("jiepp_hideset_chain_test") {}
 };
 
+// Also the default-stack check (formerly SmokeTest.DefaultStackHandlesDeepNesting):
+// n=1000 nesting exceeds the pre-U3 default Debug-build recursion ceiling
+// (~161 levels with the old 1 MiB stack), so this must complete in a real jiepp
+// process with the 8 MiB default stack instead of crashing. --max-expansion-depth
+// is raised well above kDepth: only the stack size is under test, not the
+// expansion depth limit (SmokeTest.DefaultDepthLimitReportsPP60NotCrash covers that).
 TEST_F(HideSetChainCliTest, H8_DeepNestedFunctionMacroWholeOutput) {
     constexpr int kDepth = 1000;
     fs::path input = tmp_dir_ / "h8_deep_nested.iec";

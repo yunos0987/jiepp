@@ -316,8 +316,8 @@ TEST_F(ConstfoldTest, IntegerLiteralOverflow) {
 // (coordinator decision, option A) it accepts the magnitude as INT64_MIN
 // only when a unary minus is its *direct* operand (CF_MINUS
 // CF_INT_MIN_MAG in the grammar) or inside a typed literal, and keeps
-// today's PP52 "integer literal overflow" everywhere else. Edge-case table
-// from plan.md item h.
+// today's PP52 "integer literal overflow" everywhere else. The tests below
+// are the edge-case table.
 
 TEST_F(ConstfoldTest, LintMinMagDirectUnaryMinus) {
     EXPECT_NE(0LL, eval_const_expr("-9223372036854775808 < 0"));
@@ -633,5 +633,41 @@ TEST_F(ConstfoldTest, FloatLiteralIgnoresCommaDecimalLocale) {
     EXPECT_NE(0LL, eval_const_expr("1.5 < 2.0"));
     EXPECT_NE(0LL, eval_const_expr("0.5 <> 0.0"));
     EXPECT_NE(0LL, eval_const_expr("1_0.2_5e1 = 102.5"));
+    EXPECT_TRUE(empty());
+}
+
+// TRUE/FALSE are case-insensitive, like the other IEC keywords (not, and,
+// or, xor, mod, the type names): "True" used to be an undefined identifier
+// (0), so {#if True} was silently false (SPEC 6.1).
+TEST_F(ConstfoldTest, TrueFalseAreCaseInsensitive) {
+    for (const char* t : {"TRUE", "true", "True", "tRuE", "BOOL#True", "bool#tRUE",
+                          "not False", "FaLsE = false", "True = TRUE", "True <> False",
+                          "BYTE#True = BYTE#1", "WORD#-True = WORD#16#FFFF"}) {
+        SCOPED_TRACE(t);
+        EXPECT_NE(0LL, eval_const_expr(t));
+    }
+    for (const char* f : {"FALSE", "false", "False", "fALSE", "BOOL#False", "not True",
+                          "True = False", "DWORD#False <> DWORD#0"}) {
+        SCOPED_TRACE(f);
+        EXPECT_EQ(0LL, eval_const_expr(f));
+    }
+    EXPECT_TRUE(empty());
+    // A longer name is an identifier: 0 (and so false), with no diagnostic.
+    EXPECT_EQ(0LL, eval_const_expr("Truex"));
+    EXPECT_EQ(0LL, eval_const_expr("TRUE_"));
+    // Bool and Int still do not compare (PP50), whatever the spelling.
+    EXPECT_THROW(eval_const_expr("True = 1"), Issue::Exception);
+    EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
+}
+
+// In a condition, user macros are expanded before evaluation, so a macro
+// named True (any spelling) still wins over the literal, as TRUE does.
+TEST_F(ConstfoldTest, TrueFalseInConditionAfterMacroExpansion) {
+    EXPECT_EQ("y", pp("{#if True}y{#else}n{#endif}"));
+    EXPECT_EQ("n", pp("{#if False}y{#else}n{#endif}"));
+    EXPECT_EQ("y", pp("{#if true \\and\\ not False}y{#else}n{#endif}"));
+    EXPECT_EQ("n", pp("{#define True 0}{#if True}y{#else}n{#endif}"));
+    EXPECT_EQ("n", pp("{#define TRUE 0}{#if TRUE}y{#else}n{#endif}"));
+    EXPECT_EQ("y", pp("{#define T tRUE}{#if T}y{#else}n{#endif}"));
     EXPECT_TRUE(empty());
 }

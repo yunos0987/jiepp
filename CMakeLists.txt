@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 if(WIN32 AND NOT JIEPP_OFFICIAL_WINDOWS_PRESET)
-    message(WARNING "Windows builds should use the official preset. Configure with --preset windows-clang-ninja.")
+    message(WARNING "Windows builds should use the official preset. Configure with --preset windows-clang-ninja-debug or --preset windows-clang-ninja-release.")
 endif()
 
 # e.g. /home/user_name/jiepp/VERSION
@@ -269,6 +269,10 @@ if(GTest_FOUND OR TARGET GTest::gtest)
             set_tests_properties(perftest_smoke PROPERTIES LABELS "perf")
         endif()
     endif()
+else()
+    # find_package(GTest ... QUIET) above: say why there are no tests instead
+    # of leaving ctest to report "No tests were found".
+    message(WARNING "GoogleTest not found: jiepp_test and all tests (including perftest_smoke) are disabled. Configure with a preset so vcpkg provides it.")
 endif()
 
 # ---- Benchmark (perf tests ported from jiecc, see bench/) ----

@@ -11,6 +11,12 @@
 
 namespace jiepp::preprocessor_detail {
 
+// The body of expand() (expand.cpp): `work` is the input in reverse order
+// (back() is the first token) and is consumed as expand()'s work stack.
+// expand(its, ...) copies `its` reversed into one; a caller that copies or
+// owns its input passes it here instead, so it is not copied once more.
+std::vector<Token>& expand_reversed(std::vector<Token>&& work, std::vector<Token>& ots, Env& env);
+
 // Returns true iff a macro was actually (re)defined; false if the
 // {#define} was rejected (e.g. a duplicate parameter name) and defined
 // nothing. See handle_define()'s definition (directive_handlers.cpp) for

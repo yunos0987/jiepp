@@ -99,6 +99,38 @@ TEST_F(IncludeTest, ResolvedPathIsKeptForTheLifetimeOfTheEnv) {
     fs::remove_all(dir, ec);
 }
 
+TEST_F(IncludeTest, CachedHeaderFollowsCommentRemovalOfEachCall) {
+    // The token cache keeps a header's tokens with their comments; -nC is
+    // applied to each include's own copy, so switching it between calls on
+    // one Env changes what a cached header outputs.
+    const fs::path dir = fs::temp_directory_path() / "jiepp_include_cached_nc";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir);
+    const fs::path header = dir / "h.iec";
+    { std::ofstream(header, std::ios::binary) << "a (* c *) b // d\n(*! k *)\n"; }
+    Env env = setup();
+    const std::string text = "{#include '" + header.generic_string() + "'}\n";
+    auto run = [&](bool remove_comments) {
+        env.set_remove_comments(remove_comments);
+        std::istringstream in(text);
+        std::ostringstream out;
+        EXPECT_NO_THROW(preprocess(in, out, env));
+        return out.str();
+    };
+    for (int round = 0; round < 2; ++round) {
+        const std::string removed = run(true);
+        EXPECT_EQ(std::string::npos, removed.find("(* c *)")) << removed;
+        EXPECT_EQ(std::string::npos, removed.find("// d")) << removed;
+        EXPECT_NE(std::string::npos, removed.find("(*! k *)")) << removed;
+        const std::string kept = run(false);
+        EXPECT_NE(std::string::npos, kept.find("a (* c *) b // d")) << kept;
+        EXPECT_NE(std::string::npos, kept.find("(*! k *)")) << kept;
+    }
+    EXPECT_TRUE(empty());
+    fs::remove_all(dir, ec);
+}
+
 TEST_F(IncludeTest, IncludeSingle) {
     fs::current_path(jiepp_root_dir());
     std::string o;

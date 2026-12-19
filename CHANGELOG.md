@@ -2,6 +2,47 @@
 
 1.0.0 以降の変更を記録します。0.8.0 以前は GitHub Releases（https://github.com/yunos0987/jiepp/releases）を参照してください。
 
+## 1.8.0 (2026-12-19)
+
+### 互換性に影響する変更 / Breaking changes
+
+- 条件式（`{#if}`・`{#elif}`・`__assert`・`__counter_set`）の真偽値 `TRUE`・`FALSE` の大文字小文字を区別しないようにした（`not`・`and` などの演算子や `BOOL`・`BYTE` などの型名と同じ。IEC 61131-3 のキーワードは大文字小文字を区別しない）。以前は `TRUE`・`true`・`FALSE`・`false` だけが真偽値で、`{#if True}` は未定義の識別子 `True`（`0`）として、`-Wundef` を付けなければ診断なしに偽だった。`BOOL#True` も使える。`True` という名前のマクロを定義していれば、従来どおりそちらを先に展開する（SPECIFICATION.md §6.1）
+- ディレクティブ名が、名前の途中の `(` で終わるようにした（gcc/clang の `#if(1)` と同じ）。`{#NAME(…)}` は `{#NAME (…)}` と同じ出力・同じ診断になる（`{#if(1)}` は式 `(1)` を評価し、`{#ifdef(X)}` は `PP40`、`{#error(msg)}` のメッセージは `(msg)`）。以前は `PP46`（`Invalid directive name; 'if(1)'`）で、読み飛ばし中のグループでは入れ子の `{#if(…)}` を数えなかった。表にない名前は `(` の前までの名前で `PP45` になる（`{#foo(1)}` は `'foo'`）。名前の先頭の `(`（`{#(5)}`）は今までどおり名前の一部（SPECIFICATION.md §2「基本形」）
+- `-o ''` と `-MF ''`（空の値）を、オプションの解析で `PP71`（`-o: output filename may not be empty`・`-MF: dependency filename may not be empty`、終了コード 1）にした（gcc と同じくエラー。clang は標準出力に書くか、依存関係を出さずに成功する）。以前は `-o ''` が補足情報のない `PP10`、`-MF ''` は依存関係ルールを標準出力に書いて終了コード 0（`-MD -MF '' -o FILE` では依存関係をどこにも書かずに終了コード 0）だった。`-MT ''`・`-MQ ''` は変わらない（gcc/clang と同じ `: a.iec`）（SPECIFICATION.md §13）
+- `--max-include-depth`・`--max-expansion-depth`・`--max-if-nesting`・`--max-blank-lines` に上限 16777216（2^24）を超える値を渡したときの診断を、`PP04`（内部名 `'max_include_depth'` 入り）から、ほかの不正な値と同じ `PP71`（`'--max-include-depth: must be at most 16777216'`。入力した綴りのまま）にした。int に収まらない数字の列も同じ。終了コードは変わらず 1。ディレクティブ形式（`{#max_include_depth N}` 等）は `PP04` のまま（SPECIFICATION.md §13・§16）
+
+### 性能 / Performance
+
+- 深い `{#if}` の入れ子の中の処理を速くした。読むトークンごとに `{#if}` のスタック全体（既定で最大 256 段）をたどっていたのを、いちばん内側のグループだけ見るようにした。250 段の `{#if 1}` の中の 30 万行が 6.6〜7.2 秒から 4.9 秒（入れ子がない場合と同じ）、250 段目の読み飛ばすグループの中の 30 万行が 4.5 秒から 2.4 秒になった（同じ開発機での Release ビルドの CPU 時間）。出力と診断は変わらない。`bench` に `deep_if_nesting` を追加
+- `-nC` で、ファイルを読むたびにトークン列を 2 回コピーしていたのを 1 回にした。コメントを含む 1000 行のガード付きヘッダを 500 回インクルードする入力が 0.61 秒から 0.45 秒になり、30 万行の入力のピークメモリが 2627 MiB から 2078 MiB（`-nC` なしと同じ）になった。出力と診断は変わらない
+
+### ビルドと CI / Build and CI
+
+- GoogleTest が見つからないとき、configure で警告を出すようにした（以前は何も言わずに `jiepp_test` とすべてのテストが登録されず、`ctest` が「No tests were found」になるだけだった）。プリセットを使わずに configure したときの警告は、別名の `windows-clang-ninja` ではなく `windows-clang-ninja-debug`・`windows-clang-ninja-release` を案内する
+- エンドツーエンドテスト（`tests/jiepp/test_jiepp_command.cpp` の `run_e2e()`）は、ゴールデンファイル（`.piec`・`.d`・`.log`。エラーのケースは `.log`）が無いと失敗するようにした。以前は `.piec` が無ければ空の出力と比べ、`.d`・`.log` が無ければ比較を飛ばしたので、消えたゴールデンや名前の誤りに気づかなかった。jiepp の動作は変わらない
+- どのテストも使っていなかった入力ファイル `tests/jiepp/input/sinclude_syspath_option/b/module.iec`・`tests/jiepp/input/sinclude_with_syspath_directive/b/module.iec` を削除
+- vcpkg を `40e3fc7` に更新（GoogleTest は 1.18.0 のまま）
+- CI に Windows のサンドボックスビルド（`windows-clang-ninja-sandbox-release`）のジョブ `build-windows-sandbox` を追加した。警告をエラーにしてビルドし、サンドボックス用のテスト（`^Sandbox`）と堅牢性のテスト（`^RobustnessTest`）を別々に実行する（どちらも一致するテストが 0 件なら失敗）。これまでサンドボックスビルドは Linux の 2 プリセットだけが CI の対象だった
+- テストの整理（jiepp の動作は変わらない）
+  - jiepp の実行ファイルを起動するテストの共通部分を `tests/jiepp/cli_test_helper.hpp` にまとめた
+  - 同じ入力・同じ検証をしていたテスト 3 件を削除した（`SmokeTest.DefaultStackHandlesDeepNesting` は `HideSetChainCliTest.H8_DeepNestedFunctionMacroWholeOutput` が出力全体を検証している。`XmlattrTest.GuardIdenticalRedefinitionIsSilent`・`XmlattrTest.GuardStringizeGivesUnexpandedText` は `test_arg_split.cpp`・`test_xmltext.cpp` に同じものがある）
+  - ファイルの読み込みを `read_file()` に統一した。`run_e2e()` はゴールデンをテキストモードで読んでいたのをバイナリで読むようにした（ゴールデンは `.gitattributes` で `-text`）
+  - Debug ビルドの診断の末尾に付く `@<ファイル>:<行>` を除くテスト用の正規表現を、行の最後の `@` からに絞った（メッセージの途中の `@` を除かない。`constfold.y`・`constfold.l` の接尾辞も除く）
+  - 作業ディレクトリを変えるテストの後始末を `CwdGuard` に統一した
+  - `DirectiveParserTest.UnclosedOpenersInKeyAreLinear_TimingGuard` と `bench` の `unclosed_comment_directive_keys` から `(*` の並びを外した。名前が `(` で終わるようになり、`(*` の並びでは長い名前にならないため（`bench` では残りがオペランドの閉じていないコメント `PP20` になり、終了コード 1 で止まる）
+- ライブラリ利用者向け。使われていなかった `Param::include_count()` と `Param::input_bytes()` を削除した
+
+### 文書 / Documentation
+
+- SPECIFICATION.md §9 に、マクロ展開した本体が `#:` で始まる通常のプラグマ（`{#define X #:5}` のもとの `{X}` は `(*{#:5}*)`）を行マーカーとして扱うことを書いた。`-P` では出力せず、N が数字なら後に続く空行圧縮・再同期のマーカーはその N から数え、`__LINE__` は変わらない。下流のツールもこれを行マーカーとして読むため。動作は変わらない
+- SPECIFICATION.md §2 に、`%` で始まる直接表現が `%` の後の英数字・`.`・`_`・`*` までの 1 個のトークンになること（`%MW0*N`・`%MW0..N` の `N` は展開しない。`%IX0.0+N`・`%MW0 * N` は展開する）を書き、§17.1 に gcc/clang との違いを足した。動作は変わらない
+
+- SPECIFICATION.md §6.2 に、エスケープなしの `and`・`or`・`xor` と比較の優先順位が ST と逆で、Bool どうしでは診断なしに ST と違う真偽になることがあること（`{#if FALSE and FALSE = FALSE}` は真）を書いた。§6.1 に、整数型・実数型の型付きリテラル（`INT#5` など）が `{#if}` で使えないことを書いた。動作は変わらない
+- SPECIFICATION.md §17.2 に、`__VA_OPT__` についての gcc/clang との違いを 2 件足した。動作は変わらない
+- ARCHITECTURE.md の誤りを直した。ディレクティブのオペランドの展開（`expand_operand_text()` を使うのはメッセージだけで、ほかは `expand_operand_tokens()` か `read_include_operand()`）、`Token` のフィールド名（`kind` ではなく `type`）、`.rc` を使わないという記述（1.6.0 からアイコン用の `jiepp.rc` がある）、モジュール表の `jiepp/`・`env/` のファイル
+- AGENTS.md の `ADD_FLEX_BISON_DEPENDENCY` の例を、実際のターゲット名を書く形にした
+- SPECIFICATION.md §2（通常のプラグマの正規化）の、マクロの中のプラグマの診断を展開のたびに報告するという説明を、今の動作に合わせた（展開のたびに出るのは生の `{` の `PP22`。`PP20`・`PP29` は書いた場所で 1 回）。§7.5 に、`__has_include` の `)` が無いとき、条件式の残りが出すはずの診断は出ず `PP52` の 1 件になることを書いた。動作は変わらない
+
 ## 1.6.1 (2026-12-05)
 
 ### 不具合の修正 / Bug fixes

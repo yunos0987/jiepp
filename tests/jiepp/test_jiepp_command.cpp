@@ -4,8 +4,6 @@
 
 #include <regex>
 
-namespace fs = std::filesystem;
-
 static const fs::path I_DIR = "tests/jiepp/input";
 static const fs::path O_DIR = "tests/jiepp/output";
 // C8: actual (not golden) e2e output goes under the build tree, not into the
@@ -28,10 +26,16 @@ static fs::path actual_dir() {
     return ACTUAL_ROOT_DIR / info->name();
 }
 
-// Strip debug source location suffix from error messages (format: @file.cpp:line)
+// Strip the Debug build's source location suffix from diagnostics. The suffix
+// is "@<source file>:<line>" at the very end of a diagnostic line
+// (PlainTextMessage in src/env/issue_message.cpp, #ifndef NDEBUG; the source
+// file is a .cpp, or constfold.y / constfold.l for expression diagnostics).
+// Like PlainTextMessage::strip_source_location(), the suffix starts at the
+// last '@' of the line, so an '@' earlier in the message text is left alone
+// (an '@' in the checkout path itself is not supported, there either).
 static std::string strip_debug_suffix(const std::string& text) {
-    // Pattern: @file.path.cpp:123 - match any @, followed by non-newline chars, colon, and digits
-    return std::regex_replace(text, std::regex("@[^\n]+:\\d+"), "");
+    static const std::regex suffix(R"(@[^@\n]*:\d+(?=\r?\n|$))");
+    return std::regex_replace(text, suffix, "");
 }
 
 static void run_e2e(const std::string& testid,
@@ -72,8 +76,6 @@ static void run_e2e(const std::string& testid,
     for (const auto& [k, v] : macros)
         define_macros.push_back(k + "=" + v);
 
-    // Convert include_files to relative paths (for consistent golden output)
-
     JieppOptions opts;
     opts.input_filepaths = {input_filepath.generic_string()};
     opts.add_defines(define_macros);
@@ -107,31 +109,30 @@ static void run_e2e(const std::string& testid,
     } else {
         ASSERT_EQ(rc, 0) << "unexpected error for testid: " << testid;
 
-        // Compare .piec (preprocessor output)
+        // Compare .piec (preprocessor output). Every golden must exist: a
+        // missing one would otherwise read as "" (or skip the comparison)
+        // and pass silently.
         fs::path expect_out_filepath = O_DIR / (testid + ".piec");
-        std::ifstream ef(expect_out_filepath);
-        std::string expect_out((std::istreambuf_iterator<char>(ef)), std::istreambuf_iterator<char>());
-        std::ifstream af(actual_out_filepath);
-        std::string actual_out((std::istreambuf_iterator<char>(af)), std::istreambuf_iterator<char>());
+        ASSERT_TRUE(fs::exists(expect_out_filepath)) << "missing golden: " << expect_out_filepath.generic_string();
+        std::string expect_out = read_file(expect_out_filepath);
+        std::string actual_out = read_file(actual_out_filepath);
         EXPECT_EQ(expect_out, actual_out) << "out mismatch for: " << testid;
 
-        // Compare .d (dependency file) if expected exists
+        // Compare .d (dependency file)
         fs::path expect_dep_filepath = O_DIR / (testid + ".d");
+        EXPECT_TRUE(fs::exists(expect_dep_filepath)) << "missing golden: " << expect_dep_filepath.generic_string();
         if (fs::exists(expect_dep_filepath)) {
-            std::ifstream ef(expect_dep_filepath);
-            std::string expect_dep((std::istreambuf_iterator<char>(ef)), std::istreambuf_iterator<char>());
-            std::ifstream af(actual_dep_filepath);
-            std::string actual_dep((std::istreambuf_iterator<char>(af)), std::istreambuf_iterator<char>());
+            std::string expect_dep = read_file(expect_dep_filepath);
+            std::string actual_dep = read_file(actual_dep_filepath);
             EXPECT_EQ(expect_dep, actual_dep) << "dep mismatch for: " << testid;
         }
     }
 
     fs::path expect_log_filepath = O_DIR / (testid + ".log");
+    EXPECT_TRUE(fs::exists(expect_log_filepath)) << "missing golden: " << expect_log_filepath.generic_string();
     if (fs::exists(expect_log_filepath)) {
-        std::ifstream ef(expect_log_filepath);
-        std::string expect_log((std::istreambuf_iterator<char>(ef)), std::istreambuf_iterator<char>());
-        std::ifstream af(actual_log_filepath);
-        std::string actual_log((std::istreambuf_iterator<char>(af)), std::istreambuf_iterator<char>());
+        std::string expect_log = read_file(expect_log_filepath);
+        std::string actual_log = read_file(actual_log_filepath);
         // Strip debug suffixes before comparing
         expect_log = strip_debug_suffix(expect_log);
         actual_log = strip_debug_suffix(actual_log);
@@ -428,11 +429,9 @@ TEST_F(JieppCommandTest, SamplesRegenerateIdentically) {
 
         fs::path golden = p;
         golden.replace_extension(".piec");
-        std::ifstream gf(golden, std::ios::binary);
-        ASSERT_TRUE(static_cast<bool>(gf)) << "missing golden: " << golden.generic_string();
-        std::string expect((std::istreambuf_iterator<char>(gf)), std::istreambuf_iterator<char>());
-        std::ifstream af(out, std::ios::binary);
-        std::string actual((std::istreambuf_iterator<char>(af)), std::istreambuf_iterator<char>());
+        ASSERT_TRUE(fs::exists(golden)) << "missing golden: " << golden.generic_string();
+        std::string expect = read_file(golden);
+        std::string actual = read_file(out);
         EXPECT_EQ(expect, actual) << "sample regenerated differently than its committed .piec: "
                                    << p.generic_string();
         ++checked;
@@ -611,8 +610,7 @@ TEST_F(JieppCommandTest, DMOrderStableAcrossUndefRedefine) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream f(output_filepath, std::ios::binary);
-    std::string actual((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string actual = read_file(output_filepath);
 
     auto pos_a3 = actual.find("{#define A 3}");
     auto pos_b2 = actual.find("{#define B 2}");
@@ -717,8 +715,7 @@ TEST_F(JieppCommandTest, PSuppressesLineMarkersEmptyFile) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ(std::string::npos, content.find("(*{#:")) << "annotated line marker in -P output";
     EXPECT_EQ(std::string::npos, content.find("{#:"))   << "standard line marker in -P output";
@@ -737,8 +734,7 @@ TEST_F(JieppCommandTest, PSuppressesLineMarkersWithContent) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ(std::string::npos, content.find("(*{#:")) << "annotated line marker in -P output";
     EXPECT_EQ(std::string::npos, content.find("{#:"))   << "standard line marker in -P output";
@@ -758,8 +754,7 @@ TEST_F(JieppCommandTest, PPreservesUserPragmas) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ(std::string::npos, content.find("(*{#:")) << "line marker in -P output";
     EXPECT_NE(std::string::npos, content.find("(*{k:v}*)")) << "user pragma suppressed by -P";
@@ -779,8 +774,7 @@ TEST_F(JieppCommandTest, PDefaultFalseLineMarkersPresent) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_NE(std::string::npos, content.find("(*{#:")) << "expected line marker absent when -P not set";
 }
@@ -799,8 +793,7 @@ TEST_F(JieppCommandTest, PWithStandardStyle) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ(std::string::npos, content.find("{#:")) << "standard line marker in -P output";
     EXPECT_NE(std::string::npos, content.find("program Main")) << "content should be preserved";
@@ -820,8 +813,7 @@ TEST_F(JieppCommandTest, PDoesNotAffectDM) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     // Macro dump ({#define NAME VALUE}) must be present
     EXPECT_NE(std::string::npos, content.find("{#define N 2}"))   << "-P removed macro dump";
@@ -854,12 +846,7 @@ TEST_F(JieppCommandTest, PDoesNotAffectDeps) {
     ASSERT_EQ(0, run_with(true,  out_P,   dep_P));
     ASSERT_EQ(0, run_with(false, out_noP, dep_noP));
 
-    auto read = [](const fs::path& p) {
-        std::ifstream f(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    };
-
-    EXPECT_EQ(read(dep_P), read(dep_noP)) << "-P changed dependency output";
+    EXPECT_EQ(read_file(dep_P), read_file(dep_noP)) << "-P changed dependency output";
 }
 
 TEST_F(JieppCommandTest, PCollapsesBlankRunsToZero) {
@@ -886,8 +873,7 @@ TEST_F(JieppCommandTest, PCollapsesBlankRunsToZero) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ("A;\nB 14;\n", content);
 }
@@ -920,8 +906,7 @@ TEST_F(JieppCommandTest, PPreservesCommentAfterIncludeNoNewline) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_NE(std::string::npos, content.find("(* trailing comment *)"))
         << "-P incorrectly dropped comment immediately after #include";
@@ -955,8 +940,7 @@ TEST_F(JieppCommandTest, PragmaOnceBasic) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     // "x : INT" should appear exactly once
     auto pos1 = content.find("x: INT");
@@ -1000,8 +984,7 @@ TEST_F(JieppCommandTest, PragmaOnceDiamond) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     auto pos1 = content.find("diamond: INT");
     ASSERT_NE(std::string::npos, pos1) << "diamond header content missing";
@@ -1028,8 +1011,7 @@ TEST_F(JieppCommandTest, PragmaOnceSelfInclude) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     auto pos1 = content.find("self: INT");
     ASSERT_NE(std::string::npos, pos1) << "content missing";
@@ -1055,8 +1037,7 @@ TEST_F(JieppCommandTest, PragmaOnceUnknownArgSilentNop) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_NE(std::string::npos, content.find("y: INT"));
 }
 
@@ -1081,8 +1062,7 @@ TEST_F(JieppCommandTest, DDEmitsDefineInline) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_NE(std::string::npos, content.find("{#define FOO 42}")) << "define line missing from -dD output";
     EXPECT_NE(std::string::npos, content.find("x: INT"))           << "body content missing";
@@ -1107,8 +1087,7 @@ TEST_F(JieppCommandTest, DDEmitsUndefInline) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_NE(std::string::npos, content.find("{#define BAR 1}")) << "#define missing";
     EXPECT_NE(std::string::npos, content.find("{#undef BAR}"))    << "#undef missing";
@@ -1135,8 +1114,7 @@ TEST_F(JieppCommandTest, DDInactiveIfBranchNotEmitted) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ(std::string::npos, content.find("HIDDEN"))    << "inactive define emitted";
     EXPECT_NE(std::string::npos, content.find("{#define VISIBLE 1}")) << "active define missing";
@@ -1161,8 +1139,7 @@ TEST_F(JieppCommandTest, DDWithPFlagPreservesDefines) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ(std::string::npos, content.find("{#:"))        << "line marker survived -P";
     EXPECT_EQ(std::string::npos, content.find("(*{#:"))      << "annotated line marker survived -P";
@@ -1188,8 +1165,7 @@ TEST_F(JieppCommandTest, DDDefaultFalse) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     EXPECT_EQ(std::string::npos, content.find("{#define"))   << "define appeared without -dD";
     EXPECT_NE(std::string::npos, content.find("w: INT"))     << "body missing";
@@ -1216,8 +1192,7 @@ TEST_F(JieppCommandTest, DDDollarEscapePreserved) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     // Must preserve '$$' encoding, not emit decoded '$'
     EXPECT_NE(std::string::npos, content.find("{#define DOLLAR $$}"))
@@ -1255,8 +1230,7 @@ TEST_F(JieppCommandTest, DDEchoesPopMacroOnlyWhenItChangesTheDefinition) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
 
     auto count = [&](const std::string& needle) {
         std::size_t n = 0;
@@ -1304,14 +1278,12 @@ TEST_F(JieppCommandTest, MDWritesDepFileAndOutput) {
     ASSERT_EQ(0, jiepp_command(opts));
 
     // Preprocessed output must exist and contain body
-    std::ifstream pf(output, std::ios::binary);
-    std::string pout((std::istreambuf_iterator<char>(pf)), std::istreambuf_iterator<char>());
+    std::string pout = read_file(output);
     EXPECT_NE(std::string::npos, pout.find("x: INT")) << "preprocessed output missing";
 
     // .d file must have been written
     ASSERT_TRUE(fs::exists(dep_out)) << ".d file not created by -MD";
-    std::ifstream df(dep_out, std::ios::binary);
-    std::string dcontent((std::istreambuf_iterator<char>(df)), std::istreambuf_iterator<char>());
+    std::string dcontent = read_file(dep_out);
     EXPECT_NE(std::string::npos, dcontent.find(src.stem().generic_string())) << "dep file missing target";
     EXPECT_NE(std::string::npos, dcontent.find(src.generic_string()))        << "dep file missing source";
 }
@@ -1345,12 +1317,8 @@ TEST_F(JieppCommandTest, MDWithMFOverridesDepFile) {
 
     // With -MD and -o the target is the -o path (clang), never the -MF
     // filename.
-    std::string dep_content;
-    {
-        std::ifstream f(dep_custom);
-        ASSERT_TRUE(f) << "cannot open dep file";
-        dep_content.assign(std::istreambuf_iterator<char>(f), {});
-    }
+    ASSERT_TRUE(fs::exists(dep_custom)) << "cannot open dep file";
+    const std::string dep_content = read_file(dep_custom);
     EXPECT_EQ(dep_content.rfind(output.generic_string() + ":", 0), 0u)
         << "target should be the -o path, got: " << dep_content;
     EXPECT_EQ(dep_content.find("custom_mf"), std::string::npos)
@@ -1398,8 +1366,7 @@ TEST_F(JieppCommandTest, MMDExcludesIsystemHeaders) {
     ASSERT_EQ(0, jiepp_command(opts));
 
     ASSERT_TRUE(fs::exists(dep_out)) << ".d file not created by -MMD";
-    std::ifstream df(dep_out, std::ios::binary);
-    std::string dcontent((std::istreambuf_iterator<char>(df)), std::istreambuf_iterator<char>());
+    std::string dcontent = read_file(dep_out);
     EXPECT_NE(std::string::npos, dcontent.find("mmd_user.iec")) << "user dep missing";
     EXPECT_EQ(std::string::npos, dcontent.find("syshdr.iec"))   << "-MMD included -isystem dep";
 }
@@ -1455,8 +1422,7 @@ struct MpTree {
         f << text;
     }
     std::string read(const std::string& name) const {
-        std::ifstream f(dir / name, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        return read_file(dir / name);
     }
 };
 
@@ -1987,8 +1953,7 @@ TEST_F(JieppCommandTest, VaOptBasicEmpty) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_EQ(std::string::npos, content.find("PRESENT")) << "__VA_OPT__ emitted content with empty VA_ARGS";
 }
 
@@ -2009,8 +1974,7 @@ TEST_F(JieppCommandTest, VaOptBasicNonEmpty) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_NE(std::string::npos, content.find("PRESENT")) << "__VA_OPT__ did not emit content with non-empty VA_ARGS";
 }
 
@@ -2032,8 +1996,7 @@ TEST_F(JieppCommandTest, VaOptEmptyBody) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_NE(std::string::npos, content.find("PREFIX")) << "PREFIX missing";
     EXPECT_NE(std::string::npos, content.find("SUFFIX")) << "SUFFIX missing";
 }
@@ -2057,8 +2020,7 @@ TEST_F(JieppCommandTest, VaOptGlue) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     // G() → 'x' (no paste with empty __VA_OPT__ body)
     EXPECT_NE(std::string::npos, content.find("x;")) << "G() should produce 'x'";
     // G(a) → 'xy' (paste of x and y)
@@ -2084,8 +2046,7 @@ TEST_F(JieppCommandTest, VaOptStringize) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     // S() → stringize of empty → '' (empty IEC string)
     EXPECT_NE(std::string::npos, content.find("'';")) << "S() should produce empty string ''";
     // S(hello) → stringize of 'hello' → 'hello'
@@ -2113,8 +2074,7 @@ TEST_F(JieppCommandTest, VaOptOutsideVariadic) {
     const std::string msg = message();
     EXPECT_NE(std::string::npos, msg.find("warning: PP80")) << msg;
     EXPECT_NE(std::string::npos, msg.find("; 'BAD'")) << msg;
-    std::ifstream of(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(of)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_NE(std::string::npos, content.find("__VA_OPT__(X)")) << content;
 }
 
@@ -2160,8 +2120,7 @@ TEST_F(JieppCommandTest, OutputSameAsInputRoundTrips) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream f(self_path, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string content = read_file(self_path);
     EXPECT_NE(std::string::npos, content.find("x := 1;")) << "input content lost when -o == input path";
     EXPECT_NE(std::string::npos, content.find("y := 2;")) << "input content lost when -o == input path";
 }
@@ -2193,8 +2152,7 @@ TEST_F(JieppCommandTest, OutputFileNotTruncatedOnFailure) {
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure for {#error}";
 
     ASSERT_TRUE(fs::exists(output)) << "-o target should still exist after a failing run";
-    std::ifstream f(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_EQ(preexisting, content) << "-o target was truncated on a failing run";
 }
 
@@ -2231,8 +2189,7 @@ TEST_F(JieppCommandTest, DepFileFailureLeavesMainOutputUntouched) {
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure writing the dep file";
 
     ASSERT_TRUE(fs::exists(output)) << "-o target should still exist after a dep-file failure";
-    std::ifstream f(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_EQ(preexisting, content) << "-o target was modified by an unrelated dep-file failure";
 }
 
@@ -2306,8 +2263,7 @@ TEST_F(JieppCommandTest, MSuppressesPreprocessedOutput) {
     EXPECT_FALSE(fs::exists(output)) << "plain -M with -MF must not create -o";
 
     ASSERT_TRUE(fs::exists(dep_out));
-    std::ifstream df(dep_out, std::ios::binary);
-    std::string dcontent((std::istreambuf_iterator<char>(df)), std::istreambuf_iterator<char>());
+    std::string dcontent = read_file(dep_out);
     EXPECT_NE(std::string::npos, dcontent.find(src.generic_string())) << "dep file missing source";
 }
 
@@ -2334,8 +2290,7 @@ TEST_F(JieppCommandTest, MOnlyWithOutputWritesRuleToOutput) {
     ASSERT_EQ(0, jiepp_command(opts));
 
     ASSERT_TRUE(fs::exists(output));
-    std::ifstream pf(output, std::ios::binary);
-    std::string pout((std::istreambuf_iterator<char>(pf)), std::istreambuf_iterator<char>());
+    std::string pout = read_file(output);
     EXPECT_EQ(std::string::npos, pout.find("x: INT")) << "preprocessed body must stay suppressed, got: " << pout;
     EXPECT_NE(std::string::npos, pout.find(src.generic_string())) << "dependency rule should be written to -o, got: " << pout;
 }
@@ -2365,8 +2320,7 @@ TEST_F(JieppCommandTest, MDKeepsPreprocessedOutput) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream pf(output, std::ios::binary);
-    std::string pout((std::istreambuf_iterator<char>(pf)), std::istreambuf_iterator<char>());
+    std::string pout = read_file(output);
     EXPECT_NE(std::string::npos, pout.find("x: INT")) << "-MD must keep preprocessed output";
 
     ASSERT_TRUE(fs::exists(dep_out));
@@ -2394,8 +2348,7 @@ TEST_F(JieppCommandTest, DMAloneSuppressesPreprocessedOutput) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream pf(output, std::ios::binary);
-    std::string pout((std::istreambuf_iterator<char>(pf)), std::istreambuf_iterator<char>());
+    std::string pout = read_file(output);
     EXPECT_NE(std::string::npos, pout.find("{#define FOO 1}")) << "-dM must dump macro definitions";
     EXPECT_EQ(std::string::npos, pout.find("VAR x: INT")) << "-dM alone must suppress preprocessed body";
 }
@@ -2435,8 +2388,7 @@ TEST_F(JieppCommandTest, DepRulePathEscaping) {
     ASSERT_EQ(0, jiepp_command(opts));
 
     ASSERT_TRUE(fs::exists(dep_out));
-    std::ifstream df(dep_out, std::ios::binary);
-    std::string dcontent((std::istreambuf_iterator<char>(df)), std::istreambuf_iterator<char>());
+    std::string dcontent = read_file(dep_out);
     EXPECT_NE(std::string::npos, dcontent.find("dep\\ escape\\ dir/esc_hdr.iec"))
         << "space in dependency path not escaped: " << dcontent;
     EXPECT_EQ(std::string::npos, dcontent.find("dep escape dir/esc_hdr.iec"))
@@ -2477,8 +2429,7 @@ TEST_F(JieppCommandTest, DepRulePathTabIsEscaped) {
     ASSERT_EQ(0, jiepp_command(opts));
 
     ASSERT_TRUE(fs::exists(dep_out));
-    std::ifstream df(dep_out, std::ios::binary);
-    std::string dcontent((std::istreambuf_iterator<char>(df)), std::istreambuf_iterator<char>());
+    std::string dcontent = read_file(dep_out);
     EXPECT_NE(std::string::npos, dcontent.find("dep\\\ttab\\\tname.iec"))
         << "TAB in dependency path must be escaped as backslash + an actual TAB byte, got: " << dcontent;
     EXPECT_EQ(std::string::npos, dcontent.find("\\tname"))
@@ -2511,8 +2462,7 @@ TEST_F(JieppCommandTest, DepTargetFromMTIsVerbatim) {
     ASSERT_EQ(0, jiepp_command(opts));
 
     ASSERT_TRUE(fs::exists(dep_out));
-    std::ifstream df(dep_out, std::ios::binary);
-    std::string dcontent((std::istreambuf_iterator<char>(df)), std::istreambuf_iterator<char>());
+    std::string dcontent = read_file(dep_out);
     EXPECT_EQ(0u, dcontent.find("my$target with space:"))
         << "-MT value must be emitted verbatim as the rule head, got: " << dcontent;
     EXPECT_EQ(std::string::npos, dcontent.find("my$$target"))
@@ -2552,8 +2502,7 @@ TEST_F(JieppCommandTest, MaxBlankLinesDirectiveLowersThreshold) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream f(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_EQ(2u, count_annotated_markers(content))
         << "expected the 4-line blank run to be compacted under the "
            "directive-lowered threshold (2); output:\n" << content;
@@ -2577,8 +2526,7 @@ TEST_F(JieppCommandTest, MaxBlankLinesDirectiveZeroDisables) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream f(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_EQ(1u, count_annotated_markers(content))
         << "expected no compaction marker beyond the file's own entry "
            "marker; output:\n" << content;
@@ -2606,8 +2554,7 @@ TEST_F(JieppCommandTest, MaxBlankLinesCliOverridesDirective) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream f(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_EQ(2u, count_annotated_markers(content))
         << "expected the CLI-locked threshold (2) to still govern despite "
            "the in-source directive requesting 100; output:\n" << content;
@@ -2635,8 +2582,7 @@ TEST_F(JieppCommandTest, MaxBlankLinesLastValueWins) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
-    std::ifstream f(output, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string content = read_file(output);
     EXPECT_EQ(2u, count_annotated_markers(content))
         << "expected the 3-line blank run (which occurred while 100 was in "
            "effect) to be compacted under the LAST effective value (1), "
@@ -2687,8 +2633,8 @@ TEST_F(JieppCommandTest, MDFromStdinWithoutMFOrOutputStillRejected) {
     // suffix from the input name" rule to the literal placeholder "-" and
     // silently writes a file named "-.d" to the current directory instead.
     // The coordinator's instruction was to keep this diagnostic unless gcc
-    // clearly differs, and report the difference rather than chase it; see
-    // unit G's report for the full rationale (an unconditional, unnamed
+    // clearly differs, and report the difference rather than chase it (an
+    // unconditional, unnamed
     // "-.d" appearing in the user's CWD on every stdin+-MD invocation seems
     // more likely to surprise than to help).
     fs::current_path(jiepp_root_dir());
@@ -2705,7 +2651,7 @@ TEST_F(JieppCommandTest, MDWithoutOutputDerivesDepFileInCwdNotInputDirectory) {
     // G: without -o, gcc's own -MD rule strips the input's directory
     // component (not just its suffix) and resolves the result against the
     // *current* directory, not the input file's own directory -- verified
-    // against GNU cpp 5.3.0 (see unit G's report): "cpp -MD subdir/in.c"
+    // against GNU cpp 5.3.0: "cpp -MD subdir/in.c"
     // run from a different CWD writes "in.d" there, not "subdir/in.d". Run
     // with CWD pointed at a scratch directory (restored afterward) so
     // nothing lands in the repo.
@@ -2748,7 +2694,7 @@ TEST_F(JieppCommandTest, MDWithOutputNoSuffixAppendsDotD) {
     // G: -o with no suffix at all (e.g. "-o out") still gets ".d" appended
     // wholesale rather than, say, being rejected or left as "out" -- matches
     // GNU cpp 5.3.0's plain "argument, with a suffix of .d" rule (verified
-    // empirically; see unit G's report).
+    // empirically).
     fs::path scratch_dir = fs::temp_directory_path() / "jiepp_md_nosuffix_test";
     std::error_code ec;
     fs::remove_all(scratch_dir, ec);
@@ -2786,8 +2732,8 @@ TEST_F(JieppCommandTest, OutputDashWithMDDerivesDepFileFromLiteralDashArgument) 
     // dep name from the input, unlike a bare "no -o at all" -- gcc's own
     // rule ("if -o is given, use its argument [literally], with a suffix of
     // .d") does not special-case "-" here the way it does for the main
-    // output. Empirically verified against GNU cpp 5.3.0 (see unit G's
-    // report): "cpp -MD in.c -o -" creates a file literally named "-.d" in
+    // output. Empirically verified against GNU cpp 5.3.0: "cpp -MD in.c
+    // -o -" creates a file literally named "-.d" in
     // the current directory. Run with CWD pointed at a scratch directory
     // (restored afterward), not the repo root, since that stray "-.d" is
     // exactly the kind of file this test must not leave behind.
@@ -2928,8 +2874,7 @@ TEST_F(JieppCommandTest, ContinueModeErrorCountLeavesExistingOutputFileUntouched
     opts.output_filepath = out_path.generic_string();
 
     EXPECT_EQ(1, jiepp_command(opts));
-    std::ifstream f(out_path, std::ios::binary);
-    std::string actual((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    std::string actual = read_file(out_path);
     EXPECT_EQ(sentinel, actual);
 }
 
@@ -3081,8 +3026,8 @@ TEST_F(JieppCommandTest, AbortedMidExpandWithOutputFileWritesNothing) {
 TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildPrintsFullOutputToStdout) {
     // G: without -o, the auto-derived dep path is the input's stem (no
     // directory) with ".d", resolved against the *current directory* --
-    // not the input file's own directory (verified against GNU cpp 5.3.0;
-    // see unit G's report) -- so this test runs with CWD pointed at a
+    // not the input file's own directory (verified against GNU cpp 5.3.0)
+    // -- so this test runs with CWD pointed at a
     // scratch directory (restored afterward) rather than assuming the dep
     // file lands next to the input under temp_directory_path().
     fs::path scratch_dir = fs::temp_directory_path() / "jiepp_e4b_dep_stdout_test";
@@ -3153,7 +3098,7 @@ TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildWithOutputFileWritesNothing
 }
 
 // E4b, -o open failure specifically (as opposed to the dep-file open
-// failure above): per plan.md unit E's own note, an -o FILE that cannot be
+// failure above): an -o FILE that cannot be
 // opened can *never* coincide with a stdout destination (pp_output_to_stdout
 // requires -o to be omitted, or explicitly "-", neither of which ever fails
 // to open) -- so unlike the dep-file-open-failure case above, this always

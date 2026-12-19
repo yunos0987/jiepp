@@ -341,9 +341,8 @@ void cf::CfParser::error(const std::string& msg) {
 %token CF_UNKNOWN
 %token CF_END 0
 // H: fails the build on any shift/reduce or reduce/reduce conflict,
-// including in unary_expr/unary_core below (prototyped against bison 3.8.2
-// in scratchpad/followups/judge/cf_proto.y: 0 conflicts for this split
-// form; the naive "CF_MINUS unary_expr" + "CF_MINUS CF_INT_MIN_MAG" form
+// including in unary_expr/unary_core below (prototyped against bison 3.8.2:
+// 0 conflicts for this split form; the naive "CF_MINUS unary_expr" + "CF_MINUS CF_INT_MIN_MAG" form
 // gives 22 reduce/reduce conflicts).
 %expect 0
 

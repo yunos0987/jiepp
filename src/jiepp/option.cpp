@@ -1,4 +1,4 @@
-﻿#include "option.hpp"
+#include "option.hpp"
 #include "../env/issue.hpp"
 #include "../env/param_constants.hpp"
 
@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -34,12 +35,46 @@ namespace {
 // exactly one diagnostic is ever printed per invocation. `pos` additionally
 // guards against trailing garbage (e.g. "3abc"), which std::stoi alone
 // silently accepts by parsing only the leading numeric prefix.
+//
+// `cap` is the largest accepted value of the depth-like limits
+// (MAX_PARAMETER_VALUE, 2^24). Checking it here reports a value above it as
+// PP71 with the option name as written, like every other bad value of the
+// option; without it, Param's own check would report PP04 with the internal
+// parameter name (which is right for the directive forms, {#max_*}, where
+// that name is what was written). A run of digits too long for an int is
+// above the cap as well.
 
-int parse_positive_int(const std::string& arg, const std::string& opt_name) {
+void report_above_cap(const std::string& opt_name, int cap) {
+    ISSUE(INVALID_OPTION_VALUE, opt_name + ": must be at most " + std::to_string(cap));
+}
+
+// std::stoi threw out_of_range: a plain run of digits is above any cap.
+// Returns true when that was reported.
+bool check_cap_out_of_int_range(const std::string& arg, const std::string& opt_name,
+                                std::optional<int> cap) {
+    const bool all_digits = !arg.empty() && std::all_of(arg.begin(), arg.end(),
+        [](unsigned char c) { return std::isdigit(c) != 0; });
+    if (!cap || !all_digits)
+        return false;
+    report_above_cap(opt_name, *cap);
+    return true;
+}
+
+void check_cap(int val, const std::string& opt_name, std::optional<int> cap) {
+    if (cap && val > *cap)
+        report_above_cap(opt_name, *cap);
+}
+
+int parse_positive_int(const std::string& arg, const std::string& opt_name,
+                       std::optional<int> cap = std::nullopt) {
     int val;
     std::size_t pos = 0;
     try {
         val = std::stoi(arg, &pos);
+    } catch (const std::out_of_range&) {
+        check_cap_out_of_int_range(arg, opt_name, cap);
+        ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
+        return -1;
     } catch (const std::exception&) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
         return -1;
@@ -48,14 +83,20 @@ int parse_positive_int(const std::string& arg, const std::string& opt_name) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
     if (val <= 0)
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": must be a positive integer");
+    check_cap(val, opt_name, cap);
     return val;
 }
 
-int parse_nonnegative_int(const std::string& arg, const std::string& opt_name) {
+int parse_nonnegative_int(const std::string& arg, const std::string& opt_name,
+                          std::optional<int> cap = std::nullopt) {
     int val;
     std::size_t pos = 0;
     try {
         val = std::stoi(arg, &pos);
+    } catch (const std::out_of_range&) {
+        check_cap_out_of_int_range(arg, opt_name, cap);
+        ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
+        return -1;
     } catch (const std::exception&) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
         return -1;
@@ -64,6 +105,7 @@ int parse_nonnegative_int(const std::string& arg, const std::string& opt_name) {
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": requires a valid integer");
     if (val < 0)
         ISSUE(INVALID_OPTION_VALUE, opt_name + ": must be a non-negative integer");
+    check_cap(val, opt_name, cap);
     return val;
 }
 
@@ -76,6 +118,19 @@ std::string parse_pragma_style(const std::string& arg, const std::string& opt_na
 void require_value(int i, int argc, const std::string& opt_name) {
     if (i + 1 >= argc)
         ISSUE(MISSING_OPTION_VALUE, opt_name);
+}
+
+// -o '' and -MF '' are PP71 at option parsing, like gcc ("output filename
+// may not be empty"; gcc's -MF '' fails to open the file), instead of a
+// context-less PP10 later (-o) or dependency rules silently written to
+// stdout (-MF). clang writes both to stdout; jiepp follows gcc so an empty
+// value (e.g. an unset make variable) does not fail silently. Only the
+// separate-argument spelling can be empty: "-oX"/"-MFX" has a value by
+// construction. `what` is "output" or "dependency".
+void require_nonempty_filename(const std::string& value, const std::string& opt_name,
+                               const char* what) {
+    if (value.empty())
+        ISSUE(INVALID_OPTION_VALUE, opt_name + ": " + what + " filename may not be empty");
 }
 
 // "PP" and two digits, "PP" in either case: the shape of a code name in
@@ -117,14 +172,14 @@ void add_warning_option(JieppOptions& opts, const std::string& arg,
     ISSUE(INVALID_OPTION_VALUE, arg + ": must be a warning code (PPnn) or undef");
 }
 
-// A8: --help and --version exit with `exit_code` only when their text got
-// out (flush_stdout()). Otherwise exit 1 without a diagnostic (clang 22 also
+// A8: --help and --version exit with 0 only when their text got out
+// (flush_stdout()). Otherwise exit 1 without a diagnostic (clang 22 also
 // exits nonzero without a message).
-[[noreturn]] void exit_after_stdout(int exit_code) {
-    std::exit(flush_stdout() ? exit_code : 1);
+[[noreturn]] void exit_after_stdout() {
+    std::exit(flush_stdout() ? 0 : 1);
 }
 
-void display_help_and_exit(int exit_code = 0) {
+[[noreturn]] void display_help_and_exit() {
     std::cout <<
         "Usage: jiepp [filepath] [options]\n"
         "Options:\n"
@@ -180,7 +235,7 @@ void display_help_and_exit(int exit_code = 0) {
         "  --help / -h              Show this help\n"
         "  --version                Show version\n"
         "Every --long-name option also accepts --long_name (for example --max_include_depth).\n";
-    exit_after_stdout(exit_code);
+    exit_after_stdout();
 }
 
 // Lookup key for a "--" option: a name that has no '-' after the leading
@@ -251,11 +306,11 @@ JieppOptions parse_args(int argc, char* argv[]) {
         }
 
         if (arg == "--help" || arg == "-h")
-            display_help_and_exit(0);
+            display_help_and_exit();
 
         if (arg == "--version") {
             std::cout << "jiepp " << JIEPP_VERSION << "\n";
-            exit_after_stdout(0);
+            exit_after_stdout();
         }
 
         // Options with a value take it either as the next argument or glued
@@ -265,6 +320,7 @@ JieppOptions parse_args(int argc, char* argv[]) {
         if (arg == "-o") {
             require_value(i, argc, "-o");
             opts.output_filepath = argv[++i];
+            require_nonempty_filename(*opts.output_filepath, "-o", "output");
             ++i; continue;
         }
 
@@ -408,6 +464,7 @@ JieppOptions parse_args(int argc, char* argv[]) {
         if (arg == "-MF") {
             require_value(i, argc, "-MF");
             opts.dep_file = argv[++i];
+            require_nonempty_filename(*opts.dep_file, "-MF", "dependency");
             ++i; continue;
         }
 
@@ -431,13 +488,13 @@ JieppOptions parse_args(int argc, char* argv[]) {
 
         if (key == "--max-include-depth") {
             require_value(i, argc, arg);
-            opts.max_include_depth = parse_positive_int(argv[++i], arg);
+            opts.max_include_depth = parse_positive_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 
         if (key == "--max-expansion-depth") {
             require_value(i, argc, arg);
-            opts.max_expansion_depth = parse_positive_int(argv[++i], arg);
+            opts.max_expansion_depth = parse_positive_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 
@@ -467,13 +524,13 @@ JieppOptions parse_args(int argc, char* argv[]) {
 
         if (key == "--max-if-nesting") {
             require_value(i, argc, arg);
-            opts.max_if_nesting = parse_positive_int(argv[++i], arg);
+            opts.max_if_nesting = parse_positive_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 
         if (key == "--max-blank-lines") {
             require_value(i, argc, arg);
-            opts.max_blank_lines = parse_nonnegative_int(argv[++i], arg);
+            opts.max_blank_lines = parse_nonnegative_int(argv[++i], arg, MAX_PARAMETER_VALUE);
             ++i; continue;
         }
 

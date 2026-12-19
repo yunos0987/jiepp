@@ -107,7 +107,8 @@ TEST_F(DirectiveTest, CommentsInIfExpression) {
 
 TEST_F(DirectiveTest, InvalidDirectiveName) {
     // Identifier-like key with non-identifier chars → ERROR (not WARNING)
-    // parse_directive keeps +, (, ) in the key since they're not separator chars
+    // parse_directive keeps + and ) in the key since they're not separator
+    // chars ('(' ends the name: see DirectiveNameEndsAtParen)
     EXPECT_THROW(pp("{#endif.}"), Issue::Exception);
     EXPECT_EQ(Issue::Code::INVALID_DIRECTIVE_NAME, code());
     EXPECT_THROW(pp("{#if+}"), Issue::Exception);
@@ -1482,4 +1483,97 @@ TEST_F(DirectiveTest, ShortNamesDAndI) {
     EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::UNKNOWN_DIRECTIVE}), codes());
     (void)pp("{#i 'lib'}");
     EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::UNKNOWN_DIRECTIVE}), codes());
+}
+
+// A directive name ends at '(' like gcc/clang ("#if(1)" is "#if (1)"), so
+// {#NAME(...)} is exactly {#NAME (...)}: the same output and diagnostics
+// (SPEC 2 "Basic Form"). Before, the name ran on to the next separator and
+// "{#if(1)}" was PP46 "Invalid directive name; 'if(1)'".
+TEST_F(DirectiveTest, DirectiveNameEndsAtParen) {
+    Issue::ContinueMode guard({});
+    // {unglued, spaced} pairs: each gives the same output and diagnostics.
+    const std::vector<std::pair<std::string, std::string>> pairs = {
+        {"{#if(1)}a{#endif}", "{#if (1)}a{#endif}"},
+        {"{#if 0}{#elif(1)}b{#endif}", "{#if 0}{#elif (1)}b{#endif}"},
+        {"{#define X 1}{#if(X)+(1)=2}c{#endif}", "{#define X 1}{#if (X)+(1)=2}c{#endif}"},
+        // gcc/clang: "macro names must be identifiers"; jiepp: PP40/PP30.
+        {"{#define X 1}{#ifdef(X)}d{#endif}", "{#define X 1}{#ifdef (X)}d{#endif}"},
+        {"{#ifndef(Y)}e{#endif}", "{#ifndef (Y)}e{#endif}"},
+        {"{#if 0}{#elifdef(X)}f{#endif}", "{#if 0}{#elifdef (X)}f{#endif}"},
+        {"{#if 0}{#elifndef(X)}f{#endif}", "{#if 0}{#elifndef (X)}f{#endif}"},
+        {"{#define X 1}{#undef(X)}X", "{#define X 1}{#undef (X)}X"},
+        {"{#define(X) 1}X", "{#define (X) 1}X"},
+        {"{#D(X) 1}X", "{#D (X) 1}X"},
+        // gcc/clang: #line(5) is an error; jiepp: PP41.
+        {"{#line(5)}__LINE__", "{#line (5)}__LINE__"},
+        {"{#set-line(5)}__LINE__", "{#set-line (5)}__LINE__"},
+        // gcc/clang: the message is "(msg)".
+        {"{#error(msg)}", "{#error (msg)}"},
+        {"{#warning(w)}", "{#warning (w)}"},
+        {"{#info(i)}", "{#info (i)}"},
+        // gcc/clang: #include expects "FILENAME"; jiepp: PP47.
+        {"{#include('a.iec')}", "{#include ('a.iec')}"},
+        {"{#sinclude('a.iec')}", "{#sinclude ('a.iec')}"},
+        {"{#pragma(once)}", "{#pragma (once)}"},
+        {"{#string(x y)}", "{#string (x y)}"},
+        {"{##(x y)}", "{## (x y)}"},
+        {"{#wstring(x)}", "{#wstring (x)}"},
+        {"{#token(a)}", "{#token (a)}"},
+        {"{#@@(a)}", "{#@@ (a)}"},
+        {"{#nop(x)}", "{#nop (x)}"},
+        {"{#ignore(PP35)}", "{#ignore (PP35)}"},
+        {"{#max_include_depth(5)}", "{#max_include_depth (5)}"},
+        {"{#max-blank-lines(5)}", "{#max-blank-lines (5)}"},
+        {"{#pp_output_pragma_style(standard)}", "{#pp_output_pragma_style (standard)}"},
+        {"{#syspath('x')}", "{#syspath ('x')}"},
+        {"{#if 1}x{#else(1)}y{#endif(1)}", "{#if 1}x{#else (1)}y{#endif (1)}"},
+        // Nesting inside a skipped group is still tracked (before, the
+        // unrecognized "if(1)" left the first {#endif} to close the outer
+        // group, so x was output and the last {#endif} was PP27).
+        {"{#if 0}{#if(1)}{#endif}x{#endif}y", "{#if 0}{#if (1)}{#endif}x{#endif}y"},
+        // An unknown name is PP45 for the name before '(', not PP46.
+        {"{#foo(1)}", "{#foo (1)}"},
+        // A comment-form directive and an escaped name read the same way.
+        {"(*{#if(1)}*)g{#endif}", "(*{#if (1)}*)g{#endif}"},
+        {"{#$69f(1)}h{#endif}", "{#$69f (1)}h{#endif}"},
+    };
+    for (const auto& [glued, spaced] : pairs) {
+        SCOPED_TRACE(glued);
+        const std::string out_glued = pp(glued);
+        const auto msgs_glued = messages();
+        const std::string out_spaced = pp(spaced);
+        EXPECT_EQ(out_spaced, out_glued);
+        EXPECT_EQ(messages(), msgs_glued);
+    }
+    // {#severe} stops even in continue mode.
+    EXPECT_THROW(pp("{#severe(s)}"), Issue::Exception);
+    const auto msgs_severe = messages();
+    EXPECT_THROW(pp("{#severe (s)}"), Issue::Exception);
+    EXPECT_EQ(messages(), msgs_severe);
+    EXPECT_EQ(1u, msgs_severe.size());
+
+    EXPECT_EQ("a", pp("{#if(1)}a{#endif}"));
+    EXPECT_EQ("", pp("{#if(0)}a{#endif}"));
+    EXPECT_EQ("b", pp("{#if 0}a{#elif(1)}b{#endif}"));
+    EXPECT_TRUE(empty());
+    (void)pp("{#foo(1)}");
+    EXPECT_EQ((std::vector<std::string>{
+                  "<unknown location>:1.0: error: PP45: Unknown directive; 'foo'"}),
+              messages());
+
+    // '(' at the start of the name is still part of it (PP45), as is the
+    // rest of a name that is not an identifier (PP46).
+    (void)pp("{#(5)}");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::UNKNOWN_DIRECTIVE}), codes());
+    (void)pp("{# (5)}");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::UNKNOWN_DIRECTIVE}), codes());
+    (void)pp("{#(*! d *)define X 1}");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::UNKNOWN_DIRECTIVE}), codes());
+    (void)pp("{#if.x(1)}");
+    EXPECT_EQ((std::vector<std::string>{
+                  "<unknown location>:1.0: error: PP46: Invalid directive name; 'if.x'"}),
+              messages());
+    // A comment right after the name still ends it first.
+    EXPECT_EQ("1", pp("{#define(*c*)X 1}X"));
+    EXPECT_TRUE(empty());
 }

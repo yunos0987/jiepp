@@ -98,9 +98,16 @@ TEST_F(WundefTest, BareTypeKeyword) {
     EXPECT_THAT(undefs("DWord"), ElementsAre("PP54 DWord"));
 }
 
-TEST_F(WundefTest, MixedCaseTrue) {
+// TRUE/FALSE are case-insensitive keywords like not/and/or/xor/mod and the
+// type names (SPEC 6.1): "True" is the literal, not an undefined identifier.
+TEST_F(WundefTest, MixedCaseTrueIsKeyword) {
     enable();
-    EXPECT_THAT(undefs("True"), ElementsAre("PP54 True"));
+    for (const char* cond : {"True", "tRUE", "False", "fALSE", "BOOL#True", "not False"}) {
+        SCOPED_TRACE(cond);
+        EXPECT_THAT(undefs(cond), ElementsAre());
+    }
+    // A longer name is still an identifier.
+    EXPECT_THAT(undefs("Truex"), ElementsAre("PP54 Truex"));
 }
 
 TEST_F(WundefTest, ElifAndSkippedGroups) {

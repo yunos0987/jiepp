@@ -19,7 +19,7 @@
 // a key DirectiveToken::name_to_kind() couldn't resolve.
 Issue::Code classify_unknown_directive(std::string_view key) {
     // If key starts with an identifier char but is NOT a pure identifier
-    // (e.g. "if;" with trailing semicolon), it looks like a typo → ERROR
+    // (e.g. "if.x" or "endif."), it looks like a typo → ERROR
     // (INVALID_DIRECTIVE_NAME). Pure identifiers (e.g. "pragma") and
     // non-identifier keys → ERROR too (UNKNOWN_DIRECTIVE).
     const bool starts_like_ident = !key.empty() && jiepp::detail::is_ident_start(key[0]);

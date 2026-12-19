@@ -196,8 +196,8 @@ DIGITS  [0-9](_?[0-9])*
     return cf::CfParser::token::CF_INT;
 }
 
-"true"|"TRUE"                                 { return cf::CfParser::token::CF_TRUE; }
-"false"|"FALSE"                               { return cf::CfParser::token::CF_FALSE; }
+[tT][rR][uU][eE]                              { return cf::CfParser::token::CF_TRUE; }
+[fF][aA][lL][sS][eE]                          { return cf::CfParser::token::CF_FALSE; }
 [nN][oO][tT]                                  { return cf::CfParser::token::CF_NOT; }
 [aA][nN][dD]                                  { return cf::CfParser::token::CF_AND; }
 [oO][rR]                                      { return cf::CfParser::token::CF_OR; }

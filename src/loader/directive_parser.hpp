@@ -162,7 +162,7 @@ std::pair<std::string, std::string> parse_directive(std::string_view text);
 // Classify a directive key that DirectiveToken::name_to_kind() could not
 // resolve (kind == -1): a key that looks like a typo'd identifier (starts
 // with an identifier char but contains a character not valid in an
-// identifier, e.g. "if;") is INVALID_DIRECTIVE_NAME (PP46, ERROR); anything
+// identifier, e.g. "if.x") is INVALID_DIRECTIVE_NAME (PP46, ERROR); anything
 // else (e.g. a plain, unrelated pragma body) is UNKNOWN_DIRECTIVE (PP45,
 // ERROR). Shared between dispatch_directive() (expand.cpp, src/core/) --
 // the sole place that reports the diagnostic -- and directive_token.cpp.

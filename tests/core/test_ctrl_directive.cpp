@@ -4,16 +4,18 @@
 
 // ---- #if ----
 
-// NOTE: boolean literals are case-sensitive in this implementation.
-// Only lowercase "true"/"false" are recognized.
+// Boolean literals are case-insensitive, like the other IEC keywords
+// (SPEC 6.1): "TRUE", "true", "True", "truE" are all the literal.
 class CtrlDirectiveTest : public JieppTest {};
 
 TEST_F(CtrlDirectiveTest, IfBoolean) {
     EXPECT_EQ("e",  strip(pp("{#if false}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#if true}1{#endif}e")));
-    // Mixed-case "falsE"/"truE" are treated as undefined identifiers → false
+    // Mixed case is the literal too (it used to be an undefined identifier,
+    // so "truE" was silently false).
     EXPECT_EQ("e",  strip(pp("{#if falsE}1{#endif}e")));
-    EXPECT_EQ("e",  strip(pp("{#if truE}1{#endif}e")));
+    EXPECT_EQ("1e", strip(pp("{#if truE}1{#endif}e")));
+    EXPECT_EQ("1e", strip(pp("{#if True}1{#endif}e")));
     EXPECT_TRUE(empty());
 }
 
