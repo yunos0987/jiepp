@@ -41,6 +41,7 @@
 - SPECIFICATION.md §17.2 に、`__VA_OPT__` についての gcc/clang との違いを 2 件足した。動作は変わらない
 - ARCHITECTURE.md の誤りを直した。ディレクティブのオペランドの展開（`expand_operand_text()` を使うのはメッセージだけで、ほかは `expand_operand_tokens()` か `read_include_operand()`）、`Token` のフィールド名（`kind` ではなく `type`）、`.rc` を使わないという記述（1.6.0 からアイコン用の `jiepp.rc` がある）、モジュール表の `jiepp/`・`env/` のファイル
 - AGENTS.md の `ADD_FLEX_BISON_DEPENDENCY` の例を、実際のターゲット名を書く形にした
+- SPECIFICATION.md §2（通常のプラグマの正規化）の、マクロの中のプラグマの診断を展開のたびに報告するという説明を、今の動作に合わせた（展開のたびに出るのは生の `{` の `PP22`。`PP20`・`PP29` は書いた場所で 1 回）。§7.5 に、`__has_include` の `)` が無いとき、条件式の残りが出すはずの診断は出ず `PP52` の 1 件になることを書いた。動作は変わらない
 
 ## 1.6.1 (2026-12-05)
 
