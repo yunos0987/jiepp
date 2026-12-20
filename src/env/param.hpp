@@ -105,7 +105,6 @@ public:
     // ---- Comment removal ----
     bool get_remove_comments() const { return remove_comments_; }
     void set_remove_comments(bool b);
-    void fix_remove_comments(bool b);
 
     // ---- -dD mode: emit {#define}/{#undef} lines inline ----
     bool is_dd_mode() const { return dd_mode_; }
@@ -176,7 +175,6 @@ private:
     bool        pragma_style_fixed_      = false;
 
     bool        remove_comments_         = false;
-    bool        remove_comments_fixed_   = false;
 
     bool        dd_mode_                 = false;
 

@@ -137,15 +137,6 @@ TEST_F(ParamTest, RemoveComments) {
     EXPECT_FALSE(env.get_remove_comments());
 }
 
-TEST_F(ParamTest, FixRemoveComments) {
-    Env env;
-    env.fix_remove_comments(true);
-    EXPECT_TRUE(env.get_remove_comments());
-    // set_remove_comments is a no-op after fix
-    env.set_remove_comments(false);
-    EXPECT_TRUE(env.get_remove_comments());
-}
-
 TEST_F(ParamTest, Cache) {
     Env env;
     EXPECT_EQ(nullptr, env.get_cache("key"));

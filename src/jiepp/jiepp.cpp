@@ -386,8 +386,6 @@ int jiepp_command(const JieppOptions& opts)
             }
         }
 
-        if (opts.remove_comments)
-            env.fix_remove_comments(true);
         if (opts.dD)
             env.set_dd_mode(true);
         if (opts.max_include_depth)

@@ -199,14 +199,7 @@ bool Param::is_standard_pragma_style() const {
 }
 
 void Param::set_remove_comments(bool b) {
-    if (remove_comments_fixed_)
-        return;
     remove_comments_ = b;
-}
-
-void Param::fix_remove_comments(bool b) {
-    remove_comments_       = b;
-    remove_comments_fixed_ = true;
 }
 
 // ---------------------------------------------------------------------------
