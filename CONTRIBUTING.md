@@ -80,31 +80,23 @@ python tools/make_icon.py --check  # 生成結果と違えば終了コード 1
 
 `iec_61131-3/samples/` 配下の `.iec` ファイルを変更した場合、`.piec` ファイルを再生成する必要があります。また、ドキュメント内でのサンプル引用と `.piec` 出力が一致することを確認してください。
 
-**推奨手順（スクリプト一括再生成）:**
-
-`tools/pp_iec61131-3_samples.ps1` がサンプル再生成の公式手順です。`iec_61131-3/samples/*.iec` を自動列挙し（`_` 始まりのファイルは除外）、`build/windows-clang-ninja-debug/jiepp.exe`（無ければ release ビルド）を使って各サンプルを `.piec` へ再生成します。`{#syspath}` はディレクティブを含むファイル自身のディレクトリを基準に解決されるため、`{#syspath 'lib'}` を使う `include` / `syspath` サンプルでも `-I` は不要です。
+リポジトリのルートから `jiepp` を直接実行して再生成します。`.piec` の行マーカーには渡した入力パスがそのまま入るので、入力はルートからの相対パスで渡してください。
 
 ```powershell
-# 全サンプルを再生成
-powershell .\tools\pp_iec61131-3_samples.ps1
+# 1 件
+.\build\windows-clang-ninja-release\jiepp.exe iec_61131-3/samples/define.iec -o iec_61131-3/samples/define.piec
 
-# 特定のサンプルのみ再生成
-powershell .\tools\pp_iec61131-3_samples.ps1 define
+# 全件（`_` で始まるファイルはインクルード用の断片なので除く）
+Get-ChildItem iec_61131-3/samples/*.iec | Where-Object Name -notlike '_*' | ForEach-Object {
+    .\build\windows-clang-ninja-release\jiepp.exe "iec_61131-3/samples/$($_.Name)" -o "iec_61131-3/samples/$($_.BaseName).piec"
+}
 ```
 
-**手動での個別再生成:**
-
-リポジトリルートから jiepp を直接実行することもできます：
-
-```powershell
-.\build\windows-clang-ninja-debug\jiepp.exe iec_61131-3/samples/define.iec -o iec_61131-3/samples/define.piec
-```
-
-`{#syspath 'lib'}` はディレクティブを含むファイル自身のディレクトリ（この場合 `iec_61131-3/samples`）を基準に解決されるため、`{#syspath}` や `{#sinclude}` を使うサンプルでも追加のフラグは不要です。
+`{#syspath 'lib'}` はディレクティブを含むファイル自身のディレクトリ（この場合 `iec_61131-3/samples`）を基準に解決されるため、`{#syspath}` や `{#sinclude}` を使うサンプルでも追加のフラグは不要です。`jiepp` は成功したときだけ `-o` のファイルを書くので、失敗した入力の `.piec` は元のまま残ります。
 
 再生成後は、テストスイートが pass することを確認し、ドキュメント（SPECIFICATION.md 等）での参照が正確であることを確認してください。
 
-サンプルを追加するときは、`_` で始まらない名前の `.iec` を置いて再生成するだけで、テストや CMake の変更は要りません（スクリプトと `SamplesRegenerateIdentically` が自動で列挙します）。サンプルは警告や情報を出してもかまいませんが、エラーを出してはいけません。`SamplesRegenerateIdentically` は終了コード 0 を求め、スクリプトも 0 以外を失敗として扱います。エラーになる使い方（`__assert` の条件が偽になる場合など）は、コメントで説明してください。
+サンプルを追加するときは、`_` で始まらない名前の `.iec` を置いて再生成するだけで、テストや CMake の変更は要りません（`SamplesRegenerateIdentically` が自動で列挙します）。サンプルは警告や情報を出してもかまいませんが、エラーを出してはいけません。`SamplesRegenerateIdentically` は終了コード 0 を求めます。エラーになる使い方（`__assert` の条件が偽になる場合など）は、コメントで説明してください。
 
 ## テスト期待値（ゴールデン）の更新 / Updating Test Goldens
 

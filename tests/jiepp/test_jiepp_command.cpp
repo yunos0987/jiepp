@@ -480,8 +480,7 @@ TEST_F(JieppCommandTest, SamplesRegenerateIdentically) {
     // with '_', which are includable fragments, not standalone samples)
     // must regenerate byte-identical to its committed .piec with no -I --
     // U1 makes {#syspath} relative to the containing file, so samples no
-    // longer need -I to find their own lib/ directory (see
-    // tools/pp_iec61131-3_samples.ps1). Output is written to a scratch
+    // longer need -I to find their own lib/ directory. Output is written to a scratch
     // directory outside the repo; nothing under iec_61131-3/samples is ever
     // touched by this test.
     fs::current_path(jiepp_root_dir());
@@ -507,8 +506,7 @@ TEST_F(JieppCommandTest, SamplesRegenerateIdentically) {
         std::ofstream log_file(log, std::ios::binary);
         Issue::initialize(log_file);
 
-        // Match how CONTRIBUTING.md / tools/pp_iec61131-3_samples.ps1 invoke
-        // jiepp: the input path is relative to the repo root (CWD), which
+        // Match how CONTRIBUTING.md invokes jiepp: the input path is relative to the repo root (CWD), which
         // also keeps the (*{#:0 '...'}*) line markers in the regenerated
         // output identical to the committed golden's relative-path form.
         JieppOptions opts;
