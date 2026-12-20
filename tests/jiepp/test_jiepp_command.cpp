@@ -2,6 +2,7 @@
 #include "jiepp/jiepp.hpp"
 #include "jiepp/option.hpp"
 
+#include <cstdlib>
 #include <regex>
 
 static const fs::path I_DIR = "tests/jiepp/input";
@@ -36,6 +37,74 @@ static fs::path actual_dir() {
 static std::string strip_debug_suffix(const std::string& text) {
     static const std::regex suffix(R"(@[^@\n]*:\d+(?=\r?\n|$))");
     return std::regex_replace(text, suffix, "");
+}
+
+// The value of environment variable `name`, or "" if it is not set.
+static std::string env_value(const char* name) {
+#ifdef _WIN32
+    // The MSVC CRT deprecates getenv (-Wdeprecated-declarations, an error
+    // under CI's warnings-as-errors).
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr)
+        return {};
+    std::string result(value);
+    std::free(value);
+    return result;
+#else
+    const char* value = std::getenv(name);
+    return value != nullptr ? std::string(value) : std::string();
+#endif
+}
+
+// JIEPP_UPDATE_GOLDEN=1 makes run_e2e() write its actual output over the
+// goldens in tests/jiepp/output/ before comparing (see CONTRIBUTING.md). Any
+// other value, or none, leaves the goldens untouched. A test that wrote a
+// golden fails, so a ctest run that keeps the variable set cannot pass while
+// hiding a regression; a non-empty CI (GitHub Actions sets CI=true) refuses
+// the mode altogether.
+static bool update_golden_requested() {
+    if (env_value("JIEPP_UPDATE_GOLDEN") != "1")
+        return false;
+    if (!env_value("CI").empty()) {
+        ADD_FAILURE() << "JIEPP_UPDATE_GOLDEN=1 is refused because CI is set: "
+                         "goldens are updated locally, not in CI";
+        return false;
+    }
+    return true;
+}
+
+// Writes `content` to the golden `golden` byte for byte, unless the golden
+// already holds exactly those bytes, and prints the path of a golden it
+// wrote. Returns whether it wrote. Skipping unchanged goldens keeps their
+// timestamps, and a test whose goldens were all unchanged still passes.
+static bool update_golden(const fs::path& golden, const std::string& content) {
+    if (fs::exists(golden) && read_file(golden) == content)
+        return false;
+    if (!golden.parent_path().empty())
+        fs::create_directories(golden.parent_path());
+    std::ofstream f(golden, std::ios::binary);
+    f << content;
+    f.close();
+    if (!f) {
+        ADD_FAILURE() << "failed to write golden: " << golden.generic_string();
+        return false;
+    }
+    std::cout << "updated golden: " << golden.generic_string() << std::endl;
+    return true;
+}
+
+// Like update_golden(), from an actual output file of run_e2e(), optionally
+// with the Debug suffix stripped (for .log). A missing actual file is a
+// failure, not an empty golden.
+static bool update_golden_from(const fs::path& golden, const fs::path& actual,
+                               bool strip_debug = false) {
+    if (!fs::exists(actual)) {
+        ADD_FAILURE() << "no actual output to update golden from: " << actual.generic_string();
+        return false;
+    }
+    const std::string content = read_file(actual);
+    return update_golden(golden, strip_debug ? strip_debug_suffix(content) : content);
 }
 
 static void run_e2e(const std::string& testid,
@@ -104,10 +173,21 @@ static void run_e2e(const std::string& testid,
     int rc = jiepp_command(opts);
     actual_log_file.close();
 
+    // Goldens are written only where they are compared below: not at all if
+    // the exit code is not the expected one, and .piec/.d only outside
+    // error mode.
+    const bool update_golden_mode = update_golden_requested();
+    int goldens_written = 0;
+
     if (error_mode) {
         ASSERT_NE(rc, 0) << "expected error for testid: " << testid;
     } else {
         ASSERT_EQ(rc, 0) << "unexpected error for testid: " << testid;
+
+        if (update_golden_mode) {
+            goldens_written += update_golden_from(O_DIR / (testid + ".piec"), actual_out_filepath);
+            goldens_written += update_golden_from(O_DIR / (testid + ".d"), actual_dep_filepath);
+        }
 
         // Compare .piec (preprocessor output). Every golden must exist: a
         // missing one would otherwise read as "" (or skip the comparison)
@@ -129,6 +209,11 @@ static void run_e2e(const std::string& testid,
     }
 
     fs::path expect_log_filepath = O_DIR / (testid + ".log");
+    // Strip the Debug suffix before writing, so a golden written from a
+    // Debug build holds no local source path either.
+    if (update_golden_mode)
+        goldens_written += update_golden_from(expect_log_filepath, actual_log_filepath,
+                                              /*strip_debug=*/true);
     EXPECT_TRUE(fs::exists(expect_log_filepath)) << "missing golden: " << expect_log_filepath.generic_string();
     if (fs::exists(expect_log_filepath)) {
         std::string expect_log = read_file(expect_log_filepath);
@@ -138,6 +223,13 @@ static void run_e2e(const std::string& testid,
         actual_log = strip_debug_suffix(actual_log);
         EXPECT_EQ(expect_log, actual_log) << "log mismatch for: " << testid;
     }
+
+    // The comparisons above trivially pass for a golden just written, so a
+    // test that changed a golden must not pass.
+    if (goldens_written > 0)
+        ADD_FAILURE() << "updated " << goldens_written << " golden(s) of " << testid
+                      << " (printed above); check them with git diff, then run again "
+                         "without JIEPP_UPDATE_GOLDEN to confirm the test passes";
 }
 
 class JieppCommandTest : public JieppTest {};
@@ -376,9 +468,9 @@ TEST_F(JieppCommandTest, BoostPreprocessorIntegration) {
         FAIL() << "Boost test input directory not found: "
                << (jiepp_root_dir() / I_DIR / "boost").generic_string()
                << " (it is tracked in the repository; check the checkout)";
-#ifdef NDEBUG
+    // Runs in every build type: a Debug build takes a few seconds here
+    // (Release well under one), and its output matches the same goldens.
     run_e2e("boost", {I_DIR.generic_string()});
-#endif
 }
 
 // ─── B1: samples regeneration guard ────────────────────────────────────────

@@ -39,7 +39,8 @@ CMake Tools 拡張を使用している場合、CMakePresets.json が自動検�
 3. Ensure all tests pass:
    - Windows: `ctest --preset windows-clang-ninja-debug`
    - Linux: `ctest --preset linux-makefiles-debug`
-4. If your change could affect preprocessing behavior, also run a Release ctest at least once (`ctest --preset windows-clang-ninja-release` or `ctest --preset linux-makefiles-release`) — `BoostPreprocessorIntegration` is `#ifdef NDEBUG`-gated and does not run under a `-debug` preset (see [AGENTS.md](AGENTS.md#test)).
+   The run includes `doc_tables_check` (label `docs`, needs Python 3), which compares the tables in SPECIFICATION.md with `src/env/issue_codes.def` and `src/env/param_constants.hpp`; when it fails after you change one side, update the other.
+4. If your change could affect preprocessing behavior, also run a Release ctest at least once (`ctest --preset windows-clang-ninja-release` or `ctest --preset linux-makefiles-release`) — the `*_TimingGuard` tests and a few others are registered only in a Release build (see [AGENTS.md](AGENTS.md#test)).
 5. Open a pull request with a description of your changes.
 
 ## Code Style
@@ -64,7 +65,7 @@ python tools/convert_boost_pp.py --check <dir>/include/boost/preprocessor tests/
 
 演算子は 1 個ずつ置き換えるので、C と jiepp で結合の仕方が異なる式（括弧のない `&`・`|`・`^` と比較や `+`・`<<` などの混在、比較の左辺の `!x`。SPECIFICATION.md §6.2）は意味が黙って変わります。スクリプトはそうした `#if`・`#elif`・`#define` を `precedence:` の行で標準エラーに出し、終了コード 1 を返します（ファイルは書き出します）。出た場合は変換結果を確かめ、必要なら変換規則を足してください。
 
-更新後は Release の ctest で `BoostPreprocessorIntegration` を実行し、出力が変わった場合は「テスト期待値（ゴールデン）の更新」の手順で `tests/jiepp/output/boost.*` を更新します。
+更新後は ctest で `BoostPreprocessorIntegration` を実行し、出力が変わった場合は「テスト期待値（ゴールデン）の更新」の手順で `tests/jiepp/output/boost.*` を更新します。
 
 ## アイコンの更新 / Updating the Icon
 
@@ -107,13 +108,15 @@ powershell .\tools\pp_iec61131-3_samples.ps1 define
 
 ## テスト期待値（ゴールデン）の更新 / Updating Test Goldens
 
-上記のサンプル `.piec` とは別に、`tests/jiepp/` の E2E テスト（`run_e2e()`、`tests/jiepp/test_jiepp_command.cpp`）は独自のゴールデンファイル一式を持ちます。意図的な仕様変更でこれらの期待値を更新する必要がある場合は、以下の手順に従ってください。
+上記のサンプル `.piec` とは別に、`tests/jiepp/` の E2E テスト（`run_e2e()`、`tests/jiepp/test_jiepp_command.cpp`）は `tests/jiepp/output/<testid>.piec` / `.log` / `.d` をゴールデンとして持ち、実際の出力を `build/<preset>/e2e-actual/<TestName>/<testid>.*`（`<TestName>` は gtest のテスト名）に書いて比べます。意図的な仕様変更で期待値を更新するとき、または新しいテストのゴールデンを作るときは、次のようにします。
 
-1. `run_e2e()` は実行のたびに実際の出力を `build/<preset>/e2e-actual/<TestName>/<testid>.piec` / `.log` / `.d`（`<TestName>` は実行中の gtest テスト名。同じ `<testid>` を複数のテストが使うため、`ctest -j` でも衝突しないようテストごとのサブディレクトリに分けています。ビルドツリー配下。`/build` が `.gitignore` 対象で追跡外）へ書き込み、`tests/jiepp/output/<testid>.piec` / `.log` / `.d` の期待値と比較します（`.log` / `.d` は期待値ファイルが存在する場合のみ比較されます）。
-2. **必ず Release プリセットでビルドしたバイナリでテストを実行してください**（例: `ctest --preset windows-clang-ninja-release --gtest_filter` 相当のフィルタ、または `jiepp_test.exe --gtest_filter=JieppCommandTest.<TestName>` を Release ビルドで直接実行）。Debug ビルドではメッセージ末尾に `@<ソースファイル>:<行番号>`（ローカルの絶対パスを含む）が付与されます（`src/env/issue_message.cpp` の `#ifndef NDEBUG` 分岐）。テスト内の比較自体はこの付与部分を両辺で除去してから行うため Debug でもテストは通りますが、ここで生成した `build/<preset>/e2e-actual/<TestName>/<testid>.log` をそのままコミット用ゴールデンにコピーすると、ビルド環境のローカル絶対パスがリポジトリに残ってしまいます。既存のゴールデンは全て Release ビルドで生成されています。
-3. 対象テストを実行後、`build/windows-clang-ninja-release/e2e-actual/<TestName>/<testid>.piec`（変更があれば `.log` / `.d` も）を `tests/jiepp/output/<testid>.piec` 等と diff し、意図した変更のみであることを確認します。
-4. 問題なければ、`build/windows-clang-ninja-release/e2e-actual/<TestName>/<testid>.*` を対応する `tests/jiepp/output/<testid>.*` へ上書きコピーします。
-5. 再度テストを実行し、pass することを確認します。
+1. 環境変数 `JIEPP_UPDATE_GOLDEN=1` を付けて対象のテストを実行します。`run_e2e()` は実際の出力をゴールデンに書き（内容が同じファイルは書かない）、書いたパスを `updated golden: <path>` と標準出力に出します。ゴールデンを書いたテストは、更新したことを伝えて**失敗**します（書かなかったテストは通常どおり比べて合格します）。下の `--output-on-failure` で、失敗したテストの出力としてパスが見えます。Debug・Release のどちらのビルドでもかまいません（`.log` は Debug ビルドが付ける `@<ソースファイル>:<行番号>` を除いてから書きます）。終了コードが期待と違うテストは、ゴールデンを書かずに失敗します。環境変数 `CI` が空でないときは、更新せずに失敗します。
+   ```bash
+   JIEPP_UPDATE_GOLDEN=1 ctest --preset windows-clang-ninja-debug -R JieppCommandTest --output-on-failure
+   ```
+   PowerShell では変数を残さないよう、実行後に消します: `$env:JIEPP_UPDATE_GOLDEN='1'; ctest --preset windows-clang-ninja-debug -R JieppCommandTest --output-on-failure; Remove-Item Env:JIEPP_UPDATE_GOLDEN`
+2. `git diff tests/jiepp/output` で、意図した変更だけであることを確かめます。
+3. `JIEPP_UPDATE_GOLDEN` を付けずにもう一度実行し、合格することを確かめます。
 
 ## 性能測定 / Benchmark
 

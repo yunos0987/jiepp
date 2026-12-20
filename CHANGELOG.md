@@ -2,6 +2,15 @@
 
 1.0.0 以降の変更を記録します。0.8.0 以前は GitHub Releases（https://github.com/yunos0987/jiepp/releases）を参照してください。
 
+## Unreleased
+
+### ビルドと CI / Build and CI
+
+- `JieppCommandTest.BoostPreprocessorIntegration` を Debug ビルドでも実行するようにした（以前は `#ifdef NDEBUG` で囲まれ、Debug では何もせずに成功していた）。Debug ビルドで数秒かかる
+- 環境変数 `JIEPP_UPDATE_GOLDEN=1` でエンドツーエンドテスト（`run_e2e()`）を実行すると、実際の出力でゴールデン（`tests/jiepp/output/`）を書き直すようにした。ゴールデンを書いたテストは失敗にする（変数を付けたままの実行で回帰を見落とさないため。変数を外して再実行して確かめる）。環境変数 `CI` が空でないときは更新せずに失敗する。`.log` は Debug ビルドの `@<ファイル>:<行>` を除いて書くので、Debug でも Release でも更新できる（CONTRIBUTING.md）。変数が無いときの動作は変わらない
+- SPECIFICATION.md の表（エラーコード・オプションの既定値）を `issue_codes.def`・`param_constants.hpp` と照合する `tools/check_doc_tables.py` を、ctest のテスト `doc_tables_check`（ラベル `docs`）として登録した。Python 3 が見つからず登録しないときは、configure で警告を出す
+- `--help` の既定値のうち、`param_constants.hpp` に `DEFAULT_*` 定数がある 7 個のオプション（`--max-include-depth`・`--max-expansion-depth`・`--max-expansion-steps`・`--max-include-count`・`--error-limit`・`--max-if-nesting`・`--max-blank-lines`）の値を、定数から作るようにした。ほかのオプション（`--max-input-bytes`・`--recursion-limit` など）の既定値は今までどおり文字列に書いてある。出力は変わらない
+
 ## 1.8.0 (2026-12-19)
 
 ### 互換性に影響する変更 / Breaking changes

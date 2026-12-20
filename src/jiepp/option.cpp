@@ -209,18 +209,24 @@ void add_warning_option(JieppOptions& opts, const std::string& arg,
         "  -MT TARGET               Set dependency target name (may be repeated)\n"
         "  -MQ TARGET               Like -MT, but Make-escape TARGET\n"
         "  -MP                      Add an empty rule for each header (with -M/-MM/-MD/-MMD)\n"
-        "  --max-include-depth N    Maximum include depth (default: 100)\n"
-        "  --max-expansion-depth N  Maximum expansion depth (default: 256)\n"
-        "  --max-expansion-steps N  Maximum macro expansion work in steps (default: 16777216; 0 = no limit)\n"
-        "  --max-include-count N    Maximum number of executed {#include} directives (default: 10000; 0 = no limit)\n"
+        // The defaults below come from param_constants.hpp, so the help
+        // cannot drift from the values the options actually start with
+        // (DEFAULT_ERROR_LIMIT already differs in a sandbox build).
+        "  --max-include-depth N    Maximum include depth (default: "
+            << DEFAULT_MAX_INCLUDE_DEPTH << ")\n"
+        "  --max-expansion-depth N  Maximum expansion depth (default: "
+            << DEFAULT_MAX_EXPANSION_DEPTH << ")\n"
+        "  --max-expansion-steps N  Maximum macro expansion work in steps (default: "
+            << DEFAULT_MAX_EXPANSION_STEPS << "; 0 = no limit)\n"
+        "  --max-include-count N    Maximum number of executed {#include} directives (default: "
+            << DEFAULT_MAX_INCLUDE_COUNT << "; 0 = no limit)\n"
         "  --max-input-bytes N      Maximum total input size in bytes (default: 0 = no limit)\n"
-#ifdef JIEPP_SANDBOX
-        "  --error-limit N          Stop at the first error beyond N (default: 100; 0 = no limit)\n"
-#else
-        "  --error-limit N          Stop at the first error beyond N (default: 1000; 0 = no limit)\n"
-#endif
-        "  --max-if-nesting N       Maximum if/elif nesting depth (default: 256)\n"
-        "  --max-blank-lines N      Max consecutive blank lines before compaction (default: 7; 0 disables)\n"
+        "  --error-limit N          Stop at the first error beyond N (default: "
+            << DEFAULT_ERROR_LIMIT << "; 0 = no limit)\n"
+        "  --max-if-nesting N       Maximum if/elif nesting depth (default: "
+            << DEFAULT_MAX_IF_NESTING << ")\n"
+        "  --max-blank-lines N      Max consecutive blank lines before compaction (default: "
+            << DEFAULT_MAX_BLANK_LINES << "; 0 disables)\n"
         "  --recursion-limit N      Stack size: N x 8 KiB, at least 1 MiB (default: 8 MiB)\n"
         "  --pp-output-pragma-style STYLE\n"
         "                           Pragma output style: annotated or standard (default: annotated)\n"

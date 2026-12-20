@@ -144,7 +144,7 @@ TEST_F(HideSetChainTest, H6_GlueIntersectionDifferentHideSets) {
 
 // ---- H7: Release-only timing guard ----
 //
-// Release-only (like BoostPreprocessorIntegration): a Debug build is not
+// Release-only: a Debug build is not
 // representative of real performance (see AGENTS.md's Profiling section),
 // so there is no Debug timing assertion. On the base (develop + arg-once,
 // pre-hideset-linear), n=16384 measured ~19s (ochain) / >25s (fchain) /
