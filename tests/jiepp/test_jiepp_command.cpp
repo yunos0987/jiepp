@@ -2697,6 +2697,23 @@ TEST_F(JieppCommandTest, MaxExpansionDepthCliOverridesDirective) {
     EXPECT_EQ("cli_lock_exp.iec:3.0: error: PP60: Maximum expansion depth exceeded", message());
 }
 
+TEST_F(JieppCommandTest, MaxExpansionDepthCliLimitsWithoutDirective) {
+    // No directive in the source: the value reaches the run only via the CLI.
+    // I(I(I(0))) needs an expansion depth of 4, so 3 fails and 4 passes.
+    const std::string input = "{#define I(a) (a)+1}\nI(I(I(0)));\n";
+    JieppOptions opts;
+    opts.max_expansion_depth = 3;
+    JieppCommandResult r = run_jiepp_command_on(input, opts, "cli_depth_lo.iec");
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ("cli_depth_lo.iec:2.0: error: PP60: Maximum expansion depth exceeded", message());
+
+    opts.max_expansion_depth = 4;
+    r = run_jiepp_command_on(input, opts, "cli_depth_hi.iec");
+    EXPECT_EQ(0, r.rc);
+    EXPECT_TRUE(empty());
+    EXPECT_EQ("(*{#:0 'cli_depth_hi.iec'}*)\n\n(((0)+1)+1)+1;\n", r.out);
+}
+
 TEST_F(JieppCommandTest, PragmaStyleCliOverridesDirective) {
     // The line markers after the directive (around the include) keep the
     // CLI's standard style; without the lock they would be annotated.
