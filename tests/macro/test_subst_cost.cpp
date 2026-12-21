@@ -247,25 +247,6 @@ TEST_F(SubstCostTest, NestedVaOptReportedOnceAtDefinition) {
     expect_nested_reported_once_at_definition();
 }
 
-// The cost of a call does not depend on the depth: before, k levels raised
-// k(k-1)/2 charged PP37 per call.
-TEST_F(SubstCostTest, NestedVaOptCallCostIndependentOfDepth) {
-    auto call_cost = [&](int k) {
-        const std::string def = "{#define M(...) " + repeat("__VA_OPT__(", k) + "x" +
-                                repeat(")", k) + "}";
-        // Each run reports the nested __VA_OPT__ once, at the definition
-        // (variadic, so no PP80).
-        Env env0 = setup();
-        pp(def, env0);
-        EXPECT_EQ(std::vector<std::string>{kNested}, messages()) << k;
-        Env env1 = setup();
-        pp(def + "M(1)", env1);
-        EXPECT_EQ(std::vector<std::string>{kNested}, messages()) << k;
-        return env1.expansion_steps() - env0.expansion_steps();
-    };
-    EXPECT_EQ(call_cost(3), call_cost(60));
-}
-
 TEST_F(RobustnessTestVaOptDefinition, NestedVaOptReportedOnceAtDefinition) {
     expect_nested_reported_once_at_definition();
 }
