@@ -1,4 +1,5 @@
 #include "test_helper.hpp"
+#include "jiepp_command_test_helper.hpp"
 #include "jiepp/jiepp.hpp"
 #include "jiepp/option.hpp"
 
@@ -2635,6 +2636,83 @@ TEST_F(JieppCommandTest, MaxBlankLinesLastValueWins) {
         << "expected the 3-line blank run (which occurred while 100 was in "
            "effect) to be compacted under the LAST effective value (1), "
            "confirming the whole-output post-pass semantics; output:\n" << content;
+}
+
+// ─── CLI limit options are passed to Env and locked (SPEC 11) ───────────────
+//
+// Like MaxBlankLinesCliOverridesDirective: each option is set together with
+// an in-source directive that tries to raise (or change) it, and the CLI
+// value must still govern. A test fails both when the option is not passed
+// to Env and when the directive can override it.
+
+TEST_F(JieppCommandTest, MaxIfNestingCliOverridesDirective) {
+    JieppOptions opts;
+    opts.max_if_nesting = 2;
+    // Two levels are within the limit.
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#max_if_nesting 100}\n{#if 1}\n{#if 1}\nx\n{#endif}\n{#endif}\n", opts,
+        "cli_lock_if2.iec");
+    EXPECT_EQ(0, r.rc);
+    EXPECT_NE(std::string::npos, r.out.find("\nx\n")) << r.out;
+    EXPECT_TRUE(empty()) << pending();
+    // Three levels exceed it, despite {#max_if_nesting 100}.
+    r = run_jiepp_command_on(
+        "{#max_if_nesting 100}\n{#if 1}\n{#if 1}\n{#if 1}\nx\n{#endif}\n{#endif}\n{#endif}\n",
+        opts, "cli_lock_if3.iec");
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ("cli_lock_if3.iec:4.0: error: PP61: Maximum conditional nesting depth exceeded",
+              message());
+}
+
+TEST_F(JieppCommandTest, MaxIncludeDepthCliOverridesDirective) {
+    // main -> a -> b is three files deep; the CLI limit is two.
+    const fs::path dir = fs::temp_directory_path();
+    write_file(dir / "cli_lock_inc_b.iec", "b\n");
+    write_file(dir / "cli_lock_inc_a.iec", "{#include 'cli_lock_inc_b.iec'}\na\n");
+    JieppOptions opts;
+    opts.max_include_depth = 2;
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#max_include_depth 100}\n{#include 'cli_lock_inc_a.iec'}\nm\n", opts,
+        "cli_lock_inc.iec");
+    std::error_code ec;
+    fs::remove(dir / "cli_lock_inc_a.iec", ec);
+    fs::remove(dir / "cli_lock_inc_b.iec", ec);
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ((std::vector<std::string>{
+                  "In file included from cli_lock_inc.iec:2:",
+                  "cli_lock_inc_a.iec:1.0: error: PP12: Maximum include depth exceeded; "
+                  "'cli_lock_inc_b.iec'",
+              }),
+              messages());
+}
+
+TEST_F(JieppCommandTest, MaxExpansionDepthCliOverridesDirective) {
+    // I(I(I(0))) needs an expansion depth of 4; the CLI limit is three.
+    JieppOptions opts;
+    opts.max_expansion_depth = 3;
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#max_expansion_depth 100}\n{#define I(a) (a)+1}\nI(I(I(0)));\n", opts,
+        "cli_lock_exp.iec");
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ("cli_lock_exp.iec:3.0: error: PP60: Maximum expansion depth exceeded", message());
+}
+
+TEST_F(JieppCommandTest, PragmaStyleCliOverridesDirective) {
+    // The line markers after the directive (around the include) keep the
+    // CLI's standard style; without the lock they would be annotated.
+    const fs::path dir = fs::temp_directory_path();
+    write_file(dir / "cli_lock_style_b.iec", "b\n");
+    JieppOptions opts;
+    opts.pp_output_pragma_style = "standard";
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#pp_output_pragma_style annotated}\nA;\n{#include 'cli_lock_style_b.iec'}\nB;\n", opts,
+        "cli_lock_style.iec");
+    std::error_code ec;
+    fs::remove(dir / "cli_lock_style_b.iec", ec);
+    EXPECT_EQ(0, r.rc);
+    EXPECT_EQ("{#:0 'cli_lock_style.iec'}\n\nA;\n{#:0 'cli_lock_style_b.iec'}\nb\n"
+              "{#:3 'cli_lock_style.iec'}\nB;\n",
+              r.out);
 }
 
 // ─── -o - means stdout ─────────────────────────────────────────────────────
