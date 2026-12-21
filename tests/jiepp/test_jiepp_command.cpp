@@ -1109,28 +1109,6 @@ TEST_F(JieppCommandTest, PragmaOnceSelfInclude) {
     EXPECT_EQ(std::string::npos, pos2) << "self-include with pragma once duplicated content";
 }
 
-TEST_F(JieppCommandTest, PragmaOnceUnknownArgSilentNop) {
-    // {#pragma foo} (unknown arg) must be silently ignored — no error.
-    fs::current_path(jiepp_root_dir());
-    auto tmpdir = fs::temp_directory_path();
-
-    fs::path src = tmpdir / "po_unknown.iec";
-    {
-        std::ofstream f(src);
-        f << "{#pragma foo}\nVAR y: INT; END_VAR\n";
-    }
-    fs::path output = tmpdir / "po_unknown.piec";
-    JieppOptions opts;
-    opts.input_filepaths = {src.generic_string()};
-    opts.output_filepath = output.generic_string();
-    opts.no_line_markers = true;
-
-    ASSERT_EQ(0, jiepp_command(opts));
-
-    std::string content = read_file(output);
-    EXPECT_NE(std::string::npos, content.find("y: INT"));
-}
-
 // ─── F5: -dD ────────────────────────────────────────────────────────────────
 
 TEST_F(JieppCommandTest, DDEmitsDefineInline) {
@@ -2091,32 +2069,6 @@ TEST_F(JieppCommandTest, VaOptEmptyBody) {
     EXPECT_NE(std::string::npos, content.find("SUFFIX")) << "SUFFIX missing";
 }
 
-TEST_F(JieppCommandTest, VaOptGlue) {
-    // __VA_OPT__ in paste context: G() → 'x', G(a) → 'xy'.
-    fs::current_path(jiepp_root_dir());
-    auto tmpdir = fs::temp_directory_path();
-    fs::path src = tmpdir / "vaopt_glue.iec";
-    {
-        std::ofstream f(src);
-        f << "{#define G(...) x @@ __VA_OPT__(y)}\n"
-          << "G();\n"
-          << "G(a);\n";
-    }
-    fs::path output = tmpdir / "vaopt_glue.piec";
-    JieppOptions opts;
-    opts.input_filepaths = {src.generic_string()};
-    opts.output_filepath = output.generic_string();
-    opts.no_line_markers = true;
-
-    ASSERT_EQ(0, jiepp_command(opts));
-
-    std::string content = read_file(output);
-    // G() → 'x' (no paste with empty __VA_OPT__ body)
-    EXPECT_NE(std::string::npos, content.find("x;")) << "G() should produce 'x'";
-    // G(a) → 'xy' (paste of x and y)
-    EXPECT_NE(std::string::npos, content.find("xy;")) << "G(a) should produce 'xy'";
-}
-
 TEST_F(JieppCommandTest, VaOptStringize) {
     // __VA_OPT__ in stringize context: S() → '', S(hello) → 'hello'.
     fs::current_path(jiepp_root_dir());
@@ -2166,26 +2118,6 @@ TEST_F(JieppCommandTest, VaOptOutsideVariadic) {
     EXPECT_NE(std::string::npos, msg.find("; 'BAD'")) << msg;
     std::string content = read_file(output);
     EXPECT_NE(std::string::npos, content.find("__VA_OPT__(X)")) << content;
-}
-
-TEST_F(JieppCommandTest, VaOptNested) {
-    // Nested __VA_OPT__ inside __VA_OPT__(...) must produce a PP37 error.
-    fs::current_path(jiepp_root_dir());
-    auto tmpdir = fs::temp_directory_path();
-    fs::path src = tmpdir / "vaopt_nested.iec";
-    {
-        std::ofstream f(src);
-        f << "{#define N(...) __VA_OPT__(__VA_OPT__(X))}\n"
-          << "N(a)\n";
-    }
-    fs::path output = tmpdir / "vaopt_nested.piec";
-    JieppOptions opts;
-    opts.input_filepaths = {src.generic_string()};
-    opts.output_filepath = output.generic_string();
-    opts.no_line_markers = true;
-
-    ASSERT_NE(0, jiepp_command(opts)) << "expected PP37 error for nested __VA_OPT__";
-    EXPECT_NE(std::string::npos, message().find("PP37")) << "PP37 not in error message";
 }
 
 // ─── B11/B12: -o safety (open only after expansion succeeds) ───────────────

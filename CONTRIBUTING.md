@@ -98,6 +98,16 @@ Get-ChildItem iec_61131-3/samples/*.iec | Where-Object Name -notlike '_*' | ForE
 
 サンプルを追加するときは、`_` で始まらない名前の `.iec` を置いて再生成するだけで、テストや CMake の変更は要りません（`SamplesRegenerateIdentically` が自動で列挙します）。サンプルは警告や情報を出してもかまいませんが、エラーを出してはいけません。`SamplesRegenerateIdentically` は終了コード 0 を求めます。エラーになる使い方（`__assert` の条件が偽になる場合など）は、コメントで説明してください。
 
+## テストの層 / Test Layers
+
+テストは次の 3 層に分けて書きます。1 つのテストは 1 つの層のことだけを確かめます。同じ入力と同じ確認を、複数の層や同じ層の複数のテストに書きません（複数の層のことが混ざったテストは、分けてから層を決めます）。
+
+- **ライブラリ層**（`tests/core/`・`macro/`・`constfold/`・`loader/`・`env/`・`util/`。`preprocess()` などを直接呼ぶ）: 入力テキストに対する出力と診断という挙動は、ここで確かめます。
+- **CLI 層**（`tests/jiepp/` のうち `jiepp_command()` を呼ぶテストと `test_option.cpp`）: オプションから挙動への対応（既定値の適用、上限オプションの受け渡しを含む）、終了コード、出力先（`-o`・依存ファイル・標準出力のどれに何を書くか。出力先がデバイスやシンボリックリンクでも同じ）、`-D`/`-U`/`-include` の適用順を確かめます。argv の綴りは `test_option.cpp` で確かめます。作業ディレクトリを基準にしたパスの解決は `CwdGuard` で、標準入力の内容による挙動は `std::cin` の差し替えで、この層に書きます。
+- **プロセス層**（`CliRunnerTest` で `jiepp.exe` を子プロセスとして起動するテスト。`tests/jiepp/test_smoke.cpp` ほか）: プロセスでしか起きないことだけを確かめます。標準入出力の実際のバイト（改行の変換、バイナリモード、fd の状態）、スタックの深さ・スレッド・再帰制限、時間制限、子プロセスの作業ディレクトリそのもの、argv から終了コードまでの通し（代表 1 本）です。深い入力は「落ちない」ことだけをここで見て、出力の内容はライブラリ層で見ます。
+
+テストを移す・改名するときは、名前と前処理の条件で決まる実行のされ方を保ちます。テスト名の接頭辞（サンドボックスの ctest は `^(Sandbox|RobustnessTest)` だけを実行する）、`*_TimingGuard` と `CMakeLists.txt` が名前で `RUN_SERIAL` にしているテスト、`NDEBUG`・`JIEPP_SANDBOX`・OS の `#if` です（詳細は [AGENTS.md](AGENTS.md) の Test の節）。
+
 ## テスト期待値（ゴールデン）の更新 / Updating Test Goldens
 
 上記のサンプル `.piec` とは別に、`tests/jiepp/` の E2E テスト（`run_e2e()`、`tests/jiepp/test_jiepp_command.cpp`）は `tests/jiepp/output/<testid>.piec` / `.log` / `.d` をゴールデンとして持ち、実際の出力を `build/<preset>/e2e-actual/<TestName>/<testid>.*`（`<TestName>` は gtest のテスト名）に書いて比べます。意図的な仕様変更で期待値を更新するとき、または新しいテストのゴールデンを作るときは、次のようにします。
