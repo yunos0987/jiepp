@@ -174,5 +174,4 @@ TEST_F(ParamTest, NamedCounterStorage) {
     Env moved(std::move(env));
     EXPECT_EQ(7u, moved.counter_value("a"));
     EXPECT_EQ(2147483648u, moved.counter_value("b"));
-    EXPECT_TRUE(empty());
 }

@@ -24,7 +24,6 @@ TEST_F(CtrlSyntaxTest, Simple) {
     EXPECT_EQ("e;",   strip(pp("{#if false}1;{#elif false}2;{#endif}e;")));
     EXPECT_EQ("3;e;", strip(pp("{#if false}1;{#elif false}2;{#else}3;{#endif}e;")));
     EXPECT_EQ("3;e;", strip(pp("{#if false}1;{#elif false}2;{#elif true}3;{#else}4;{#endif}e;")));
-    EXPECT_TRUE(empty());
 }
 
 // Fact: consecutive independent if blocks each evaluate their own condition
@@ -47,7 +46,6 @@ TEST_F(CtrlSyntaxTest, Sequence) {
     EXPECT_EQ("1;3;e;", strip(pp("{#if true}1;{#elif true}2;{#endif}3;{#if false}4;{#endif}e;")));
     EXPECT_EQ("1;4;e;", strip(pp("{#if true}1;{#elif true}2;{#else}3;{#endif}4;{#if false}5;{#endif}e;")));
     EXPECT_EQ("1;5;e;", strip(pp("{#if true}1;{#elif true}2;{#elif true}3;{#else}4;{#endif}5;{#if false}6;{#endif}e;")));
-    EXPECT_TRUE(empty());
 }
 
 // Fact: an unclosed {#directive block raises INVALID_PP_SYNTAX
@@ -151,7 +149,6 @@ TEST_F(CtrlSyntaxTest, Error) {
                 c == Issue::Code::ENDIF_ERROR
             ) << "input: " << input;
     }
-    EXPECT_TRUE(empty());
 }
 
 // Fact: {#ignore} of a structural conditional error (PP25/PP26/PP27) must
@@ -165,7 +162,6 @@ TEST_F(CtrlSyntaxTest, IgnoredStrayEndifDoesNotCorruptStack) {
     EXPECT_NO_THROW({
         EXPECT_EQ("after;", pp("{#ignore PP27}{#endif}{#endif}after;"));
     });
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlSyntaxTest, IgnoredStrayElifDoesNotSuppressFile) {
@@ -174,14 +170,12 @@ TEST_F(CtrlSyntaxTest, IgnoredStrayElifDoesNotSuppressFile) {
     EXPECT_NO_THROW({
         EXPECT_EQ("after_stray_elif;", pp("{#ignore PP25}{#elif true}after_stray_elif;"));
     });
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlSyntaxTest, IgnoredStrayElseDoesNotSuppressFile) {
     EXPECT_NO_THROW({
         EXPECT_EQ("after_stray_else;", pp("{#ignore PP26}{#else}after_stray_else;"));
     });
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlSyntaxTest, ExactCases) {
@@ -270,7 +264,6 @@ TEST_F(CtrlSyntaxTest, ExactCases) {
     for (const auto& [input, expected] : cases) {
         EXPECT_EQ(expected, strip(pp(input))) << "input: " << input;
     }
-    EXPECT_TRUE(empty());
 }
 
 // ---- Nested if/elif/else depth 1 and 2: control flow tests ----
@@ -296,7 +289,6 @@ TEST_F(CtrlSyntaxTest, Depth1IfElse) {
     EXPECT_EQ("1;e;",   pp("{#if true}1;{#elif false}2;{#if true}3;{#endif}4;{#endif}e;"));
     EXPECT_EQ("1;e;",   pp("{#if true}1;{#elif true}2;{#if false}3;{#endif}4;{#endif}e;"));
     EXPECT_EQ("1;e;",   pp("{#if true}1;{#elif true}2;{#if true}3;{#endif}4;{#endif}e;"));
-    EXPECT_TRUE(empty());
 }
 
 // Fact: once a group has seen {#else}, every subsequent {#elif} or {#else}
@@ -336,7 +328,6 @@ TEST_F(CtrlSyntaxTest, Depth1IfElifElse) {
     EXPECT_EQ("1;e;", pp("{#if true}1;{#else}2;{#if false}3;{#elif true}4;{#else}5;{#endif}6;{#endif}e;"));
     EXPECT_EQ("1;e;", pp("{#if true}1;{#else}2;{#if true}3;{#elif false}4;{#else}5;{#endif}6;{#endif}e;"));
     EXPECT_EQ("1;e;", pp("{#if true}1;{#else}2;{#if true}3;{#elif true}4;{#else}5;{#endif}6;{#endif}e;"));
-    EXPECT_TRUE(empty());
 }
 
 // Fact: doubly-nested if/else evaluates correctly; inactive outer blocks skip inner blocks entirely
@@ -376,5 +367,4 @@ TEST_F(CtrlSyntaxTest, Depth2IfElse) {
     EXPECT_EQ("2;3;4;5;6;e;", pp("{#if false}1;{#elif true}2;{#if true}3;{#if true}4;{#endif}5;{#endif}6;{#endif}e;"));
     EXPECT_EQ("1;e;", pp("{#if true}1;{#elif false}2;{#if false}3;{#if false}4;{#endif}5;{#endif}6;{#endif}e;"));
     EXPECT_EQ("1;e;", pp("{#if true}1;{#elif true}2;{#if true}3;{#if true}4;{#endif}5;{#endif}6;{#endif}e;"));
-    EXPECT_TRUE(empty());
 }

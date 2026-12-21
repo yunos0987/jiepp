@@ -20,12 +20,10 @@ TEST_F(PragmaPushPopTest, PopRestoresRedefinedMacro) {
     EXPECT_EQ("2 1", pp("{#define X 1}{#pragma push_macro('X')}{#undef X}{#define X 2}X"
                        "{#pragma pop_macro('X')}X"));
     // [C3]: restoring over another definition is not a redefinition (PP35).
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaPushPopTest, PopRestoresUndefinedState) {
     EXPECT_EQ("X", pp("{#pragma push_macro('X')}{#define X 1}{#pragma pop_macro('X')}X"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaPushPopTest, TwoPushesRestoreTwoLevels) {
@@ -34,7 +32,6 @@ TEST_F(PragmaPushPopTest, TwoPushesRestoreTwoLevels) {
                         "{#undef W}{#define W 3}W"
                         "{#pragma pop_macro('W')}W"
                         "{#pragma pop_macro('W')}W"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaPushPopTest, PopWithEmptyStackIsSilentNoOp) {
@@ -46,7 +43,6 @@ TEST_F(PragmaPushPopTest, PopWithEmptyStackIsSilentNoOp) {
     // A pop beyond the pushes does not undo the restored definition.
     EXPECT_EQ("1", pp("{#define X 1}{#pragma push_macro('X')}{#undef X}"
                       "{#pragma pop_macro('X')}{#pragma pop_macro('X')}X"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaPushPopTest, DoubleQuotesBehaveTheSame) {
@@ -55,14 +51,12 @@ TEST_F(PragmaPushPopTest, DoubleQuotesBehaveTheSame) {
     // The two quote forms share one stack.
     EXPECT_EQ("1", pp("{#define X 1}{#pragma push_macro(\"X\")}{#undef X}"
                       "{#pragma pop_macro('X')}X"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaPushPopTest, BlanksAndCommentsAroundOperand) {
     // The three newlines inside the two pragmas are kept as line breaks.
     EXPECT_EQ("\n\n\n1", pp("{#define X 1}{#pragma push_macro (* a *) ( 'X' ) // b\n}{#undef X}"
                             "{#pragma pop_macro(\n'X'\n)}X"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- [C1] 6: one stack set across files ----
@@ -96,7 +90,6 @@ TEST_F(PragmaPushPopIncludeTest, PushInIncludedFilePopInIncluder) {
     const std::string out = pp_file(dir_ / "m.iec");
     EXPECT_NE(std::string::npos, out.find("A=2;")) << out;
     EXPECT_NE(std::string::npos, out.find("B=1;")) << out;
-    EXPECT_TRUE(empty());
 }
 
 // ---- [C1] 7: built-in macros, restored silently ----
@@ -176,7 +169,6 @@ TEST_F(PragmaPushPopTest, AdjacentLiteralsAreJoinedIntoOneName) {
     // ('X' 'Y') names XY, like 'XY' (gcc/clang reject two strings).
     EXPECT_EQ("1", pp("{#define XY 1}{#pragma push_macro('X' 'Y')}{#undef XY}"
                       "{#pragma pop_macro('XY')}XY"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- [C1] 9: a string that is not an identifier ----
@@ -186,7 +178,6 @@ TEST_F(PragmaPushPopTest, NonIdentifierStringIsSilentNoOp) {
     EXPECT_EQ("1", pp("{#define X 1}{#pragma push_macro('X')}"
                       "{#pragma push_macro('1')}{#pragma pop_macro('X Y')}{#pragma push_macro('')}"
                       "{#undef X}{#pragma pop_macro('X')}X"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- [C1] 10: extra tokens after ')' ----
@@ -204,7 +195,6 @@ TEST_F(PragmaPushPopTest, ExtraTokensWarnAndPushStillApplies) {
 TEST_F(PragmaPushPopTest, InsideMacroArgumentIsNotPP02) {
     EXPECT_EQ("[]1", pp("{#define F(a) [a]}{#define X 1}F({#pragma push_macro('X')})"
                         "{#undef X}{#pragma pop_macro('X')}X"));
-    EXPECT_TRUE(empty());
 }
 
 // A pop inside the argument list of the very macro it restores: the call
@@ -213,7 +203,6 @@ TEST_F(PragmaPushPopTest, InsideMacroArgumentIsNotPP02) {
 TEST_F(PragmaPushPopTest, PopInsideArgumentOfTheRestoredMacro) {
     EXPECT_EQ("[x]<y>", pp("{#define F(a) <a>}{#pragma push_macro('F')}{#undef F}"
                            "{#define F(a) [a]}F({#pragma pop_macro('F')}x)F(y)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- [C1] 13: 'defined' ----
@@ -222,7 +211,6 @@ TEST_F(PragmaPushPopTest, DefinedIsUnaffected) {
     EXPECT_EQ("ok", pp("{#define A 1}{#pragma push_macro('defined')}{#pragma push_macro('A')}"
                        "{#undef A}{#pragma pop_macro('A')}{#pragma pop_macro('defined')}"
                        "{#if defined(A)}ok{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- [C1] 14: a function-like macro keeps its parameters ----
@@ -230,7 +218,6 @@ TEST_F(PragmaPushPopTest, DefinedIsUnaffected) {
 TEST_F(PragmaPushPopTest, FunctionLikeMacroKeepsParameters) {
     EXPECT_EQ("1+2", pp("{#define G(a,b) a+b}{#pragma push_macro('G')}{#undef G}{#define G 0}"
                         "{#pragma pop_macro('G')}G(1,2)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- other rules ----
@@ -238,11 +225,9 @@ TEST_F(PragmaPushPopTest, FunctionLikeMacroKeepsParameters) {
 TEST_F(PragmaPushPopTest, InactiveGroupDoesNothing) {
     EXPECT_EQ("5", pp("{#if 0}{#pragma push_macro('Q')}{#endif}{#define Q 5}"
                       "{#pragma pop_macro('Q')}Q"));
-    EXPECT_TRUE(empty());
 }
 
 // [C2]: an unknown pragma name is still dropped silently.
 TEST_F(PragmaPushPopTest, UnknownPragmaStillSilent) {
     EXPECT_EQ("", pp("{#pragma foo}{#pragma push_macroX('X')}"));
-    EXPECT_TRUE(empty());
 }

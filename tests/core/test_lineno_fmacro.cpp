@@ -296,7 +296,6 @@ TEST_F(LinenoTest, FmacroLineInBody) {
     // LinenoTest.Fmacro, spot-checked again here alongside (a)/(b)).
     EXPECT_EQ(";a\n\n;3;",
               pp("{#define F(x) x};F(\n  a\n);__LINE__;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, FmacroInvalidPragma) {
@@ -382,7 +381,6 @@ TEST_F(LinenoTest, FmacroLineInArgumentIsItsOwnLine) {
     // A pasted __LINE__ is made in the body: the ')' line, 3 and 6.
     EXPECT_EQ("3|6",
               nonblank_lines(pp("{#define C(a,b) a@@b}\nC(__LI,\nNE__)\nC(\n__LI,NE__\n)\n")));
-    EXPECT_TRUE(empty());
 }
 
 // SPEC 12.1: a __LINE__ on a later line of a multi-line directive operand is
@@ -412,5 +410,4 @@ TEST_F(LinenoTest, LineInMultiLineDirectiveOperand) {
     EXPECT_EQ("(*{attra2b}*)|4", nonblank_lines(pp("{attr a\n __LINE__$\n b}\n__LINE__\n")));
     EXPECT_EQ("(*{attr33}*)",
               nonblank_lines(pp("{#define B() __LINE__}\n{attr B(\n) __LINE__}\n")));
-    EXPECT_TRUE(empty());
 }

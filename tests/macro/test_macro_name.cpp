@@ -46,7 +46,6 @@ TEST_F(MacroNameTest, ValidNamesUnaffected) {
     EXPECT_EQ(";1;", pp("{#define __VA_ARGS__ 1};__VA_ARGS__;"));
     EXPECT_EQ(";1;", pp("{#define (* c *) X 1};X;"));
     EXPECT_EQ(";2;", pp("{#define _x1 2};_x1;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MacroNameTest, UndefRejectsNonIdentifierName) {
@@ -113,7 +112,6 @@ TEST_F(MacroNameTest, IfdefIfndefRegressionCasesUnaffected) {
     EXPECT_EQ("y", pp("{#ifdef __LINE__}y{#endif}"));
     // Not checked inside an inactive block.
     EXPECT_EQ("ok", pp("{#if 0}{#ifdef 1 2 3}{#endif}{#endif}ok"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MacroNameTest, IfdefIfndefDoNotDisturbLineNumbering) {

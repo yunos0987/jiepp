@@ -64,7 +64,6 @@ TEST_F(ArgCountRecoveryTest, R4_Guard_ZeroParamEmptyCallsUnaffected) {
     EXPECT_EQ("H zero I", pp("{#define F0() zero}H F0( ) I"));
     EXPECT_TRUE(empty());
     EXPECT_EQ("A [] B", pp("{#define F1(x) [x]}A F1() B"));
-    EXPECT_TRUE(empty());
 }
 
 // R5: variadic argument-count rules; RED cases for too-few required
@@ -93,7 +92,6 @@ TEST_F(ArgCountRecoveryTest, R5_Guard_VariadicBoundaryFormsUnaffected) {
               pp("{#define V1(a,...) <a|__VA_ARGS__>}V1(1) V1()"));
     EXPECT_TRUE(empty());
     EXPECT_EQ("<|>", pp("{#define N(a,args...) <a|args>}N()"));
-    EXPECT_TRUE(empty());
 }
 
 // R6: body rescan -- the emitted name is final within the scan it appears
@@ -305,7 +303,6 @@ TEST_F(ArgCountRecoveryTest, R13_IgnoredStillNotExpanded) {
     // ordinary space between the two calls.
     EXPECT_EQ("F ",
               pp("{#ignore PP34}{#define F(x) <x>}F(1,2) F(1"));
-    EXPECT_TRUE(empty());
 }
 
 // R16: a macro name produced BY substitution (not left over from an
@@ -313,7 +310,6 @@ TEST_F(ArgCountRecoveryTest, R13_IgnoredStillNotExpanded) {
 // rescanned normally and expands if followed by '('.
 TEST_F(ArgCountRecoveryTest, R16_Guard_SubstitutedNameIsNotTreatedAsError) {
     EXPECT_EQ("P(1,1)", pp("{#define P(x) P(x,x)}P(1)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- C2: PP34's reported line for a multi-line call follows clang ----

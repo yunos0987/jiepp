@@ -284,7 +284,6 @@ TEST_F(JieppCommandTest, SilentSuppressesDOptionDiagnostic) {
     opts.silent = true;
     opts.add_defines({"=1"});
     EXPECT_NE(0, jiepp_command(opts));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(JieppCommandTest, SuppressWarningsSuppressesDOptionRedefineWarning) {
@@ -294,7 +293,6 @@ TEST_F(JieppCommandTest, SuppressWarningsSuppressesDOptionRedefineWarning) {
     opts.suppress_warnings = true;
     opts.add_defines({"A=1", "A=2"});
     EXPECT_EQ(0, jiepp_command(opts));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(JieppCommandTest, WerrorPromotesDOptionRedefineWarning) {
@@ -353,7 +351,6 @@ TEST_F(JieppCommandTest, SuppressWarningsSuppressesUOptionExtraTokensWarning) {
     opts.add_undefs({"A B"});
     opts.suppress_warnings = true;
     EXPECT_EQ(0, jiepp_command(opts));
-    EXPECT_TRUE(empty());
 }
 
 // ---- R4 follow-up Q2: -D NAME.suffix=... with no whitespace/'(' (PP38) ----
@@ -3251,7 +3248,6 @@ TEST_F(JieppCommandTest, UnknownDirectiveIgnoredExitsZero) {
     EXPECT_EQ(0, rc);
     EXPECT_NE(std::string::npos, out.find("x;")) << out;
     EXPECT_NE(std::string::npos, out.find("y;")) << out;
-    EXPECT_TRUE(empty());
 }
 
 // ─── R1: built-in function macros __error / __assert (SPEC 12.9) ─────────
@@ -3277,7 +3273,6 @@ TEST_F(JieppCommandTest, DMExcludesBuiltinFunctionMacros) {
     EXPECT_EQ(std::string::npos, out.find("__counter_peek")) << out;
     EXPECT_EQ(std::string::npos, out.find("__counter_set")) << out;
     EXPECT_EQ(std::string::npos, out.find("__nosplit")) << out;
-    EXPECT_TRUE(empty());
 }
 
 // R2 (N14): the named counters live as long as the Env of one run, so an
@@ -3297,7 +3292,6 @@ TEST_F(JieppCommandTest, CountersSharedAcrossIncludeOption) {
     EXPECT_EQ(0, rc);
     EXPECT_NE(std::string::npos, out.find("INC 0;")) << out;
     EXPECT_NE(std::string::npos, out.find("MAIN 1 2;")) << out;
-    EXPECT_TRUE(empty());
 }
 
 // E23: like {#error}, a PP91 from __error/__assert is counted and processing

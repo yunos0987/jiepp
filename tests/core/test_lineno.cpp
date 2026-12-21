@@ -146,7 +146,6 @@ TEST_F(LinenoTest, LinenoAfterStringLiteral) {
     const std::string input = "A;\n'x';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n'x';\nX 3;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoAfterStringLiteralWithBlankLine) {
@@ -157,7 +156,6 @@ TEST_F(LinenoTest, LinenoAfterStringLiteralWithBlankLine) {
     const std::string input = "A;\n\n'a';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n\n'a';\nX 4;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoAfterMergedStringLiteralUnaffected) {
@@ -167,7 +165,6 @@ TEST_F(LinenoTest, LinenoAfterMergedStringLiteralUnaffected) {
     const std::string input = "A;\n'a' 'b';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n'ab' ;\nX 3;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoCumulativeDriftAcrossMultipleStringLiterals) {
@@ -177,7 +174,6 @@ TEST_F(LinenoTest, LinenoCumulativeDriftAcrossMultipleStringLiterals) {
     const std::string input = "L1 __LINE__;\n'a';\nL3 __LINE__;\n'b';\nL5 __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("L1 1;\n'a';\nL3 3;\n'b';\nL5 5;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoAfterStringLiteralMergedAcrossNewline) {
@@ -191,7 +187,6 @@ TEST_F(LinenoTest, LinenoAfterStringLiteralMergedAcrossNewline) {
     const std::string input = "A;\n'a'\n'b';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n'ab'\n;\nX 4;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, DiagnosticLineAfterStringLiteralIsAccurate) {

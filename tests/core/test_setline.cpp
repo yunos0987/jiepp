@@ -38,7 +38,6 @@ TEST_F(SetlineTest, MarkerForm) {
     // *next* line is N+1) -- the mirror image of the named form above.
     EXPECT_EQ("(*{#:10}*)10;",   pp("{#:10}__LINE__;"));
     EXPECT_EQ("(*{#:10}*)\n11;", pp("{#:10}\n__LINE__;"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- #line syntax ----
@@ -123,8 +122,6 @@ TEST_F(SetlineTest, Syntax) {
     EXPECT_EQ("", pp("{#}"));
     EXPECT_EQ("", pp("{#  }"));
     EXPECT_EQ("\n", pp("{#  \n  }"));
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- #line / #: counter wrap (item a) ----
@@ -153,7 +150,6 @@ TEST_F(SetlineTest, CounterWrapsMod2To32) {
     // signed-overflow UB, now that the counter's storage is 64-bit.
     EXPECT_EQ("(*{#:2147483646}*)\nb 2147483647;\nc 2147483648;",
         pp("{#line 2147483647}\nb __LINE__;\nc __LINE__;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SetlineTest, DiagnosticLineNumberPrintedUnsigned) {
@@ -178,7 +174,6 @@ TEST_F(SetlineTest, MarkerRoundTripsThroughReprocessing) {
     EXPECT_NE(std::string::npos, out1.find("b 2147483647;"));
     EXPECT_NE(std::string::npos, out1.find("c 2147483660;"));
     EXPECT_EQ(out1, pp(out1));
-    EXPECT_TRUE(empty());
 }
 
 // ---- #line on same line (oneline) ----
@@ -330,7 +325,6 @@ TEST_F(SetlineTest, SetLineFilenameWithSpaces) {
         pp("{#line 2 'my file.iec'}__FILE__;"));
     EXPECT_EQ("(*{#:1 'my file.iec'}*)'my file.iec';",
         pp("{#line 2 \"my file.iec\"}__FILE__;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SetlineTest, SetLineTrailingGarbageRejected) {

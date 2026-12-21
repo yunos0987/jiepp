@@ -16,7 +16,6 @@ TEST_F(CtrlDirectiveTest, IfBoolean) {
     EXPECT_EQ("e",  strip(pp("{#if falsE}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#if truE}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#if True}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, IfAmpAmpAndBarBar) {
@@ -26,7 +25,6 @@ TEST_F(CtrlDirectiveTest, IfAmpAmpAndBarBar) {
     // A macro may supply the operator.
     EXPECT_EQ("1e", strip(pp("{#define BOTH(x, y) x && y}{#if BOTH(1, 1)}1{#endif}e")));
     EXPECT_EQ("2e", strip(pp("{#if 0}1{#elif 0 || 1}2{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, SkippedGroupDoesNotReportDirectiveOperands) {
@@ -52,7 +50,6 @@ TEST_F(CtrlDirectiveTest, IfInteger) {
     EXPECT_EQ("e",  strip(pp("{#if 0}1{#endif}e")));
     EXPECT_EQ("e",  strip(pp("{#if +0}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#if +1}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 // NOTE: Float/string/date/time literals in #if do not raise INVALID_EXPRESSION.
@@ -60,7 +57,6 @@ TEST_F(CtrlDirectiveTest, IfInteger) {
 TEST_F(CtrlDirectiveTest, IfFloatTruthy) {
     EXPECT_EQ("1e", strip(pp("{#if -1.0}1{#endif}e")));
     EXPECT_EQ("e",  strip(pp("{#if 0.0}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, IfStringError) {
@@ -80,7 +76,6 @@ TEST_F(CtrlDirectiveTest, IfIdentifier) {
     // defined identifier
     EXPECT_EQ("1e", strip(pp("{#define a true}{#if a}1{#endif}e")));
     EXPECT_EQ("e",  strip(pp("{#define a false}{#if a}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, IfEmptyIsError) {
@@ -232,7 +227,6 @@ TEST_F(CtrlDirectiveTest, IfMalformedExpressionReportsOnce) {
 TEST_F(CtrlDirectiveTest, IfElse) {
     EXPECT_EQ("2e", strip(pp("{#if false}1{#else}2{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#if true}1{#else}2{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 // ---- #elif ----
@@ -244,7 +238,6 @@ TEST_F(CtrlDirectiveTest, Elif1) {
     EXPECT_EQ("1e", strip(pp("{#if true}1{#elif true}2{#else}3{#endif}e")));
     EXPECT_EQ("3e", strip(pp("{#if false}1{#elif a}2{#else}3{#endif}e")));
     EXPECT_EQ("2e", strip(pp("{#define a true}{#if false}1{#elif a}2{#else}3{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, ElifEmptyError) {
@@ -263,7 +256,6 @@ TEST_F(CtrlDirectiveTest, Elif2) {
     EXPECT_EQ("3e", strip(pp("{#if 0}1{#elif 0}2{#elif 1}3{#else}4{#endif}e")));
     EXPECT_EQ("2e", strip(pp("{#if 0}1{#elif 1}2{#elif 0}3{#else}4{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#if 1}1{#elif 0}2{#elif 0}3{#else}4{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 // ---- #elifdef / #elifndef (C23/C++23) ----
@@ -275,7 +267,6 @@ TEST_F(CtrlDirectiveTest, Elifdef) {
     EXPECT_EQ("3e", strip(pp("{#define A}{#if 0}1{#elifndef A}2{#else}3{#endif}e")));
     // NAME is not macro-expanded, like {#ifdef}.
     EXPECT_EQ("2e", strip(pp("{#define A B}{#define B}{#undef B}{#if 0}1{#elifdef A}2{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, ElifdefNotEvaluatedAfterTakenBranch) {
@@ -287,7 +278,6 @@ TEST_F(CtrlDirectiveTest, ElifdefNotEvaluatedAfterTakenBranch) {
     EXPECT_EQ("3e", strip(pp("{#if 0}1{#elif 0}2{#elifndef A}3{#else}4{#endif}e")));
     // Inside an inactive group it is skipped like {#elif}.
     EXPECT_EQ("k", strip(pp("{#if 0}{#if 1}{#elifdef A}{#else}{#endif}{#endif}k")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, ElifdefOperandErrors) {
@@ -340,7 +330,6 @@ TEST_F(CtrlDirectiveTest, Ifdef) {
     EXPECT_EQ("1e", strip(pp("{#define a false}{#ifdef a}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#define a 0}{#ifdef a}1{#endif}e")));
     EXPECT_EQ("e",  strip(pp("{#define a}{#undef a}{#ifdef a}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, Ifndef) {
@@ -349,8 +338,6 @@ TEST_F(CtrlDirectiveTest, Ifndef) {
     EXPECT_EQ("1e", strip(pp("{#define a}{#ifndef x}1{#endif}e")));
     EXPECT_EQ("e",  strip(pp("{#define a false}{#ifndef a}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#define a}{#undef a}{#ifndef a}1{#endif}e")));
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- #if with macro replacement ----
@@ -360,8 +347,6 @@ TEST_F(CtrlDirectiveTest, IfWithReplace) {
     EXPECT_EQ(Issue::Code::MISSING_EXPRESSION, code());
     EXPECT_EQ("e",  strip(pp("{#define a false}{#if a}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#define a true}{#if a}1{#endif}e")));
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- #if expression operators (macro-based cases only; others in test_constfold.cpp) ----
@@ -379,7 +364,6 @@ TEST_F(CtrlDirectiveTest, ExprNeg) {
 TEST_F(CtrlDirectiveTest, ExprNot) {
     EXPECT_EQ("1e", strip(pp("{#define a false}{#if not a}1{#else}2{#endif}e")));
     EXPECT_EQ("2e", strip(pp("{#define a true}{#if not a}1{#else}2{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, ExprExactErrorCases) {
@@ -402,14 +386,12 @@ TEST_F(CtrlDirectiveTest, ExprExactErrorCases) {
 TEST_F(CtrlDirectiveTest, LintMinUsableInIf) {
     EXPECT_EQ("1e", strip(pp("{#if __LINT_MIN__ < 0}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#if __LINT_MIN__ = -9223372036854775807 - 1}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, LintMinPlainTextOutputUnchanged) {
     // builtin_macros.def is untouched: outside {#if}, __LINT_MIN__ is still
     // plain object-macro replacement, unrelated to constfold.
     EXPECT_EQ("x := -9223372036854775808;", pp("x := __LINT_MIN__;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, MacroDefinedNegativeMinMagUsableInIf) {
@@ -417,12 +399,10 @@ TEST_F(CtrlDirectiveTest, MacroDefinedNegativeMinMagUsableInIf) {
     // the {#if} condition before constfold sees it, so this is the same
     // token sequence as a literal "-9223372036854775808" in the source.
     EXPECT_EQ("1e", strip(pp("{#define M -9223372036854775808}{#if M < 0}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(CtrlDirectiveTest, MacroDefinedMinMagAfterUnaryMinusUsableInIf) {
     EXPECT_EQ("1e", strip(pp("{#define N 9223372036854775808}{#if -N < 0}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 // A7: a NUL in the expression (decoded from $00 in a directive operand, or a
@@ -457,7 +437,6 @@ TEST_F(CtrlDirectiveTest, IfDeadDivisionSilent) {
     EXPECT_EQ("n", strip(pp("{#if FALSE \\and\\ 1/0 = 1}y{#else}n{#endif}")));
     EXPECT_TRUE(empty());
     EXPECT_EQ("y", strip(pp("{#if TRUE \\or\\ 1 mod 0 = 1}y{#else}n{#endif}")));
-    EXPECT_TRUE(empty());
 }
 
 // SPEC 6.3: a division or modulo by zero in an evaluated operand makes the
@@ -480,7 +459,6 @@ TEST_F(CtrlDirectiveTest, IfDivisionByZeroMakesConditionFalse) {
     EXPECT_EQ(std::vector<std::string>({div0}), messages());
     // Suppressed, still false.
     EXPECT_EQ("n", strip(pp("{#ignore PP52}{#if 1/0 + 5}y{#else}n{#endif}")));
-    EXPECT_TRUE(empty());
 }
 
 // clang: one PP24 for each group still open at the end of the file,

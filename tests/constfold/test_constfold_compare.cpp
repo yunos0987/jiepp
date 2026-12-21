@@ -20,7 +20,6 @@ TEST_F(ConstfoldTest, ExprLt) {
     EXPECT_NE(0LL, eval_const_expr("-5.0<3.0"));
     EXPECT_EQ(0LL, eval_const_expr("a<a"));
     EXPECT_EQ(0LL, eval_const_expr("a<b"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprLe) {
@@ -42,7 +41,6 @@ TEST_F(ConstfoldTest, ExprLe) {
     EXPECT_NE(0LL, eval_const_expr("-5.0<=3.0"));
     EXPECT_NE(0LL, eval_const_expr("a<=a"));
     EXPECT_NE(0LL, eval_const_expr("a<=b"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprGe) {
@@ -63,7 +61,6 @@ TEST_F(ConstfoldTest, ExprGe) {
     EXPECT_EQ(0LL, eval_const_expr("-5.0>=3.0"));
     EXPECT_NE(0LL, eval_const_expr("a>=a"));
     EXPECT_NE(0LL, eval_const_expr("a>=b"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprGt) {
@@ -85,6 +82,5 @@ TEST_F(ConstfoldTest, ExprGt) {
     EXPECT_EQ(0LL, eval_const_expr("-5.0>3.0"));
     EXPECT_EQ(0LL, eval_const_expr("a>a"));
     EXPECT_EQ(0LL, eval_const_expr("a>b"));
-    EXPECT_TRUE(empty());
 }
 

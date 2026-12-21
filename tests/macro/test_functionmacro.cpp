@@ -43,7 +43,6 @@ TEST_F(FuncMacroTest, Simple) {
     EXPECT_EQ(";a[b[0,1],b[2,3]];", pp("{#define F(x) x};F(a[b[0,1],b[2,3]]);"));
     EXPECT_EQ(";a[b[0,1],b[2,3],b[4,5]];",
               pp("{#define F(x) x};F(a[b[0,1],b[2,3],b[4,5]]);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, EmptyBody) {
@@ -51,7 +50,6 @@ TEST_F(FuncMacroTest, EmptyBody) {
     EXPECT_EQ(";;", pp("{#define F(a)};F();"));
     EXPECT_EQ(";;", pp("{#define F(a,b)};F(,);"));
     EXPECT_EQ(";;", pp("{#define F(a,b,c)};F(,,);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, DuplicateParameter) {
@@ -117,7 +115,6 @@ TEST_F(FuncMacroTest, DuplicateParameterKeepsExistingDefinition) {
 TEST_F(FuncMacroTest, DuplicateParameterIgnoredStillNotDefined) {
     EXPECT_EQ(";F(1,2);",
               pp("{#ignore PP36}{#define F(x,x) [x]};F(1,2);"));
-    EXPECT_TRUE(empty());
 }
 
 // R2: a duplicate parameter before a trailing '...' is caught the same way
@@ -151,7 +148,6 @@ TEST_F(FuncMacroTest, VaArgsNamedParameterClashesWithEllipsis) {
     EXPECT_EQ(Issue::Code::DUPLICATE_MACRO_PARAMETER, cs2[0]);
 
     EXPECT_EQ(";[3];", pp("{#define H(__VA_ARGS__) [__VA_ARGS__]};H(3);"));
-    EXPECT_TRUE(empty());
 }
 
 // NOTE: Leading/trailing Token::WS is trimmed from macro arguments (Python-compatible).
@@ -165,7 +161,6 @@ TEST_F(FuncMacroTest, WhitespaceInParams) {
     EXPECT_EQ(";2 3 4;", pp("{#define F(a) a};F(  /*~*/2 3 4);"));
     EXPECT_EQ(";2 3 4;", pp("{#define F(a) a};F(2 3 4/*~*/  );"));
     EXPECT_EQ(";2 3 4;", pp("{#define F(a) a};F(  /*~*/2 3 4/*~*/  );"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, WhitespaceInBody) {
@@ -180,7 +175,6 @@ TEST_F(FuncMacroTest, WhitespaceInBody) {
     Env env = setup();
     env.set_remove_comments(true);
     EXPECT_EQ(";2 2;", pp("{#define F(a) /*~*/  a/*~*/a  /*~*/};F(2);", env));
-    EXPECT_TRUE(empty());
 }
 
 // NOTE: Leading/trailing Token::WS and Token::C are trimmed from each argument (Python-compatible).
@@ -200,7 +194,6 @@ TEST_F(FuncMacroTest, EmptyArgs) {
     EXPECT_EQ("; b[0];", pp("{#define F(a,b) a b};F(,b[0]);"));
     EXPECT_EQ("; b[0,1];", pp("{#define F(a,b) a b};F(,b[0,1]);"));
     EXPECT_EQ("; b[0,1,2];", pp("{#define F(a,b) a b};F(,b[0,1,2]);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, ArgCountErrors) {
@@ -240,7 +233,6 @@ TEST_F(FuncMacroTest, ArgCountErrors) {
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
     (void)pp("{#define F2(x,y) x,y};F2(a[0,1], b[2,3], c[4,5], d[6,7])");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, NestedCallInArgs) {
@@ -248,7 +240,6 @@ TEST_F(FuncMacroTest, NestedCallInArgs) {
               pp("{#define F(a,b) a+b+1}{#define G(a) a*a}{#define H(a) a/a};F(H(2),G(H(3)));"));
     EXPECT_EQ(";a[0,1]/a[0,1]+b[2,3]/b[2,3]*b[2,3]/b[2,3]+1;",
               pp("{#define F(a,b) a+b+1}{#define G(a) a*a}{#define H(a) a/a};F(H(a[0,1]),G(H(b[2,3])));"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, NestedCallInDefs) {
@@ -262,7 +253,6 @@ TEST_F(FuncMacroTest, NestedCallInDefs) {
               pp("{#define G(a) a*a}{#define F(a,b) G(a)+b+1};F(a[0,1],b[2,3]);"));
     EXPECT_EQ(";a[0,1]/a[0,1]*a[0,1]+b[2,3]+1;",
               pp("{#define F(a,b) G(a)+b+1}{#define G(a) H(a)*a}{#define H(a) a/a};F(a[0,1],b[2,3]);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, Recursive) {
@@ -281,13 +271,11 @@ TEST_F(FuncMacroTest, Recursive) {
               pp("{#define F(x) x,F(x),G(x)};{#define G(x) x,F(x),G(x)};\nF(a[0,1]);\nG(b[2,3]);"));
     EXPECT_EQ(";\n;\n;\nH(a[0,1]),H(a[0,1]),G(a[0,1]),F(a[0,1]),a[0,1],F(a[0,1]),a[0,1],H(a[0,1]),G(a[0,1]),F(a[0,1]),a[0,1],G(a[0,1]),F(a[0,1]),a[0,1],F(a[0,1]),a[0,1];\nH(b[2,3]),G(b[2,3]),H(b[2,3]),G(b[2,3]),F(b[2,3]),b[2,3],b[2,3],G(b[2,3]),H(b[2,3]),G(b[2,3]),F(b[2,3]),b[2,3],G(b[2,3]),F(b[2,3]),b[2,3],b[2,3];\nH(c[4,5]),H(c[4,5]),G(c[4,5]),H(c[4,5]),G(c[4,5]),F(c[4,5]),c[4,5],c[4,5],H(c[4,5]),H(c[4,5]),G(c[4,5]),F(c[4,5]),c[4,5],F(c[4,5]),c[4,5],c[4,5];",
               pp("{#define F(x) H(x),G(x),F(x),x};\n{#define G(x) H(x),G(x),F(x),x};\n{#define H(x) H(x),G(x),F(x),x};\nF(a[0,1]);\nG(b[2,3]);\nH(c[4,5]);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, Scope) {
     EXPECT_EQ("\n\n\n\n2;\n3;\n5+7+1;\n2;\n3;\n",
               pp("\n{#define a 2}\n{#define F(a,b) a+b+1}\n{#define b 3}\na;\nb;\nF(5,7);\na;\nb;\n"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- function macro: argument count validation details ----
@@ -307,7 +295,6 @@ TEST_F(FuncMacroTest, Args) {
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
     (void)pp("{#define F1(x) x};F1(a, b, c)");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- function macro: PP metaprogramming application ----
@@ -382,7 +369,6 @@ PP_ADD(PP_ADD(1, 2), PP_ADD(2, 3))
     ASSERT_EQ(2u, lines.size());
     EXPECT_EQ("5", lines[0]);  // PP_ADD(2, 3) = 5
     EXPECT_EQ("8", lines[1]);  // PP_ADD(PP_ADD(1,2), PP_ADD(2,3)) = PP_ADD(3,5) = 8
-    EXPECT_TRUE(empty());
 }
 
 // ---- function macro: bracket argument syntax ----
@@ -403,7 +389,6 @@ TEST_F(FuncMacroTest, BracketSyntax) {
     // ']' then '[' as second arg: '[' is still unmatched before ')'
     (void)pp("{#define F(a,b) b 0 a};F(],[);");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
-    EXPECT_TRUE(empty());
 }
 
 // NOTE: Balanced brackets '[...]', contents with commas '[1,2,3]', and paren-wrapped
@@ -432,7 +417,6 @@ TEST_F(FuncMacroTest, BracketSyntaxComplex1) {
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
     (void)pp("{#define F(x)};F( [[[ );");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
-    EXPECT_TRUE(empty());
 }
 
 // NOTE: Same bracket rules apply to each argument of a 2-param macro.
@@ -445,7 +429,6 @@ TEST_F(FuncMacroTest, BracketSyntaxComplex2) {
     EXPECT_EQ(";;", pp("{#define F(x, y)};F( (g(1,2,3)) , (g(4,5,6)) );"));
     EXPECT_EQ(";;", pp("{#define F(x, y)};F( v , (v) );"));
     EXPECT_EQ(";;", pp("{#define F(x, y)};F( g(1,2,3) , [1,2,3] );"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- function macro: define syntax errors ----
@@ -464,7 +447,6 @@ TEST_F(FuncMacroTest, SyntaxErrorInDefine) {
     // Fact: define with invalid param list (open paren inside params) triggers an error
     (void)pp("{#define  F(() a}");
     EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
-    EXPECT_TRUE(empty());
 }
 
 // R3: a parameter is expected but the next token is neither ',' nor ')'.
@@ -585,7 +567,6 @@ TEST_F(FuncMacroTest, ParamListErrorKeepsExistingDefinition) {
 // R3: {#ignore PP30} silences the diagnostic but F is still not defined.
 TEST_F(FuncMacroTest, ParamListErrorIgnoredStillNotDefined) {
     EXPECT_EQ("U", pp("{#ignore PP30}{#define F(a b) ok}{#ifdef F}D{#else}U{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // R3: a malformed parameter list is reported (and counted).
@@ -614,7 +595,6 @@ TEST_F(FuncMacroTest, ParamListValidFormsAccepted) {
     // Real-newline parameter list (as test_directive.cpp:360): output keeps
     // the leading newline from inside the list.
     EXPECT_EQ("\n[1|2]", pp("{#define F( a,\n b ) [a|b]}F(1,2)"));
-    EXPECT_TRUE(empty());
 }
 
 // R3, D7: raw_arg is decoded before the diagnostic is built (a '$n' escape
@@ -640,7 +620,6 @@ TEST_F(FuncMacroTest, Redefine) {
     // Fact: redefining a macro with identical body emits no warning
     EXPECT_EQ(";12;;12",
               pp("{#define F(a, b, c) a@@b};F(1, 2, 3);{#define F(a, b, c) a@@b};F(1, 2, 3)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- FunctionMacro: internal API ----
@@ -659,7 +638,6 @@ TEST_F(FuncMacroTest, Init) {
     // WS around @@ removed; non-WS tokens adjacent to @@ untouched
     FunctionMacro f4({"x", "y"}, ts("( @@ '' )"));
     EXPECT_EQ(ts("(@@'' )"), f4.replacement(env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, InitError) {
@@ -706,7 +684,6 @@ TEST_F(FuncMacroTest, Equal) {
     // different macro type → not equal
     UserDefinedObjectMacro om(ts("x * y"));
     EXPECT_FALSE(a.equal(om));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(FuncMacroTest, Replace) {
@@ -730,7 +707,6 @@ TEST_F(FuncMacroTest, Replace) {
               FunctionMacro({"abcd", "efg", "hi", "j"},
                             ts(" @  abcd   @@    efg     @@      hi       @        j         "))
                   .replacement(env));
-    EXPECT_TRUE(empty());
 }
 
 // ---- function macro: GNU named variadic (args...) ----
@@ -749,7 +725,6 @@ TEST_F(FuncMacroTest, GnuNamedVariadicSubstitution) {
               pp("{#define H( args ... ) <args>};H(x , y);"));
     EXPECT_EQ(";[1|2];",
               pp("{#define I(a,args...) [a|args]};I(1,2);"));
-    EXPECT_TRUE(empty());
 }
 
 // Regression watchpoint: a comma inside a '[...]' array subscript is
@@ -759,7 +734,6 @@ TEST_F(FuncMacroTest, GnuNamedVariadicSubstitution) {
 TEST_F(FuncMacroTest, GnuNamedVariadicPreservesArraySubscriptCommas) {
     EXPECT_EQ(";[a[x,y], b[1,2]];",
               pp("{#define F(args...) [args]};F(a[x,y], b[1,2]);"));
-    EXPECT_TRUE(empty());
 }
 
 // Stringizing (@args) and pasting (a @@ args) work with the named
@@ -773,7 +747,6 @@ TEST_F(FuncMacroTest, GnuNamedVariadicStringizeAndPaste) {
               pp("{#define P(a, args...) a @@ args};P(a);P(a,b);P(a,b,c);"));
     EXPECT_EQ(";_t;u_t;u,v_t;",
               pp("{#define P2(args...) args @@ _t};P2();P2(u);P2(u,v);"));
-    EXPECT_TRUE(empty());
 }
 
 // Unlike '...', a named variadic does not make __VA_ARGS__ an implicit
@@ -786,7 +759,6 @@ TEST_F(FuncMacroTest, GnuNamedVariadicVaArgsIsOrdinaryIdentifier) {
               pp("{#define V2(__VA_ARGS__, args...) <__VA_ARGS__|args>};V2(1,2);"));
     EXPECT_EQ(";<1,2>;",
               pp("{#define V3(__VA_ARGS__...) <__VA_ARGS__>};V3(1,2);"));
-    EXPECT_TRUE(empty());
 }
 
 // Since __VA_ARGS__ is an ordinary identifier for a named variadic,
@@ -811,7 +783,6 @@ TEST_F(FuncMacroTest, GnuNamedVariadicVaOpt) {
               pp("{#define O2(a, args...) <__VA_OPT__(a @@ args)>};O2();O2(1);O2(1,2);"));
     EXPECT_EQ(";<''|x>;<'1,2'|x1,2>;",
               pp("{#define O3(args...) <@__VA_OPT__(args)|x @@ __VA_OPT__(args)>};O3();O3(1,2);"));
-    EXPECT_TRUE(empty());
 }
 
 // __VA_ARGC__ (jiepp extension) still counts the variable arguments for a
@@ -823,7 +794,6 @@ TEST_F(FuncMacroTest, GnuNamedVariadicVaArgc) {
               pp("{#define Q2(a, args...) <__VA_ARGC__>};Q2(1);Q2(1,);Q2(1,2,3);"));
     EXPECT_EQ(";X2|'2';",
               pp("{#define Q3(args...) X @@ __VA_ARGC__|@__VA_ARGC__};Q3(a,b);"));
-    EXPECT_TRUE(empty());
 }
 
 // __VA_ARGC__ stays an implicit, reserved name for a named variadic too --
@@ -889,7 +859,6 @@ TEST_F(FuncMacroTest, GnuNamedVariadicCommaPaste) {
     EXPECT_EQ(";g(x);", pp("{#define LOG(fmt, args...) g(fmt, @@ args)};LOG(x);"));
     EXPECT_EQ(";g(x, y);", pp("{#define LOG(fmt, args...) g(fmt, @@ args)};LOG(x, y);"));
     EXPECT_EQ(";g(x,);", pp("{#define LOG(fmt, args...) g(fmt, @@ args)};LOG(x,);"));
-    EXPECT_TRUE(empty());
 }
 
 // A named variadic and a C99 '...' are different definitions (clang warns
@@ -992,7 +961,6 @@ TEST_F(FuncMacroTest, LineCommentInArgumentKeepsNewline) {
     EXPECT_EQ("\n'a b'\n", pp("{#define S(x) @x}\nS(a // c\nb)"));
     EXPECT_EQ("\n[a]\n", pp("{#define W(x) [x]}\nW(a // c\n)"));
     EXPECT_EQ("\n[a /* c */ b]", pp("{#define W(x) [x]}\nW(a /* c */ b)"));
-    EXPECT_TRUE(empty());
 }
 
 // A dropped edge `//` comment of a nested call's argument must not leave a
@@ -1010,7 +978,6 @@ TEST_F(FuncMacroTest, NestedArgumentEdgeLineCommentDropsItsNewline) {
     // a call straight from the source still compensates its source line.
     EXPECT_EQ("\n[a // c\nb]\n", pp("{#define W(x) [x]}\nW(a // c\nb)"));
     EXPECT_EQ(pp(def + "ID(a\n) b|"), pp(def + "ID(a // c\n) b|"));
-    EXPECT_TRUE(empty());
 }
 
 // The same, when the comment is the whole argument of a nested call that
@@ -1026,5 +993,4 @@ TEST_F(FuncMacroTest, NestedZeroArgumentCallWithEdgeLineComment) {
     // Same line accounting as a nested call whose one argument is the comment.
     EXPECT_EQ(pp("{#define ID(x) x}\n{#define Z(a) z}\n\nID(Z( // c\n))|\n__LINE__"),
               pp(def + "ID(Z( // c\n))|\n__LINE__"));
-    EXPECT_TRUE(empty());
 }

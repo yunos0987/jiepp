@@ -22,7 +22,6 @@ TEST_F(ConstfoldTest, ExprEq) {
     EXPECT_NE(0LL, eval_const_expr("a=b"));
     (void)eval_const_expr("byte#16#0 = word#16#0");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprNe) {
@@ -42,7 +41,6 @@ TEST_F(ConstfoldTest, ExprNe) {
     EXPECT_EQ(0LL, eval_const_expr("a<>b"));
     (void)eval_const_expr("byte#16#0 <> word#16#0");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprExactSuccessCases) {
@@ -62,7 +60,6 @@ TEST_F(ConstfoldTest, ExprExactSuccessCases) {
     EXPECT_EQ(0LL, eval_const_expr("not lword#16#ffff_ffff_ffff_ffff"));
     EXPECT_NE(0LL, eval_const_expr("16#1234 or 16#ffff"));
     EXPECT_NE(0LL, eval_const_expr("16#1234 xor 16#ffff"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprExactErrorCases) {
@@ -87,7 +84,6 @@ TEST_F(ConstfoldTest, ExprExactErrorCases) {
         (void)eval_const_expr(c.expr);
         EXPECT_EQ(c.code, code()) << c.expr;
     }
-    EXPECT_TRUE(empty());
 }
 
 // ---- PP51 / PP52 for a syntax error ----
@@ -119,7 +115,6 @@ TEST_F(ConstfoldTest, BaseNInvalidBase) {
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
     (void)eval_const_expr("37#0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // A6: a base so large that "base * 10 + digit" used to overflow a signed int
@@ -138,7 +133,6 @@ TEST_F(ConstfoldTest, BaseNHugeBaseIsInvalidNotWrapped) {
 TEST_F(ConstfoldTest, BaseNLeadingZerosStillValid_Guard) {
     EXPECT_NE(0LL, eval_const_expr("0036#z = 35"));
     EXPECT_NE(0LL, eval_const_expr("002#101 = 5"));
-    EXPECT_TRUE(empty());
 }
 
 // A6: the float -> integer range is the half-open [-2^63, 2^63). 2^63 itself
@@ -172,7 +166,6 @@ TEST_F(ConstfoldTest, FloatCastRangeUnevaluatedSilent_Guard) {
     auto r = eval_const_value(
         "FALSE \\and\\ (LWORD#9223372036854775808.0 = LWORD#0)");
     EXPECT_EQ(Issue::Code::SUCCESS, r.failure);
-    EXPECT_TRUE(empty());
 }
 
 // A7: a NUL used to end the expression early (the scanner read a C string),
@@ -193,7 +186,6 @@ TEST_F(ConstfoldTest, BaseNInvalidDigit) {
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
     (void)eval_const_expr("16#G");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNValidCases) {
@@ -201,14 +193,12 @@ TEST_F(ConstfoldTest, BaseNValidCases) {
     EXPECT_NE(0LL, eval_const_expr("8#17 = 15"));
     EXPECT_NE(0LL, eval_const_expr("16#ff = 255"));
     EXPECT_NE(0LL, eval_const_expr("36#z = 35"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- A1: '_' may only separate two digits in a based literal ----
 
 TEST_F(ConstfoldTest, BaseNInternalUnderscoreValid) {
     EXPECT_NE(0LL, eval_const_expr("16#ff_ff = 65535"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNTrailingUnderscoreInvalid) {
@@ -217,7 +207,6 @@ TEST_F(ConstfoldTest, BaseNTrailingUnderscoreInvalid) {
     // (INVALID_EXPRESSION / PP52) rather than accepting the trailing '_'.
     (void)eval_const_expr("16#ff_");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNDoubleUnderscoreInvalid) {
@@ -226,7 +215,6 @@ TEST_F(ConstfoldTest, BaseNDoubleUnderscoreInvalid) {
     // an identifier, producing the same syntax error as above.
     (void)eval_const_expr("2#1__0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- B: Ed.3 allows one '_' directly after '#' (or the sign), before the
@@ -238,7 +226,6 @@ TEST_F(ConstfoldTest, BaseNLeadingUnderscoreValid) {
     EXPECT_NE(0LL, eval_const_expr("8#_7_7 = 63"));
     EXPECT_NE(0LL, eval_const_expr("16#_f_f = 255"));
     EXPECT_NE(0LL, eval_const_expr("BYTE#16#_ff = BYTE#16#ff"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNDoubleLeadingUnderscoreInvalid) {
@@ -246,7 +233,6 @@ TEST_F(ConstfoldTest, BaseNDoubleLeadingUnderscoreInvalid) {
     // two in a row still fails to match, same as BaseNDoubleUnderscoreInvalid.
     (void)eval_const_expr("16#__ff");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNLoneLeadingUnderscoreInvalid) {
@@ -254,7 +240,6 @@ TEST_F(ConstfoldTest, BaseNLoneLeadingUnderscoreInvalid) {
     // leading-underscore form or the plain form.
     (void)eval_const_expr("16#_");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNSignedLeadingUnderscoreValid) {
@@ -262,7 +247,6 @@ TEST_F(ConstfoldTest, BaseNSignedLeadingUnderscoreValid) {
     // to item b): "16#-_ff" is base 16, sign '-', digits "_ff" -> -255.
     EXPECT_NE(0LL, eval_const_expr("16#-_ff = -255"));
     EXPECT_NE(0LL, eval_const_expr("16#+_ff = 255"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- A2: based literals accumulate in uint64_t; report overflow past 2^64-1 ----
@@ -271,7 +255,6 @@ TEST_F(ConstfoldTest, BaseNMaxUint64Valid) {
     // 2^64-1 (all-Fs, base 16) is exactly representable; it round-trips
     // through int64_t as -1 (two's-complement bit pattern).
     EXPECT_NE(0LL, eval_const_expr("16#ffff_ffff_ffff_ffff = -1"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNOverflowPastUint64Max) {
@@ -280,7 +263,6 @@ TEST_F(ConstfoldTest, BaseNOverflowPastUint64Max) {
     // check at all).
     (void)eval_const_expr("16#1_0000_0000_0000_0000");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- Division and modulo by zero ----
@@ -288,13 +270,11 @@ TEST_F(ConstfoldTest, BaseNOverflowPastUint64Max) {
 TEST_F(ConstfoldTest, DivisionByZero) {
     (void)eval_const_expr("5/0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ModuloByZero) {
     (void)eval_const_expr("5 mod 0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- Integer literal overflow ----
@@ -302,7 +282,6 @@ TEST_F(ConstfoldTest, ModuloByZero) {
 TEST_F(ConstfoldTest, IntegerLiteralOverflow) {
     (void)eval_const_expr("99999999999999999999999");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- H: the 2^63 magnitude (9223372036854775808, __LINT_MIN__'s absolute
@@ -316,18 +295,15 @@ TEST_F(ConstfoldTest, IntegerLiteralOverflow) {
 
 TEST_F(ConstfoldTest, LintMinMagDirectUnaryMinus) {
     EXPECT_NE(0LL, eval_const_expr("-9223372036854775808 < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagWhitespaceBeforeLiteralStillDirect) {
     // Whitespace between the '-' and the literal does not change tokenization.
     EXPECT_NE(0LL, eval_const_expr("- 9223372036854775808 < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagParenthesizedDirectMinus) {
     EXPECT_NE(0LL, eval_const_expr("(-9223372036854775808) < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagInsideParenthesesNotDirectOverflows) {
@@ -429,7 +405,6 @@ TEST_F(ConstfoldTest, LintMinMagSeparatorAndLeadingZeroSpellingsValid) {
     EXPECT_NE(0LL, eval_const_expr("-9_223_372_036_854_775_808 < 0"));
     EXPECT_TRUE(empty());
     EXPECT_NE(0LL, eval_const_expr("-09223372036854775808 < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagSeparatorSpellingOverflowMessageKeepsOriginalText) {
@@ -449,7 +424,6 @@ TEST_F(ConstfoldTest, LintMinTypedLiteral) {
     // CF_INT_MIN_MAG rule): the bit pattern fits LWORD exactly.
     EXPECT_NE(0LL, eval_const_expr(
         "LWORD#9223372036854775808 = LWORD#16#8000000000000000"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BasedLiteralMinMagUnaffected) {
@@ -458,7 +432,6 @@ TEST_F(ConstfoldTest, BasedLiteralMinMagUnaffected) {
     // diagnostic.
     EXPECT_NE(0LL, eval_const_expr(
         "16#8000000000000000 = -9223372036854775807 - 1"));
-    EXPECT_TRUE(empty());
 }
 // ---- R1 (H1): eval_const_value() returns the typed value ----
 
@@ -508,7 +481,6 @@ TEST_F(ConstfoldTest, EvalConstValueReturnsKindAndValue) {
     EXPECT_EQ(1LL, eval_const_expr("BYTE#16#FF"));
     EXPECT_EQ(1LL, eval_const_expr("TRUE"));
     EXPECT_EQ(0LL, eval_const_expr("0"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- R1 (H1/M1): failure codes, including literal errors raised inside
@@ -555,7 +527,6 @@ TEST_F(ConstfoldTest, FloatLiteralSubnormalIsAccepted) {
     EXPECT_NE(0LL, eval_const_expr("1.0e-310 > 0.0"));
     EXPECT_TRUE(empty());
     EXPECT_NE(0LL, eval_const_expr("2.0e-308 > 0.0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, FloatLiteralUnderflowToZeroIsPP52) {
@@ -566,7 +537,6 @@ TEST_F(ConstfoldTest, FloatLiteralUnderflowToZeroIsPP52) {
 
 TEST_F(ConstfoldTest, FloatLiteralZeroIsNotUnderflow) {
     EXPECT_NE(0LL, eval_const_expr("0.0e-400 = 0.0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, FloatLiteralOverflowIsPP52) {
@@ -645,7 +615,6 @@ TEST_F(ConstfoldTest, FloatLiteralIgnoresCommaDecimalLocale) {
     EXPECT_NE(0LL, eval_const_expr("1.5 < 2.0"));
     EXPECT_NE(0LL, eval_const_expr("0.5 <> 0.0"));
     EXPECT_NE(0LL, eval_const_expr("1_0.2_5e1 = 102.5"));
-    EXPECT_TRUE(empty());
 }
 
 // TRUE/FALSE are case-insensitive, like the other IEC keywords (not, and,
@@ -681,5 +650,4 @@ TEST_F(ConstfoldTest, TrueFalseInConditionAfterMacroExpansion) {
     EXPECT_EQ("n", pp("{#define True 0}{#if True}y{#else}n{#endif}"));
     EXPECT_EQ("n", pp("{#define TRUE 0}{#if TRUE}y{#else}n{#endif}"));
     EXPECT_EQ("y", pp("{#define T tRUE}{#if T}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }

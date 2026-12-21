@@ -37,7 +37,6 @@ TEST_F(LexerCommentTest, LineComment) {
     expect_tokens({make(Token::C, "// comment\n", 1)}, "// comment\n");
     expect_tokens({make(Token::C, "// comment\n", 1)}, "// comment\r\n");
     expect_tokens({make(Token::C, "// comment\n", 1)}, "// comment\r");
-    EXPECT_TRUE(empty());
 }
 
 // ---- block comment newlines ----
@@ -49,7 +48,6 @@ TEST_F(LexerCommentTest, BlockComment) {
     expect_tokens({make(Token::C, "(*\ncomment\n*)\n", 3)}, "(*\ncomment\n*)\n");
     expect_tokens({make(Token::C, "(*\ncomment\n*)\n", 3)}, "(*\r\ncomment\r\n*)\r\n");
     expect_tokens({make(Token::C, "(*\ncomment\n*)\n", 3)}, "(*\rcomment\r*)\r");
-    EXPECT_TRUE(empty());
 }
 
 // ---- document block comments ----
@@ -72,8 +70,6 @@ TEST_F(LexerCommentTest, DocBlockComment) {
     ASSERT_EQ(1u, r3.size());
     EXPECT_EQ(Token::DOCUMENT, r3[0].type);
     EXPECT_EQ(3, r3[0].num_of_lines);
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- document line comments ----
@@ -92,6 +88,4 @@ TEST_F(LexerCommentTest, DocLineComment) {
     EXPECT_EQ(Token::DOCUMENT, r2[0].type);
     EXPECT_EQ("//!doc", r2[0].text);
     EXPECT_EQ(0, r2[0].num_of_lines);
-
-    EXPECT_TRUE(empty());
 }

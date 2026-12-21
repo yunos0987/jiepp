@@ -20,7 +20,6 @@ TEST_F(VaArgsTest, Basic) {
     EXPECT_EQ(";,2",            pp("{#define F(...) __VA_ARGS__};F(,2)"));
     EXPECT_EQ(";,2,",           pp("{#define F(...) __VA_ARGS__};F(,2,)"));
     EXPECT_EQ(";1,2,3:1,2,3",   pp("{#define F(...) __VA_ARGS__:__VA_ARGS__};F(1,2,3)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, MixedParams) {
@@ -31,7 +30,6 @@ TEST_F(VaArgsTest, MixedParams) {
     EXPECT_EQ(";|1",       pp("{#define F(x,...) __VA_ARGS__|x};F(1,)"));
     EXPECT_EQ(";,,|1",     pp("{#define F(x,...) __VA_ARGS__|x};F(1,,,)"));
     EXPECT_EQ(";3|1, 2",  pp("{#define F(x,y,...) __VA_ARGS__|x, y};F( 1,  2,  3)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, Argc) {
@@ -55,7 +53,6 @@ TEST_F(VaArgsTest, Argc) {
     EXPECT_EQ(";1",  pp("{#define F(x, y, ...) __VA_ARGC__};F(1, 2, 3)"));
     EXPECT_EQ(";2",  pp("{#define F(x, y, ...) __VA_ARGC__};F(1, 2, 3, 4)"));
     EXPECT_EQ(";0",  pp("{#define F(x, y, ...) __VA_ARGC__};F(1, 2)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, GarbageBeforeCloseParen) {
@@ -67,7 +64,6 @@ TEST_F(VaArgsTest, GarbageBeforeCloseParen) {
     // Valid variadic: ... immediately followed by ) (with optional whitespace)
     EXPECT_EQ(";1", pp("{#define F(a, ...) __VA_ARGS__};F(x, 1)"));
     EXPECT_EQ(";1", pp("{#define F(a,  ...  ) __VA_ARGS__};F(x, 1)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, VariadicNotLastRaisesPP33) {
@@ -125,7 +121,6 @@ TEST_F(VaArgsTest, CommaSpacingMatrix) {
         EXPECT_EQ(std::string(";") + r.want + std::string(static_cast<std::size_t>(nl), '\n') + ";",
                   pp(d + ";" + r.call + ";"));
     }
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingNoCommentStrip) {
@@ -136,14 +131,12 @@ TEST_F(VaArgsTest, CommaSpacingNoCommentStrip) {
     EXPECT_EQ(";[a,b];",   pp("{#define F(...) [__VA_ARGS__]};F(a,b);", env));
     EXPECT_EQ(";[a , b];", pp("{#define F(...) [__VA_ARGS__]};F(a ,  b);", env));
     EXPECT_EQ(";[, b];",   pp("{#define F(...) [__VA_ARGS__]};F( , b);", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingNamedVariadic) {
     EXPECT_EQ(";a , b;", pp("{#define N(args...) args};N(a ,  b);"));
     EXPECT_EQ(";a,b;",   pp("{#define N(args...) args};N(a,b);"));
     EXPECT_EQ(";[a , b];", pp("{#define N(x, args...) [args]};N(p, a ,  b);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingMixedParams) {
@@ -152,7 +145,6 @@ TEST_F(VaArgsTest, CommaSpacingMixedParams) {
               pp("{#define M(x, ...) [x,__VA_ARGS__]};M(p , a ,  b);"));
     EXPECT_EQ(";[p,a,b];",
               pp("{#define M(x, ...) [x,__VA_ARGS__]};M(p,a,b);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingVaOpt) {
@@ -162,7 +154,6 @@ TEST_F(VaArgsTest, CommaSpacingVaOpt) {
               pp("{#define V(...) __VA_OPT__(<__VA_ARGS__>)};V(a ,  b);"));
     EXPECT_EQ(";;",
               pp("{#define V(...) __VA_OPT__(<__VA_ARGS__>)};V();"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingGlue) {
@@ -170,7 +161,6 @@ TEST_F(VaArgsTest, CommaSpacingGlue) {
     // added at either edge of the joined list.
     EXPECT_EQ(";Xa , b;", pp("{#define G(...) X @@ __VA_ARGS__};G(a ,  b);"));
     EXPECT_EQ(";a , bY;", pp("{#define G(...) __VA_ARGS__ @@ Y};G(a ,  b);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingNestedRepass) {
@@ -184,7 +174,6 @@ TEST_F(VaArgsTest, CommaSpacingNestedRepass) {
               pp("{#define S(...) @__VA_ARGS__}{#define H(...) S(__VA_ARGS__)};H(a ,  b);"));
     EXPECT_EQ(";'a,b';",
               pp("{#define S(...) @__VA_ARGS__}{#define H(...) S(__VA_ARGS__)};H(a,b);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingMultiUse) {
@@ -201,7 +190,6 @@ TEST_F(VaArgsTest, CommaSpacingMultiUse) {
               pp("{#define X(...) @__VA_OPT__(__VA_ARGS__) | __VA_ARGS__};X(a\n, b);"));
     EXPECT_EQ(";'a, b' | a,b\n;",
               pp("{#define X(...) @__VA_OPT__(__VA_ARGS__) | __VA_ARGS__};X(a,\nb);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingArgumentsAreExpanded) {
@@ -209,7 +197,6 @@ TEST_F(VaArgsTest, CommaSpacingArgumentsAreExpanded) {
               pp("{#define A 1}{#define F(...) [__VA_ARGS__]};F(A ,  A);"));
     EXPECT_EQ(";[a , b , c];",
               pp("{#define K(...) __VA_ARGS__}{#define F(...) [__VA_ARGS__]};F(K(a , b) ,  c);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingNonVariadicUnchanged) {
@@ -218,7 +205,6 @@ TEST_F(VaArgsTest, CommaSpacingNonVariadicUnchanged) {
     EXPECT_EQ(";a,b;",     pp("{#define G(x,y) x,y};G(a ,  b);"));
     EXPECT_EQ(";a , b;",   pp("{#define G(x,y) x , y};G(a,b);"));
     EXPECT_EQ(";[a   b];", pp("{#define W(x) [x]};W(a   b);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(VaArgsTest, CommaSpacingStringDirective) {

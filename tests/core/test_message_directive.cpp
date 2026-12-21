@@ -29,26 +29,22 @@ TEST_F(MessageDirectiveTest, SevereCode) {
     // Fact: severe throws; error is counted; warning/info are not
     EXPECT_THROW(pp("{#severe severe message}"), Issue::Exception);
     EXPECT_EQ(Issue::Code::SEVERE_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, ErrorCode) {
     // Fact: severe throws; error is counted; warning/info are not
     (void)pp("{#error error message}");
     EXPECT_EQ(Issue::Code::ERROR_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, WarningCode) {
     EXPECT_NO_THROW(pp("{#warning warning message}"));
     EXPECT_EQ(Issue::Code::WARNING_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, InfoCode) {
     EXPECT_NO_THROW(pp("{#info info message}"));
     EXPECT_EQ(Issue::Code::INFO_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, SevereCodename) {

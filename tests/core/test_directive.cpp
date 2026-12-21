@@ -5,14 +5,12 @@ class DirectiveTest : public JieppTest {};
 TEST_F(DirectiveTest, Basic) {
     EXPECT_EQ("", pp("{#define: N 3}"));
     EXPECT_EQ("", pp("{#define N 3}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, NoColon) {
     EXPECT_EQ(";3", pp("{#define N 3};N"));
     EXPECT_EQ(";", pp("{#define N};N"));
     EXPECT_EQ(";xyzw", pp("{#define F(a,b) a@@b};F(xy,zw)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineComment) {
@@ -20,7 +18,6 @@ TEST_F(DirectiveTest, LineComment) {
     EXPECT_EQ("\n3", pp("//{#define N 3}\nN"));
     EXPECT_EQ("\n3", pp("// {#\tdefine:\tN\t3}\nN"));
     EXPECT_EQ("\n3", pp("// {#\tdefine\tN\t3}\nN"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, Unknown) {
@@ -45,7 +42,6 @@ TEST_F(DirectiveTest, CommentOnlyDirectiveIsNull) {
     EXPECT_EQ(";", pp("{# //};"));
     EXPECT_TRUE(empty());
     EXPECT_EQ(";", pp("{#(* c *)};"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, CommentAroundDirectiveName) {
@@ -146,7 +142,6 @@ TEST_F(DirectiveTest, UnknownDirectiveInsideInactiveIfNotReported) {
     // that they fire at dispatch time (which sees the ctrl-stack state)
     // instead of at lex time (which did not).
     EXPECT_EQ("", pp("{#if 0}{#foo}{#foo.bar}{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- B3: a directive-shaped token cached across a repeated #include of the
@@ -178,7 +173,6 @@ TEST_F(DirectiveTest, Ignore) {
     (void)pp("{#line x}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     EXPECT_NO_THROW(pp("{#ignore PP41}{#line x}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, IgnorePP45SuppressesUnknownDirective) {
@@ -186,7 +180,6 @@ TEST_F(DirectiveTest, IgnorePP45SuppressesUnknownDirective) {
     // the unignorable file codes PP10-PP14): PP45 is ERROR instead of
     // WARNING and {#ignore PP45} still suppresses it completely.
     EXPECT_NO_THROW(pp("{#ignore PP45}{#foo}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, IgnoreMultipleCodes) {
@@ -199,7 +192,6 @@ TEST_F(DirectiveTest, IgnoreMultipleCodes) {
     
     // Verify a second ignore also works
     EXPECT_NO_THROW(pp("{#ignore PP42}{#ignore abc}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, IgnoreInvalidOperand) {
@@ -237,14 +229,12 @@ TEST_F(DirectiveTest, IgnoreOperandStrictFormat) {
     EXPECT_NO_THROW(pp("{#ignore  PP41  }{#line x}"));
     EXPECT_TRUE(empty());
     EXPECT_NO_THROW(pp("{#ignore PP41 (* why *)}{#line x}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, IgnoreRetiredCodeAccepted) {
     // PP03 is a well-formed but retired/unassigned code (U3); {#ignore} still
     // accepts it silently since only the "PP" + 2-digit format is validated.
     EXPECT_EQ("x", pp("{#ignore PP03}x"));
-    EXPECT_TRUE(empty());
 }
 
 // 'defined' is not a macro name: PP30, an error that does not stop the run
@@ -347,7 +337,6 @@ TEST_F(DirectiveTest, StateDirectiveInsideMacroArgumentStillAllowed) {
     EXPECT_EQ(Issue::Code::WARNING_MESSAGE, code());
 
     EXPECT_EQ(";[Y]\n\n", pp("{#define G(x) [x]};G(\n{#pragma once}\nY)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, UnknownDirectiveInsideMacroArgumentSingleDiagnostic) {
@@ -375,7 +364,6 @@ TEST_F(DirectiveTest, UndefOfEnclosingMacroInsideItsOwnArgumentList) {
     // lifetime, so this call still substitutes with the *old* definition,
     // and F is genuinely undefined afterwards.
     EXPECT_EQ(";[1]\n\n;F", pp("{#define F(x) [x]};F(\n{#undef F}\n1);F"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, RedefineOfEnclosingMacroInsideItsOwnArgumentList) {
@@ -432,7 +420,6 @@ TEST_F(DirectiveTest, Undef) {
     EXPECT_EQ(";N;;2;;N", pp("{#undef N};N;{#define N 2};N;{#undef N};N"));
     // Python parity: trailing spaces remain part of the operand, so this undef is a no-op
     EXPECT_EQ(";2;;N", pp("{#define N 2};N;{#undef   N   };N"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- U4: a raw newline inside a directive body is whitespace ----
@@ -455,7 +442,6 @@ TEST_F(DirectiveTest, NewlineInDirectiveActsAsWhitespace) {
     EXPECT_EQ("\n[a b]", pp("{#define X a\rb}[X]"));
     // A newline right after the macro name still separates name from body.
     EXPECT_EQ("\n[1]", pp("{#define X\n1}[X]"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, NewlineAfterWhitespaceAddsNoExtraSpace) {
@@ -463,7 +449,6 @@ TEST_F(DirectiveTest, NewlineAfterWhitespaceAddsNoExtraSpace) {
     // space of its own; the two spaces in the result both come from the
     // literal spaces already present around the newline.
     EXPECT_EQ("\n[a  b]", pp("{#define X a \n b}[X]"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, DollarNewlineStillJoins) {
@@ -473,7 +458,6 @@ TEST_F(DirectiveTest, DollarNewlineStillJoins) {
     EXPECT_EQ("\n[ab]", pp("{#define X a$\nb}[X]"));
     EXPECT_EQ("\n[ab]", pp("{#define X a$\r\nb}[X]"));
     EXPECT_EQ("\n[ab]", pp("{#define X a$\rb}[X]"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, NewlineInFunctionMacroParams) {
@@ -482,13 +466,11 @@ TEST_F(DirectiveTest, NewlineInFunctionMacroParams) {
     // A newline between the macro name and its '(' turns the '(' into
     // ordinary replacement text, so F becomes an OBJECT macro (C parity).
     EXPECT_EQ("\n[(a) a](a)", pp("{#define F\n(a) a}[F](a)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, NewlineInIfExpression) {
     EXPECT_EQ("\ny", pp("{#if true and\ntrue}y{#endif}"));
     EXPECT_EQ("\ny", pp("{#if true\nand true}y{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // A UTF-8 BOM decoded from "$EF$BB$BF" at the start of a re-lexed operand is
@@ -497,7 +479,6 @@ TEST_F(DirectiveTest, NewlineInIfExpression) {
 TEST_F(DirectiveTest, StringDirectiveKeepsDecodedBom) {
     EXPECT_EQ("'\xEF\xBB\xBF" "x'", pp("{#string $EF$BB$BFx}"));
     EXPECT_EQ("\"\xEF\xBB\xBF" "x\"", pp("{#wstring $EF$BB$BFx}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, NewlineInStringAndMessageDirectives) {
@@ -660,7 +641,6 @@ TEST_F(DirectiveTest, NewlineInDirectiveLineCountUnchanged) {
     // the same extra_nl mechanism already exercised by the pre-existing
     // '$'-continuation tests in ObjectMacroTest.Simple.
     EXPECT_EQ("\n2", pp("{#define X a\nb}__LINE__"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, NewlineInDirectiveDdModeReemitsSpace) {
@@ -781,7 +761,6 @@ TEST_F(DirectiveTest, NewlineInDirectiveRedefinitionNoWarning) {
     // Redefining X with a raw-newline body that normalizes to the same
     // text as its previous definition must not raise MACRO_REDEFINED.
     EXPECT_EQ(";a b;\n;a b", pp("{#define X a b};X;{#define X a\nb};X"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, NewlineInCommentFormDirectives) {
@@ -789,7 +768,6 @@ TEST_F(DirectiveTest, NewlineInCommentFormDirectives) {
     // raw newline the same way as the brace form.
     EXPECT_EQ("\n[a b]", pp("/*{#define X a\nb}*/[X]"));
     EXPECT_EQ("\n\n[a b]", pp("//{#define X a\nb}\n[X]"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- '//' inside a directive body ends at a raw newline, like C ----
@@ -816,7 +794,6 @@ TEST_F(DirectiveTest, LineCommentInIfDirective) {
     // B2: {#if} - the comment no longer swallows the operand's continuation
     // ('+1'), nor the directives that follow it.
     EXPECT_EQ("\ny", pp("{#if 0 // c\n+1}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentInLineDirective) {
@@ -825,7 +802,6 @@ TEST_F(DirectiveTest, LineCommentInLineDirective) {
     const std::string plain = pp("{#line 100 \n}\n__LINE__");
     const std::string commented = pp("{#line 100 // c\n}\n__LINE__");
     EXPECT_EQ(plain, commented);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, CommentsAroundLineOperand) {
@@ -851,7 +827,6 @@ TEST_F(DirectiveTest, CommentsAroundLineOperand) {
 
     // Comments as such are not recognized inside the quoted file path.
     EXPECT_NE(std::string::npos, pp("{#line 100 'f(*x*).st'}\n__FILE__").find("f(*x*).st"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentInMessageDirective) {
@@ -881,13 +856,11 @@ TEST_F(DirectiveTest, LineCommentInMessageDirective) {
 TEST_F(DirectiveTest, LineCommentInStringDirective) {
     // B5: {#string}
     EXPECT_EQ("'a b'\n", pp("{#string a // c\nb}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentInTokenDirective) {
     // B6: {#token}
     EXPECT_EQ(pp("{#token a \nb}"), pp("{#token a // c\nb}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentFromDirectiveBecomesBlockComment) {
@@ -954,7 +927,6 @@ TEST_F(DirectiveTest, LineCommentRewriteEscapesCommentCloser) {
     EXPECT_TRUE(empty());
     // "*)" is harmless: the target is "/* */".
     EXPECT_EQ("h /* a *) b*/ x;", pp("{#token h // a *) b} x;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, DocLineCommentInMultiLineDirectiveIsKept) {
@@ -967,7 +939,6 @@ TEST_F(DirectiveTest, DocLineCommentInMultiLineDirectiveIsKept) {
     EXPECT_NE(std::string::npos, pp("{#define A x // plain\n y}[A]").find("[x  y]"));
     // The newline ending the comment is still counted.
     EXPECT_NE(std::string::npos, pp("{#define A x //! doc\n y}\n__LINE__").find("3"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentInDdModeEcho) {
@@ -985,7 +956,6 @@ TEST_F(DirectiveTest, LineCommentInCommentFormDirectives) {
     EXPECT_NE(std::string::npos, pp("(*{#define X 1 // c\n+2}*)[X]").find("[1 +2]"));
     EXPECT_NE(std::string::npos, pp("//{#define X 1 // c\n+2}\n[X]").find("[1 +2]"));
     EXPECT_NE(std::string::npos, pp("/*{#define X 1 // c\n+2}*/[X]").find("[1 +2]"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentInDirectiveInsideMacroArgument) {
@@ -998,7 +968,6 @@ TEST_F(DirectiveTest, LineCommentBeforeDirectiveKeyword) {
     // B10: a '//' comment before the directive keyword is also truncated at
     // the raw newline, so the keyword that follows is not swallowed.
     EXPECT_EQ("\n[1]", pp("{#define // c\nX 1}[X]"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentDoesNotAffectLineCounting) {
@@ -1006,7 +975,6 @@ TEST_F(DirectiveTest, LineCommentDoesNotAffectLineCounting) {
     // numbering, same as any other raw newline folded inside a directive
     // (NewlineInDirectiveLineCountUnchanged above).
     EXPECT_EQ("\n2", pp("{#define X 1 // c\n+2}__LINE__"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, DollarNewlineInLineCommentJoinsParamList) {
@@ -1014,7 +982,6 @@ TEST_F(DirectiveTest, DollarNewlineInLineCommentJoinsParamList) {
     // (like C's backslash-newline continuation), so a parameter list split
     // across that continuation still parses.
     EXPECT_EQ("1+2", pp("{#define F(a, // c$n b) a+b}F(1,2)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, LineCommentBraceIsLiteralEndToEnd) {
@@ -1039,7 +1006,6 @@ TEST_F(DirectiveTest, DumpMacrosNamedVariadic) {
     EXPECT_NE(std::string::npos, output.find("{#define F(args...) [args]}\n")) << "output:\n" << output;
     EXPECT_NE(std::string::npos, output.find("{#define G(a,args...) [a|args]}\n")) << "output:\n" << output;
     EXPECT_NE(std::string::npos, output.find("{#define V(a,...) [a|__VA_ARGS__]}\n")) << "output:\n" << output;
-    EXPECT_TRUE(empty());
 }
 
 // -dD echoes the original source text of an accepted {#define}, so a named
@@ -1049,7 +1015,6 @@ TEST_F(DirectiveTest, DdModeEchoesNamedVariadicDefine) {
     env.set_dd_mode(true);
     const std::string output = pp("{#define F(args ...) x}", env);
     EXPECT_NE(std::string::npos, output.find("{#define F(args ...) x}")) << "output:\n" << output;
-    EXPECT_TRUE(empty());
 }
 
 // An invalid '$' escape in a directive operand (e.g. "$q") is kept literally
@@ -1263,7 +1228,6 @@ TEST_F(DirectiveTest, PendingHexEscapeSurvivesLineContinuation) {
 TEST_F(DirectiveTest, InvalidEscapeNotReportedInSkippedGroup) {
     EXPECT_EQ("ok;",
               pp("{#if 0}{#define A x$q}{#error a$q}{#if 1$q}{#endif}{#endif}ok;"));
-    EXPECT_TRUE(empty());
 }
 
 // UD2: a directive found while collecting a macro call's argument list is
@@ -1393,7 +1357,6 @@ TEST_F(DirectiveTest, LineCommentTrackingFollowsRawStrings) {
     EXPECT_EQ("\n'a$'b' +2;", pp("{#define B 'a$'b' // c\n+2}B;"));
     EXPECT_EQ("\n'x$'//y' +2;", pp("{#define B 'x$'//y'\n+2}B;"));
     EXPECT_EQ("\n(* it's *) 'x$ny' +1;", pp("{#define B (* it's *) 'x$ny' // c\n+1}B;"));
-    EXPECT_TRUE(empty());
 }
 
 // Text written with escaped quotes -- the form -dM prints -- decodes as
@@ -1427,14 +1390,12 @@ TEST_F(DirectiveTest, DumpMacrosRoundTripsRawStrings) {
     EXPECT_EQ("'it$'s' 'a$nb' c\nd 'a$'b' 1;",
               pp(R"({#define X $'it$$$'s$'}{#define Y $'a$$nb$' c$nd})"
                  R"({#define F(a) $'a$$$'b$' a}X Y F(1);)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(DirectiveTest, RawStringRegressionWatchpoints) {
     EXPECT_EQ(R"('it$'s';)", pp(R"({#define X 'it$'s'}{#define X 'it$'s'}X;)"));
     EXPECT_TRUE(empty());
     EXPECT_EQ("[a[x,y][x,y]];", pp("{#define F(a) [a[x,y]]}F(a[x,y]);"));
-    EXPECT_TRUE(empty());
 }
 
 // {#wstring} writes quotes as four-digit hex escapes: IEC 61131-3 reads
@@ -1554,5 +1515,4 @@ TEST_F(DirectiveTest, DirectiveNameEndsAtParen) {
               messages());
     // A comment right after the name still ends it first.
     EXPECT_EQ("1", pp("{#define(*c*)X 1}X"));
-    EXPECT_TRUE(empty());
 }

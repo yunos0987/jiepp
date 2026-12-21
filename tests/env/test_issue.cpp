@@ -486,7 +486,6 @@ TEST_F(IssueTest, InitializeResetsEnabled) {
     Issue::initialize(output());
     EXPECT_FALSE(Issue::is_enabled(Issue::Code::UNDEFINED_IDENTIFIER));
     Issue::happen(Issue::Code::UNDEFINED_IDENTIFIER, "FOO");
-    EXPECT_TRUE(empty());
 }
 
 // add_werror() enables the code and promotes only that code; initialize()

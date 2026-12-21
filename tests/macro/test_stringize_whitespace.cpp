@@ -18,7 +18,6 @@ TEST_F(StringizeWhitespaceTest, SpacesTabsNewlines) {
     EXPECT_EQ(" ;'a b';", pp("{#define S(x) @x} ;S(a\t\tb);"));
     EXPECT_EQ(" ;'a';",   pp("{#define S(x) @x} ;S(  a  );"));
     EXPECT_EQ(" ;'';",    pp("{#define S(x) @x} ;S(   );"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 2. Comments are whitespace, default and -nC ----
@@ -28,7 +27,6 @@ TEST_F(StringizeWhitespaceTest, CommentsAreWhitespace) {
     EXPECT_EQ(" ;'a b';", pp("{#define S(x) @x} ;S(a/**/b);"));
     EXPECT_EQ(" ;'a';",   pp("{#define S(x) @x} ;S( (*c*) a (*d*) );"));
     EXPECT_EQ(" ;'';",    pp("{#define S(x) @x} ;S(/**/);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(StringizeWhitespaceTest, CommentsAreWhitespaceNoCommentStrip) {
@@ -37,7 +35,6 @@ TEST_F(StringizeWhitespaceTest, CommentsAreWhitespaceNoCommentStrip) {
     EXPECT_EQ(" ;'a b';", pp("{#define S(x) @x} ;S(a/**/b);", env));
     EXPECT_EQ(" ;'a';",   pp("{#define S(x) @x} ;S( (*c*) a (*d*) );", env));
     EXPECT_EQ(" ;'';",    pp("{#define S(x) @x} ;S(/**/);", env));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 3. Adjacency and arrays (comma inside one argument is not a separator) ----
@@ -48,7 +45,6 @@ TEST_F(StringizeWhitespaceTest, AdjacencyAndArrays) {
     EXPECT_EQ(" ;'a[x, y]';",    pp("{#define S(x) @x} ;S(a[x,  y]);"));
     EXPECT_EQ(" ;'a[x,y]'|'b[1,2]';",
               pp("{#define G(p,q) @p|@q} ;G(a[x,y], b[1,2]);"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 4. String/char literal interiors are preserved verbatim ----
@@ -57,7 +53,6 @@ TEST_F(StringizeWhitespaceTest, LiteralInteriorKept) {
     EXPECT_EQ(" ;'$27x   y$27 z';", pp("{#define S(x) @x} ;S('x   y'   z);"));
     EXPECT_EQ(" ;'$22p  q$22';",    pp("{#define S(x) @x} ;S(\"p  q\");"));
     EXPECT_EQ(" ;'a$$nb';",         pp("{#define S(x) @x} ;S(a$nb);"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 5. Doc comments and pragmas are tokens: interiors kept verbatim ----
@@ -69,7 +64,6 @@ TEST_F(StringizeWhitespaceTest, DocCommentAndPragmaAreTokens) {
               pp("{#define S(x) @x} ;S(a   {attribute   x}   b);"));
     auto env = setup({}, true);
     EXPECT_EQ(" ;'a (*! d *) b';", pp("{#define S(x) @x} ;S(a (*! d *) b);", env));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 6. Argument from a macro expansion (expand-first semantics unchanged) ----
@@ -91,7 +85,6 @@ TEST_F(StringizeWhitespaceTest, ArgumentFromExpansion) {
               pp("{#define E}{#define S(x) @x}{#define S2(x) S(x)} ;S2(x E y);"));
     EXPECT_EQ(" ;'x';",
               pp("{#define E}{#define S(x) @x}{#define S2(x) S(x)} ;S2(E x);"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 7. @__VA_ARGS__/@args comma spacing reproduces clang ----
@@ -109,7 +102,6 @@ TEST_F(StringizeWhitespaceTest, VariadicCommaSpacing) {
     EXPECT_EQ(" ;'a ,b';",   pp("{#define W(x, ...) @__VA_ARGS__} ;W(1,  a  ,b);"));
     EXPECT_EQ(" ;'a[x, y], c';",
               pp("{#define V(...) @__VA_ARGS__} ;V(a[x, y], c);"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 8. @__VA_OPT__(...) stringizing ----
@@ -129,7 +121,6 @@ TEST_F(StringizeWhitespaceTest, VaOptStringize) {
               pp("{#define L(f, ...) g(f __VA_OPT__(,) __VA_ARGS__)} ;L(a, b ,c);"));
     EXPECT_EQ(" ;[a , b];",
               pp("{#define P(...) [__VA_ARGS__]} ;P(a ,  b);"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 9. {#string}/{##}/{#wstring} directive family ----
@@ -151,7 +142,6 @@ TEST_F(StringizeWhitespaceTest, StringDirective) {
     EXPECT_EQ("'ab'",              pp("{#define F(x) x}{## F(a$n)b}"));
     EXPECT_EQ("'a b'",             pp("{#define F(x) x}{## F(a$n) b}"));
     EXPECT_EQ("'x ab'",            pp("{#define F(x) x}{## x F$n(a)b}"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- 10. Redefinition is unaffected by the whitespace rule ----
@@ -179,5 +169,4 @@ TEST_F(StringizeWhitespaceTest, LineNumbersUnaffected) {
               pp("{#define S(x) @x}\nS(a\n\n b);\n__LINE__;"));
     EXPECT_EQ("\n'ab'\n3;",
               pp("{#define F(x) x}\n{## F(a$n)b}\n__LINE__;"));
-    EXPECT_TRUE(empty());
 }

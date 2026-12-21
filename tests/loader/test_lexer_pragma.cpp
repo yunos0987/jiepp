@@ -42,7 +42,6 @@ TEST_F(LexerPragmaTest, PlainRunsKeepCommentAndStringState) {
     auto r5 = ts("{#define E abc//def ghi\n 5}");
     ASSERT_FALSE(r5.empty());
     EXPECT_EQ("{#define E abc  5}", r5[0].text);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LexerPragmaTest, PlainRunAfterHalfOfHexEscapeIsOneEscape) {
@@ -52,7 +51,6 @@ TEST_F(LexerPragmaTest, PlainRunAfterHalfOfHexEscapeIsOneEscape) {
     auto r2 = ts("{#define G $2F/x}");   // $2F is '/', and "/" + "/x" starts a comment
     ASSERT_EQ(1u, r2.size());
     EXPECT_EQ("{#define G $2F/x}", r2[0].text);
-    EXPECT_TRUE(empty());
 }
 
 // ---- pragma closer normal cases ----
@@ -75,8 +73,6 @@ TEST_F(LexerPragmaTest, CloserNormal) {
     ASSERT_EQ(1u, r3.size());
     EXPECT_EQ(Token::PRAGMA, r3[0].type);
     EXPECT_EQ("{body}", r3[0].text);
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- pragma closer mismatch ----
@@ -98,7 +94,6 @@ TEST_F(LexerPragmaTest, Directive) {
     auto r = ts("{#define X 1}");
     ASSERT_EQ(1u, r.size());
     EXPECT_EQ(Token::DIRECTIVE, r[0].type);
-    EXPECT_TRUE(empty());
 }
 
 // ---- '//' inside a directive body ends at a raw newline, like C ----

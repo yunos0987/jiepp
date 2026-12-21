@@ -104,7 +104,6 @@ TEST_F(UnterminatedStringTest, LineCounterUnaffectedByUnmergedLiteral) {
 
 TEST_F(UnterminatedStringTest, ClosedLiteralsStillMerge) {
     EXPECT_EQ("'abcd'\n", pp("'ab'\n'cd'"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- PP29: plain text ----
@@ -126,7 +125,6 @@ TEST_F(UnterminatedStringTest, Crlf) {
 
 TEST_F(UnterminatedStringTest, DollarNewlineContinuationNotReported) {
     EXPECT_EQ("x := 'ab$\ncd';\n", pp("x := 'ab$\ncd';\n"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(UnterminatedStringTest, ContinuationThenUnclosedReportsStartLine) {
@@ -175,7 +173,6 @@ TEST_F(UnterminatedStringTest, MergedIntoClosedPieceReportsOnce) {
 
 TEST_F(UnterminatedStringTest, InactiveGroupNotScanned) {
     EXPECT_EQ("\n\n\n\n\nok;\n", pp("{#if 0}\nx := 'abc\n{#define Z 'q}\n{#error don't}\n{#endif}\nok;\n"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(UnterminatedStringTest, ReachedElseBodyIsScanned) {
@@ -225,7 +222,6 @@ TEST_F(UnterminatedStringTest, BracketArgumentWatchpointNotSplit) {
     // Unrelated regression watchpoint (W8): F(a[x,y]) must not be split by
     // the argument-collection changes above.
     EXPECT_EQ("[a[x,y]];", pp("{#define F(a) [a]}F(a[x,y]);"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- PP29: directive operands ----
@@ -347,7 +343,6 @@ TEST_F(UnterminatedStringTest, ElifOperandScannedWhileEvaluatingDefined) {
 
 TEST_F(UnterminatedStringTest, InactiveParentSuppressesElseElifEndifScan) {
     EXPECT_EQ("\n\n\n\n\n\n", pp("{#if 0}\n{#if 1}\n{#elif 'w}\n{#else 'v}\n{#endif 'u}\n{#endif}\n"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(UnterminatedStringTest, ElifNotYetDecidedReportsPP29ThenPP51) {
@@ -401,12 +396,10 @@ TEST_F(UnterminatedStringTest, OrdinaryPragmaBodyScannedWhenExpanded) {
 
 TEST_F(UnterminatedStringTest, OrdinaryPragmaClosedQuoteNotScanned) {
     pp("{attribute 'x'}");
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(UnterminatedStringTest, OrdinaryPragmaInInactiveGroupNotScanned) {
     pp("{#if 0}{attribute 'x}{#endif}");
-    EXPECT_TRUE(empty());
 }
 
 // Task d1 (D-b): like a literal in the replacement list, a pragma body's
@@ -496,7 +489,6 @@ TEST_F(UnterminatedStringTest, UnclosedCommentInPragmaOutsideArgumentStillReport
 
 TEST_F(UnterminatedStringTest, IgnorePP29SuppressesLaterLiterals) {
     EXPECT_EQ("\nx := 'abc\n\n", pp("{#ignore PP29}\nx := 'abc\n{#define X 'q}\n"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(UnterminatedStringTest, IgnorePP29OnlyAffectsLaterLiterals) {
@@ -520,7 +512,6 @@ TEST_F(UnterminatedStringTest, SuppressWarningsHidesPP29) {
     Issue::suppress_warnings_ = true;
     EXPECT_EQ("x := 'abc", pp("x := 'abc"));
     Issue::suppress_warnings_ = false;
-    EXPECT_TRUE(empty());
 }
 
 // ---- PP29: -D ----
@@ -529,7 +520,6 @@ TEST_F(UnterminatedStringTest, DashDOperandReportsPP29AtDefinitionOnly) {
     Env env = setup({{"X", "'abc"}}, false);
     EXPECT_EQ(w29(1, "'abc"), message());
     EXPECT_EQ("'abc;", pp("X;", env));
-    EXPECT_TRUE(empty());
 }
 
 // ---- PP29: same file included twice ----

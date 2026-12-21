@@ -62,7 +62,6 @@ TEST_F(RobustnessTestInputBytes, FailedOpenStreamIsEmptyNotPP10) {
     std::ifstream missing(fs::temp_directory_path() / "jiepp_c11_no_such_file.iec", std::ios::binary);
     ASSERT_FALSE(missing.is_open());
     EXPECT_EQ(expected, pp(missing));
-    EXPECT_TRUE(empty());
 }
 
 // Guard: passes before and after C11. A stream that arrives with eofbit set
@@ -75,7 +74,6 @@ TEST_F(RobustnessTestInputBytes, StreamWithEofbitIsStillRead) {
     std::istringstream in(text);
     in.setstate(std::ios::eofbit);
     EXPECT_EQ(expected, pp(in));
-    EXPECT_TRUE(empty());
 }
 
 // ---- C11: --max-input-bytes (PP67) in the library ----
@@ -184,7 +182,6 @@ TEST_F(RobustnessTestInputBytes, ZeroIsUnlimited) {
     Env env = setup();
     env.set_max_input_bytes(0);
     EXPECT_EQ(std::nullopt, run_pp(input_of_size(2u * 1024 * 1024), env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(RobustnessTestInputBytes, ResetPerPreprocessCall) {
@@ -192,7 +189,6 @@ TEST_F(RobustnessTestInputBytes, ResetPerPreprocessCall) {
     env.set_max_input_bytes(10);
     EXPECT_EQ(std::nullopt, run_pp(input_of_size(8), env));
     EXPECT_EQ(std::nullopt, run_pp(input_of_size(8), env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(RobustnessTestInputBytes, UnboundedStreamStopsEarly) {
@@ -232,7 +228,6 @@ TEST_F(RobustnessTestInputBytes, ChunkBoundaryExactLimit) {
         env.set_max_input_bytes(static_cast<int>(n));
         EXPECT_EQ(std::nullopt, run_pp(input_of_size(n), env)) << n;
     }
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(RobustnessTestInputBytes, ChunkBoundaryOneOver) {
@@ -319,7 +314,6 @@ TEST_F(InputBytesTest, RepeatedIncludeCountedOnce) {
     Env env = setup();
     env.set_max_input_bytes(static_cast<int>(main_text.size() + A));
     EXPECT_EQ(std::nullopt, run_main(main, env));
-    EXPECT_TRUE(empty());
 }
 
 // Pins the documented library rule: a file read by an earlier preprocess()
@@ -333,7 +327,6 @@ TEST_F(InputBytesTest, CachedFileFromEarlierCallNotCounted) {
     EXPECT_EQ(std::nullopt, run_main(main, env));
     env.set_max_input_bytes(static_cast<int>(main_text.size()));  // below A + its own size
     EXPECT_EQ(std::nullopt, run_main(main, env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(InputBytesTest, HasIncludeNotCounted) {
@@ -345,6 +338,5 @@ TEST_F(InputBytesTest, HasIncludeNotCounted) {
     env.set_max_input_bytes(static_cast<int>(main_text.size()));
     std::optional<Issue::Code> code = run_main(main, env);
     EXPECT_EQ(std::nullopt, code);
-    EXPECT_TRUE(empty());
 }
 #endif

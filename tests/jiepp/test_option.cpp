@@ -764,7 +764,6 @@ TEST_F(OptionTest, EmptyOutputAndDependencyFilenameArePP71) {
     EXPECT_EQ("", opts.dep_targets[1].text);
     EXPECT_EQ(std::optional<std::string>("-"), opts.dep_file);
     EXPECT_EQ(std::optional<std::string>("-"), opts.output_filepath);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(OptionTest, ParseArgsDepMT) {
@@ -920,7 +919,6 @@ TEST_F(OptionTest, ParseArgsMPAloneIsAccepted) {
     auto opts = parse_args(2, argv);
     EXPECT_TRUE(opts.MP);
     EXPECT_EQ(opts.dep_mode, DepMode::NONE);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(OptionTest, CLICodeSeverityClassification) {
@@ -1012,7 +1010,6 @@ TEST_F(OptionTest, ParsesWarningOptionsInOrder) {
     EXPECT_EQ(WarningAction::DEMOTE, opts.warnings[5].action);
     EXPECT_EQ(Issue::Code::WHITESPACE_BEFORE_DIRECTIVE, opts.warnings[5].code);
     EXPECT_FALSE(opts.werror);
-    EXPECT_TRUE(empty());
 }
 
 // -Wno-error (no name) cancels -Werror; the last of the two wins.

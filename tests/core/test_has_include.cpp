@@ -41,28 +41,24 @@ TEST_F(HasIncludeTest, ExistingQuoted) {
     auto r = pp_hi("{#if __has_include(\"existing.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, NonExistingQuoted) {
     auto r = pp_hi("{#if __has_include(\"nonexistent.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, ExistingAngle) {
     auto r = pp_hi("{#if __has_include(<existing.iec>)}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, NonExistingAngle) {
     auto r = pp_hi("{#if __has_include(<nonexistent.iec>)}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Combination with other operators ----
@@ -72,14 +68,12 @@ TEST_F(HasIncludeTest, WithAnd) {
         "{#define FLAG 1}"
         "{#if __has_include(\"existing.iec\") \\and\\ defined(FLAG)}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, WithNot) {
     auto r = pp_hi(
         "{#if \\not\\ __has_include(\"existing.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- elif ----
@@ -92,7 +86,6 @@ TEST_F(HasIncludeTest, InElif) {
     EXPECT_NE(std::string::npos, r.find("B"));
     EXPECT_EQ(std::string::npos, r.find("A"));
     EXPECT_EQ(std::string::npos, r.find("C"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Whitespace tolerance ----
@@ -100,7 +93,6 @@ TEST_F(HasIncludeTest, InElif) {
 TEST_F(HasIncludeTest, WhitespaceInside) {
     auto r = pp_hi("{#if __has_include( \"existing.iec\" )}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Multiple occurrences in one expression ----
@@ -109,7 +101,6 @@ TEST_F(HasIncludeTest, Multiple) {
     auto r = pp_hi(
         "{#if __has_include(\"existing.iec\") \\and\\ __has_include(\"existing.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- IEC single-quote form ----
@@ -118,14 +109,12 @@ TEST_F(HasIncludeTest, ExistingSingleQuote) {
     auto r = pp_hi("{#if __has_include('existing.iec')}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, NonExistingSingleQuote) {
     auto r = pp_hi("{#if __has_include('nonexistent.iec')}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Word-boundary requirement ----
@@ -139,7 +128,6 @@ TEST_F(HasIncludeTest, KeywordRequiresLeftWordBoundary) {
         "{#if weird__has_include('foo') = 99}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Directory target ----
@@ -152,7 +140,6 @@ TEST_F(HasIncludeTest, DirectoryIsNotAFile) {
     auto r = pp_hi("{#if __has_include('existing_dir')}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- R4 follow-up Q5: __has_include counts as defined (not in sandbox) ----
@@ -186,7 +173,6 @@ TEST_F(HasIncludeTest, CountsAsDefinedForIfdefIfndefAndDefined) {
 TEST_F(HasIncludeTest, IfdefGuardsActualUse) {
     auto r = pp_hi("{#ifdef __has_include}{#if __has_include('existing.iec')}Y{#endif}{#endif}");
     EXPECT_NE(std::string::npos, r.find("Y"));
-    EXPECT_TRUE(empty());
 }
 
 // H3
@@ -835,7 +821,6 @@ TEST_F(HasIncludeTest, MacroMadeAngledPathHasNoEdgeSpaces) {
     EXPECT_NE(std::string::npos, pp_hi(defs + "{#include INC3}").find("one_two"));
     EXPECT_NE(std::string::npos, pp_hi(defs + "{#sinclude INC4}").find("ab_file"));
     EXPECT_EQ("YES", pp_hi(defs + "{#if __has_include(INC3) && __has_include(INC4)}YES{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 #endif  // !JIEPP_SANDBOX

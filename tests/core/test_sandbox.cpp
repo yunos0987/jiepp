@@ -90,7 +90,6 @@ TEST_F(SandboxDirectiveTest, KeywordSuffixMacroNotBlocked) {
                 "{#if weird__has_include('foo') = 99}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 // X4: regression -- an actual __has_include(...) use is still PP62.
@@ -121,20 +120,17 @@ TEST_F(SandboxDirectiveTest, MaxBlankLinesBlocked) {
 TEST_F(SandboxDirectiveTest, DefineAllowed) {
     auto result = pp("{#define N 42};N");
     EXPECT_EQ(";42", result);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxDirectiveTest, UndefAllowed) {
     auto result = pp("{#define N 42}{#undef N};N");
     EXPECT_EQ(";N", result);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxDirectiveTest, IfElseAllowed) {
     auto result = pp("{#if 1}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, result.find("YES"));
     EXPECT_EQ(std::string::npos, result.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxDirectiveTest, ErrorAllowed) {
@@ -482,14 +478,12 @@ TEST_F(SandboxDirectiveTest, HasBuiltinAllowed) {
     EXPECT_EQ("y", pp("{#if __has_builtin(__assert)}y{#else}n{#endif}"));
     EXPECT_EQ("n", pp("{#if __has_builtin(__has_include)}y{#else}n{#endif}"));
     EXPECT_EQ("y", pp("{#if defined(__has_builtin)}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // __has_include is not a macro in a sandbox build (it reads as undefined), so
 // defining it is not a redefinition of a built-in: no PP35.
 TEST_F(SandboxDirectiveTest, DefineHasIncludeStaysSilent) {
     EXPECT_EQ("1", pp("{#define __has_include 1}__has_include"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Expansion-step cap (PP64) applies in sandbox builds too ----
@@ -528,7 +522,6 @@ class SandboxInfoLeakTest : public JieppTest {};
 TEST_F(SandboxInfoLeakTest, TimestampEmpty) {
     auto result = pp("__TIMESTAMP__");
     EXPECT_NE(std::string::npos, result.find("''"));
-    EXPECT_TRUE(empty());
 }
 
 // __BASE_FILE__ and __FILE_NAME__ are not blanked in sandbox builds: they
@@ -537,7 +530,6 @@ TEST_F(SandboxInfoLeakTest, FileNameMacrosNotBlanked) {
     EXPECT_EQ("'<unknown location>'", pp("__FILE__"));
     EXPECT_EQ("'<unknown location>'", pp("__BASE_FILE__"));
     EXPECT_EQ("'<unknown location>'", pp("__FILE_NAME__"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxInfoLeakTest, SetlineIgnoresFilepath) {
@@ -558,13 +550,11 @@ TEST_F(SandboxInfoLeakTest, CounterWorks) {
     // __COUNTER__ produces Token::ANY "0", "1", ...
     EXPECT_NE(std::string::npos, result.find("0"));
     EXPECT_NE(std::string::npos, result.find("1"));
-    EXPECT_TRUE(empty());
 }
 
 // R2 (N18): named counters need no filesystem access, so they work.
 TEST_F(SandboxInfoLeakTest, NamedCounterWorks) {
     EXPECT_EQ("0 1 2 5", pp("__counter(a) __counter(a) __counter_peek(a) __counter_set(a, 5)__counter(a)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxInfoLeakTest, DateTimeWork) {

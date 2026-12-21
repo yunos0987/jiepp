@@ -55,7 +55,6 @@ TEST_F(BuiltinDiagTest, ErrorInsideMacroBodyReportsCallLine) {
 // E4: true is silent and the message is not expanded at all.
 TEST_F(BuiltinDiagTest, AssertTrueIsSilentAndMessageNotExpanded) {
     EXPECT_EQ(" 0", pp("__assert(1, __COUNTER__) __COUNTER__"));
-    EXPECT_TRUE(empty());
 }
 
 // E5
@@ -227,7 +226,6 @@ TEST_F(BuiltinDiagTest, DOptionValueFiresAtUseOnly) {
 TEST_F(BuiltinDiagTest, NoEffectInDisabledGroup) {
     EXPECT_EQ("ok", pp("{#if 0}__error(x)__assert(0, y){#elif 0}__error(z){#else}ok{#endif}"));
     EXPECT_EQ("a", pp("{#if 1}a{#elif __error(e)}b{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // E15
@@ -244,13 +242,11 @@ TEST_F(BuiltinDiagTest, ErrorInMacroArgumentExpandedAtMostOncePerCall) {
     EXPECT_EQ(Strings({"PP91: 'x'"}), diags());
     EXPECT_EQ("z", pp("{#define UNUSED(a) z}UNUSED(__error(y))"));
     EXPECT_EQ("'__error(w)'", pp("{#define STR(a) @a}STR(__error(w))"));
-    EXPECT_TRUE(empty());
 }
 
 // E17
 TEST_F(BuiltinDiagTest, NameWithoutParenIsPlainText) {
     EXPECT_EQ("__error; x := __assert;", pp("__error; x := __assert;"));
-    EXPECT_TRUE(empty());
 }
 
 // E18
@@ -277,7 +273,6 @@ TEST_F(BuiltinDiagTest, IfdefSeesBuiltinsAndUndefRemovesThem) {
 // still expanded (its side effects do not depend on the ignore state).
 TEST_F(BuiltinDiagTest, IgnorePP91SuppressesBuiltinDiagnostics) {
     EXPECT_EQ("1", pp("{#ignore PP91}__error(a)__assert(0, b __COUNTER__)__COUNTER__{#error c}"));
-    EXPECT_TRUE(empty());
 }
 #endif
 
@@ -296,7 +291,6 @@ TEST_F(BuiltinDiagTest, AssertNestedErrorInMessageOrder) {
     EXPECT_EQ("", pp("__assert(0, outer __error(inner))"));
     EXPECT_EQ(Strings({"PP91: 'inner'", "PP91: 'outer '"}), diags());
     EXPECT_EQ("", pp("__assert(1, outer __error(inner))"));
-    EXPECT_TRUE(empty());
 }
 
 // E27: __error in the expression fires during evaluation.
@@ -354,7 +348,6 @@ TEST_F(BuiltinDiagTest, WatchpointIdenticalRedefinitionSilent) {
                       "{#define C(n)  __assert(n > 0,   bad n)}C(1);"));
     EXPECT_TRUE(empty());
     Env env = setup({{"K", "__assert(1, k)"}, {"K", "__assert(1, k)"}});
-    EXPECT_TRUE(empty());
 }
 
 // Watchpoint (L4): nested brackets.
@@ -429,7 +422,6 @@ TEST_F(BuiltinDiagTest, UndefOrRedefineBuiltinWarns) {
                        "PP35: Macro redefined; '__FILE__: redefining built-in macro'"}),
               diags());
     pp("{#undef __INT_MAX__}{#undef _JIEPP}{#undef NEVER_DEFINED}{#define __DINT_MAX__ 2147483647}");
-    EXPECT_TRUE(empty());
 }
 
 // M7/E32: quotes start IEC string literals inside the arguments.
@@ -461,5 +453,4 @@ TEST_F(BuiltinDiagTest, OuterParameterMessageIsPreExpandedOnce) {
     EXPECT_EQ(" 1", pp("{#define C(a, m) __assert(a, m)}C(0, __COUNTER__) __COUNTER__"));
     EXPECT_EQ(Strings({"PP91: '0'"}), diags());
     EXPECT_EQ(" 1", pp("{#define C(a, m) __assert(a, m)}C(1, __COUNTER__) __COUNTER__"));
-    EXPECT_TRUE(empty());
 }

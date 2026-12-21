@@ -13,7 +13,6 @@ TEST_F(PreprocessTest, Simple) {
         "program Main\nvar\n    v: int;\nend_var\n(*{my_pragma}*)\nv := 1 + 2;\n(*{my_pragma}*)\nend_program\n\nprogram Sub end_program",
         pp("program Main\nvar\n    v: int;\nend_var\n{my_pragma}\nv := 1 + 2;\n{my_pragma}\nend_program\n\nprogram Sub end_program")
     );
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_bom ----
@@ -29,8 +28,6 @@ TEST_F(PreprocessTest, Bom) {
     // irregular: BOM in the middle of content passes through
     const std::string irregular = bom + " " + bom;
     EXPECT_EQ(std::string(" ") + bom, pp(irregular));
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- lexer diagnostics start at the Env's own line ----
@@ -103,8 +100,6 @@ TEST_F(PreprocessTest, LexerError) {
     EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_PRAGMA_SYNTAX,
                                         Issue::Code::WHITESPACE_BEFORE_DIRECTIVE}),
               codes());
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_space_between_brace_and_hash ----
@@ -175,20 +170,17 @@ TEST_F(PreprocessTest, SpaceBetweenBraceAndHashNoWarningInInactiveBlock) {
     // Fact: inside a false {#if} branch, the ordinary-pragma body is never
     // expanded, so PP28 is not raised.
     EXPECT_EQ("", pp("{#if 0}{ #x}{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PreprocessTest, SpaceBetweenBraceAndHashIgnoredByIgnoreDirective) {
     // Fact: {#ignore PP28} suppresses the warning for subsequent ordinary pragmas.
     EXPECT_EQ("(*{ #x}*)", pp("{#ignore PP28}{ #x}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PreprocessTest, CommentBetweenBraceAndHashNoWarning) {
     // Fact: a comment (not whitespace) between '{' and '#' is intentional and is
     // not flagged by PP28.
     EXPECT_EQ("(*{(*c*)#x}*)", pp("{(*c*)#x}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PreprocessTest, SpaceBetweenBraceAndHashOutputIsIdempotent) {
@@ -220,7 +212,6 @@ TEST_F(PreprocessTest, LineComment) {
         "// abc\nprogram Main //\n    // abc\nend_program //",
         pp("// abc\nprogram Main //\n    // abc\nend_program //")
     );
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_blockcomment1 ----
@@ -233,7 +224,6 @@ TEST_F(PreprocessTest, BlockComment1) {
         "program (* abc *) Main\n(**)end_program(**)",
         pp("program (* abc *) Main\n(**)end_program(**)")
     );
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_blockcomment2 ----
@@ -246,7 +236,6 @@ TEST_F(PreprocessTest, BlockComment2) {
         "program /* abc */ Main\n/**/end_program/**/",
         pp("program /* abc */ Main\n/**/end_program/**/")
     );
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_ieccomment1 ----
@@ -258,7 +247,6 @@ TEST_F(PreprocessTest, IecComment1) {
         "program (** abc *) Main\n(***)end_program(***)",
         pp("program (** abc *) Main\n(***)end_program(***)")
     );
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_ieccomment2 ----
@@ -270,7 +258,6 @@ TEST_F(PreprocessTest, IecComment2) {
         "program /** abc */ Main\n/***/end_program/***/",
         pp("program /** abc */ Main\n/***/end_program/***/")
     );
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_pragma ----
@@ -302,8 +289,6 @@ TEST_F(PreprocessTest, Pragma) {
               message());
     EXPECT_EQ("(*{doc: say \"hello\"}*)", pp("{doc: say \"hello\"}"));
     EXPECT_EQ("(*{doc: 'helloworld' }*)", pp("{doc: 'hello' 'world'}"));
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_pragma_lineno ----
@@ -323,8 +308,6 @@ TEST_F(PreprocessTest, PragmaLineno) {
 
     EXPECT_EQ("(*{id:}*)\n;2", pp("{id:$\n};__LINE__"));
     EXPECT_EQ("(*{id: }*)\n;2", pp("{id:\n};__LINE__"));
-
-    EXPECT_TRUE(empty());
 }
 
 // ---- test_utf8_trailing_byte_a0 ----
@@ -352,7 +335,6 @@ TEST_F(PreprocessTest, Utf8TrailingByteA0NotWhitespace) {
 TEST_F(PreprocessTest, IncludeLevel) {
     // At top level (no push_file), include_level is 0
     EXPECT_EQ("0", pp("__INCLUDE_LEVEL__"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- __BASE_FILE__ ----
@@ -360,7 +342,6 @@ TEST_F(PreprocessTest, IncludeLevel) {
 TEST_F(PreprocessTest, BaseFile) {
     // With no file context, base_file is '<unknown location>'
     EXPECT_EQ("'<unknown location>'", pp("__BASE_FILE__"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- __FILE_NAME__ ----
@@ -368,7 +349,6 @@ TEST_F(PreprocessTest, BaseFile) {
 TEST_F(PreprocessTest, FileName) {
     // With no file context, filename is empty -> '<unknown location>'
     EXPECT_EQ("'<unknown location>'", pp("__FILE_NAME__"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- blank-line compaction start line (X1) ----
@@ -382,7 +362,6 @@ TEST_F(PreprocessTest, BlankLineCompactionStartsAtFirstLine) {
     EXPECT_EQ("(*{#:10}*)\nx 11;", pp(std::string(10, '\n') + "x __LINE__;"));      // before: (*{#:9}*)
     EXPECT_EQ("a;\n(*{#:11}*)\nx 12;",
               pp("a;" + std::string(11, '\n') + "x __LINE__;"));                    // before: (*{#:10}*)
-    EXPECT_TRUE(empty());
 }
 
 // ---- diagnostic line does not leak across preprocess()/preprocess_text() calls (C4) ----

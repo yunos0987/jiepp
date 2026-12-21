@@ -41,7 +41,6 @@ TEST_F(DefinedTest, Regular) {
     EXPECT_EQ(Issue::Code::INVALID_DEFINED_OPERAND, code());
     (void)pp("{#if defined +}1{#endif}e");
     EXPECT_EQ(Issue::Code::INVALID_DEFINED_OPERAND, code());
-    EXPECT_TRUE(empty());
 }
 
 // Fact: defined accepts an identifier with or without enclosing parentheses
@@ -105,14 +104,12 @@ TEST_F(DefinedTest, ArgSyntax) {
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
     (void)pp("{#if defined a, }1{#endif}e");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // Fact: #undef removes the definition; a previously defined then undef'd macro is not defined
 TEST_F(DefinedTest, Misc) {
     EXPECT_EQ("e", strip(pp("{#define a}{#undef a}{#if defined a}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#define a}{#undef a}{#if not defined a}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 // Fact: defined tests existence only; any defined macro evaluates to true regardless of value
@@ -123,7 +120,6 @@ TEST_F(DefinedTest, Value) {
     EXPECT_EQ("1e", strip(pp("{#define a 1}{#if defined a}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#define b}{#define a b}{#if defined a}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#define a b}{#if defined a}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 // Fact: defined binds tighter than =; = is left-associative
@@ -138,7 +134,6 @@ TEST_F(DefinedTest, Priority) {
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     (void)pp("{#if defined a or defined a = defined a}1{#endif}e");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_TRUE(empty());
 }
 
 // Fact: defined combines with or/and for compound conditions
@@ -153,7 +148,6 @@ TEST_F(DefinedTest, Expr) {
     EXPECT_EQ("e",  strip(pp("{#define b}{#if defined(a) and defined(b)}1{#endif}e")));
     EXPECT_EQ("e",  strip(pp("{#define a}{#if defined(a) and defined(b)}1{#endif}e")));
     EXPECT_EQ("1e", strip(pp("{#define a}{#define b}{#if defined(a) and defined(b)}1{#endif}e")));
-    EXPECT_TRUE(empty());
 }
 
 

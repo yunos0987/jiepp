@@ -151,5 +151,4 @@ TEST_F(RobustnessTestStackGuard, VaOptWatchpointsUnchanged) {
     EXPECT_TRUE(empty());
     EXPECT_EQ("", pp("{#define V(...) __VA_OPT__(<__VA_ARGS__>)}"
                      "{#define V(...) __VA_OPT__(<__VA_ARGS__>)}"));
-    EXPECT_TRUE(empty());
 }

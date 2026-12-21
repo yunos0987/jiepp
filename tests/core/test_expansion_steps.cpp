@@ -123,7 +123,6 @@ TEST_F(ExpansionStepsTest, ZeroMeansNoLimit) {
     // 2^17 tokens: far above 10000 steps, still fine with no limit.
     EXPECT_NO_THROW(pp(doubling_defs(17) + "D17\n", env));
     EXPECT_GT(env.expansion_steps(), 100000u);
-    EXPECT_TRUE(empty());
 }
 
 // ---- C5: each bypass is capped ----

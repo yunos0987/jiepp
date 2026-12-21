@@ -58,7 +58,6 @@ class HideSetChainTest : public JieppTest {};
 TEST_F(HideSetChainTest, H1_ObjectMacroChain4096) {
     constexpr int kN = 4096;
     EXPECT_EQ("END;", pp(ochain_source(kN, "END", "M0;")));
-    EXPECT_TRUE(empty());
 }
 
 // ---- H2: function-macro chain ----
@@ -66,7 +65,6 @@ TEST_F(HideSetChainTest, H1_ObjectMacroChain4096) {
 TEST_F(HideSetChainTest, H2_FunctionMacroChain4096) {
     constexpr int kN = 4096;
     EXPECT_EQ("x;", pp(fchain_source(kN)));
-    EXPECT_TRUE(empty());
 }
 
 // ---- H3: object chain ending in a function-macro name ----
@@ -74,7 +72,6 @@ TEST_F(HideSetChainTest, H2_FunctionMacroChain4096) {
 TEST_F(HideSetChainTest, H3_ObjectChainEndingInFunctionMacro4096) {
     constexpr int kN = 4096;
     EXPECT_EQ("y+1;", pp(fchain_name_source(kN)));
-    EXPECT_TRUE(empty());
 }
 
 // ---- H4: object chain ending in a self-reference ----
@@ -89,7 +86,6 @@ TEST_F(HideSetChainTest, H4_ObjectChainSelfReference4096) {
     constexpr int kN = 4096;
     std::string tail = "M0 M" + std::to_string(kN / 2);
     EXPECT_EQ("M0 M2048;", pp(ochain_source(kN, tail, "M0;")));
-    EXPECT_TRUE(empty());
 }
 
 // ---- H5: corner cases (clang-verified; see design-hideset.md section 3) ----
@@ -126,20 +122,17 @@ TEST_F(HideSetChainTest, H5_CornerCases) {
         "\n"
         "E: P2( P2( 1 ) ))\n";
     EXPECT_EQ(expected, pp(input));
-    EXPECT_TRUE(empty());
 }
 
 // ---- H6: glue (paste) intersection ----
 
 TEST_F(HideSetChainTest, H6_GlueIntersection) {
     EXPECT_EQ("AB", pp("{#define CAT(a,b) a@@b}{#define AB CAT(A,B)}AB"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HideSetChainTest, H6_GlueIntersectionDifferentHideSets) {
     EXPECT_EQ("done",
               pp("{#define CAT(a,b) a@@b}{#define AB done}{#define X CAT(A,B)}X"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- H7: Release-only timing guard ----

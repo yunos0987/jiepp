@@ -70,7 +70,6 @@ TEST_F(HasBuiltinTest, UndefMakesZero) {
     ASSERT_EQ(1u, msgs.size());
     EXPECT_THAT(msgs[0], HasSubstr("__assert: undefining built-in macro"));
     EXPECT_EQ("n", yn("__has_builtin(__assert)", env2));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, RedefineMakesZero) {
@@ -108,7 +107,6 @@ TEST_F(HasBuiltinTest, CannotBeFaked) {
 
     // Outside a condition the user definition applies.
     EXPECT_EQ("1", pp("__has_builtin(q)", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, UndefHasBuiltinKeepsOperator) {
@@ -119,7 +117,6 @@ TEST_F(HasBuiltinTest, UndefHasBuiltinKeepsOperator) {
     EXPECT_THAT(msgs[0], HasSubstr("PP35"));
     EXPECT_THAT(msgs[0], HasSubstr("__has_builtin: undefining built-in macro"));
     EXPECT_EQ("y", yn("__has_builtin(__LINE__)", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, FeatureTest) {
@@ -127,7 +124,6 @@ TEST_F(HasBuiltinTest, FeatureTest) {
     EXPECT_EQ("y", yn("defined(__has_builtin)"));
     EXPECT_EQ("y", yn("defined __has_builtin"));
     EXPECT_EQ("n", pp("{#ifndef __has_builtin}a{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, OperandNotExpanded) {
@@ -136,7 +132,6 @@ TEST_F(HasBuiltinTest, OperandNotExpanded) {
     EXPECT_EQ("n", yn("__has_builtin(N)", env));
     EXPECT_EQ("y", yn("__has_builtin(__LINE__)", env));
     EXPECT_EQ("y", yn("__has_builtin(__assert)", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, OperandErrors) {
@@ -164,7 +159,6 @@ TEST_F(HasBuiltinTest, OperandErrors) {
 
 TEST_F(HasBuiltinTest, CommentsInOperand) {
     EXPECT_EQ("y", yn("__has_builtin( (* c *) __LINE__ /* d */ )"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, InAssertAndCounterSet) {
@@ -179,7 +173,6 @@ TEST_F(HasBuiltinTest, InAssertAndCounterSet) {
     EXPECT_THAT(msgs[0], HasSubstr("'m'"));
 
     EXPECT_EQ("5", pp("__counter_set(c, __has_builtin(__LINE__) + 4)__counter_peek(c)", env));
-    EXPECT_TRUE(empty());
 }
 
 // An operand error is an evaluation failure: the assertion reports only that
@@ -215,7 +208,6 @@ TEST_F(HasBuiltinTest, MacroProducedOperator) {
 // Outside the places where 'defined' works it is an ordinary identifier.
 TEST_F(HasBuiltinTest, PlainTextOutsideConditions) {
     EXPECT_EQ("a __has_builtin(q) b", pp("a __has_builtin(q) b"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, SuspendedInMessage) {

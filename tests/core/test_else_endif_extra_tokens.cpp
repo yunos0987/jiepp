@@ -50,7 +50,6 @@ TEST_F(ElseEndifExtraTokensTest, ElseAfterNonAdjacentTakenBranchSilent) {
 
 TEST_F(ElseEndifExtraTokensTest, InactiveParentSilent) {
     EXPECT_EQ("", pp("{#if 0}{#if 1}{#else X}{#endif Y}{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ElseEndifExtraTokensTest, OuterElseWarnsInnerSilent) {
@@ -186,7 +185,6 @@ TEST_F(ElseEndifExtraTokensTest, InvalidEscape) {
 
 TEST_F(ElseEndifExtraTokensTest, IgnoredPP49Silent) {
     EXPECT_EQ("", pp("{#ignore PP49}{#if 1}{#else X}{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ElseEndifExtraTokensTest, WerrorPromotesElsePP49) {

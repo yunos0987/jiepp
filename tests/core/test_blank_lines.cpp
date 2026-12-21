@@ -108,7 +108,6 @@ TEST_F(BlankLinesTest, WorkedExampleDefaultAnnotated) {
         "(*{#:13 'blank_lines_test.iec'}*)\n"
         "B 14;\n",
         output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(BlankLinesTest, WorkedExampleStandardStyle) {
@@ -123,7 +122,6 @@ TEST_F(BlankLinesTest, WorkedExampleStandardStyle) {
         "{#:13 'blank_lines_test.iec'}\n"
         "B 14;\n",
         output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(BlankLinesTest, WorkedExampleMaxBlankLinesZeroByteIdentical) {
@@ -138,7 +136,6 @@ TEST_F(BlankLinesTest, WorkedExampleMaxBlankLinesZeroByteIdentical) {
         expected += "    \n";
     expected += "B 14;\n";
     EXPECT_EQ(expected, output);
-    EXPECT_TRUE(empty());
 }
 
 // ---- [A4] threshold boundary -------------------------------------------
@@ -153,7 +150,6 @@ TEST_F(BlankLinesTest, ThresholdSevenBlankLinesUnaffected) {
         "A;" +
             std::string(8, '\n') + "B 9;\n",
         output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(BlankLinesTest, ThresholdEightBlankLinesCompacted) {
@@ -168,7 +164,6 @@ TEST_F(BlankLinesTest, ThresholdEightBlankLinesCompacted) {
         "(*{#:9 'blank_lines_test.iec'}*)\n"
         "B 10;\n",
         output);
-    EXPECT_TRUE(empty());
 }
 
 // ---- D4(b): run at end of stream ----------------------------------------
@@ -180,7 +175,6 @@ TEST_F(BlankLinesTest, TrailingBlankRunAtEofNoMarker) {
     const std::string input = "A;" + std::string(20, '\n');
     const std::string output = pp_toplevel(input);
     EXPECT_EQ("(*{#:0 'blank_lines_test.iec'}*)\nA;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 // ---- D4(a): run immediately before an {#include} boundary ---------------
@@ -245,7 +239,6 @@ TEST_F(BlankLinesTest, InactiveIfGroupCompacted) {
     EXPECT_EQ(2, count_markers(output)) << "output:\n" << output;
     EXPECT_LE(max_blank_run(output), 7) << "output:\n" << output;
     EXPECT_NE(std::string::npos, output.find("B 24;")) << "output:\n" << output;
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(BlankLinesTest, RemoveCommentsBlockCommentCompacted) {
@@ -262,7 +255,6 @@ TEST_F(BlankLinesTest, RemoveCommentsBlockCommentCompacted) {
     EXPECT_EQ(2, count_markers(output)) << "output:\n" << output;
     EXPECT_LE(max_blank_run(output), 7) << "output:\n" << output;
     EXPECT_NE(std::string::npos, output.find("B 22;")) << "output:\n" << output;
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(BlankLinesTest, DDModeDefinesNotCompacted) {
@@ -285,7 +277,6 @@ TEST_F(BlankLinesTest, DDModeDefinesNotCompacted) {
         ++define_count;
     EXPECT_EQ(20u, define_count) << "output:\n" << output;
     EXPECT_NE(std::string::npos, output.find("X 21;")) << "output:\n" << output;
-    EXPECT_TRUE(empty());
 }
 
 // ---- F1: string literal immediately before a compacted blank run ---------
@@ -316,7 +307,6 @@ TEST_F(BlankLinesTest, MarkerNumberAfterStringLiteral) {
         "(*{#:10 'blank_lines_test.iec'}*)\n"
         "11;\n",
         output);
-    EXPECT_TRUE(empty());
 }
 
 // ---- C3: a comment inside a long blank region splits the run -------------
@@ -338,7 +328,6 @@ TEST_F(BlankLinesTest, CommentInsideBlankRegionSplitsRun) {
     EXPECT_NE(std::string::npos, output.find("(* mid *)")) << "comment was not preserved; output:\n"
                                                              << output;
     EXPECT_NE(std::string::npos, output.find("B 23;")) << "output:\n" << output;
-    EXPECT_TRUE(empty());
 }
 
 // ---- C4: the indentation after a compacted run is kept, in order ---------

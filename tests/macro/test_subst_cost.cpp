@@ -75,7 +75,6 @@ TEST_F(SubstCostTest, VaOptEmptinessMatrix) {
     EXPECT_TRUE(empty());
     EXPECT_EQ("< >|< >|<+>|<+>",
               pp("{#define F(x, ...) <__VA_OPT__(+)>}F(1)|F(1,)|F(1,2)|F(1,,)"));
-    EXPECT_TRUE(empty());
 }
 
 // va_args_empty() stops the shared join at its first token; it must agree
@@ -130,7 +129,6 @@ TEST_F(SubstCostTest, WellFormedVaOptFormsUnchanged) {
     EXPECT_TRUE(empty());
 
     EXPECT_EQ("y|", pp("{#define M(...) __VA_OPT__(@@ y)}M(1)|M()"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- malformed and nested __VA_OPT__: rejected when the macro is defined ----
@@ -352,7 +350,6 @@ TEST_F(SubstCostTest, RejectedDefinitionUnderIgnoreIsNotDefined) {
     EXPECT_EQ(vows("F", 1), messages());
 
     EXPECT_EQ("old", pp("{#ignore PP37}{#ignore PP80}{#define F(a) __VA_OPT__ x}F(1)", env));
-    EXPECT_TRUE(empty());
 }
 #endif
 
@@ -436,7 +433,6 @@ TEST_F(SubstCostTest, GlueAdjacencyAroundVaOptUnchanged) {
     EXPECT_EQ("ppp|pp", pp("{#define M(x, ...) x @@ __VA_OPT__(x) @@ x}M(p, 1)|M(p)"));
     EXPECT_TRUE(empty());
     EXPECT_EQ("pp|p||p", pp("{#define M(x, ...) __VA_OPT__(x @@ x)|x}M(p, 1)|M(p)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- in an object macro __VA_OPT__ is an ordinary identifier ----
@@ -512,7 +508,6 @@ TEST_F(SubstCostTest, RepeatedStringizeMatchesSingle) {
     EXPECT_TRUE(empty());
     EXPECT_EQ("'2'|'a, b'|'a, b'|'2'",
               pp("{#define S(...) @__VA_ARGC__|@__VA_ARGS__|@__VA_ARGS__|@__VA_ARGC__}S(a, b)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- watchpoints (see ArgExpandOnceTest T22/T26) ----
@@ -529,7 +524,6 @@ TEST_F(SubstCostTest, VaOptBodyIdenticalRedefinitionSilent_Guard) {
 
 TEST_F(SubstCostTest, VariadicBracketedArgumentIsOneArgument_Guard) {
     EXPECT_EQ("1|y", pp("{#define V(...) __VA_ARGC__|__VA_OPT__(y)}V(a[x,y])"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Release-only timing guards (A3) ----
@@ -654,7 +648,6 @@ TEST_F(SubstCostTest, PasteChain_TimingGuard) {
         EXPECT_EQ(std::string(kN, 'b') + ";", out);
         EXPECT_LT(secs, 3.0) << "parameter, " << kN << " pastes took " << secs << "s";
     }
-    EXPECT_TRUE(empty());
 }
 
 // 80000 `//` comments at the start, and at the end, of the argument of a
@@ -677,7 +670,6 @@ TEST_F(SubstCostTest, EdgeLineCommentsOfNestedCall_TimingGuard) {
         EXPECT_EQ(expected, out);
         EXPECT_LT(secs, 3.0) << "trailing, " << kN << " comments took " << secs << "s";
     }
-    EXPECT_TRUE(empty());
 }
 #endif
 
@@ -716,5 +708,4 @@ TEST_F(SubstCostTest, EdgeLineCommentsOfNestedCallOutput_Guard) {
     EXPECT_EQ(pp(two + "F(G(\n\n\n,\n\n))\nend"), pp(two + "F(G(\n//a\n//b\n,\n//c\n))\nend"));
     EXPECT_EQ(pp(one + "F(G(\n\n1 //m\n2\n\n) G(\n\n3))\nend"),
               pp(one + "F(G(\n//a\n1 //m\n2\n//c\n) G(\n//d\n3))\nend"));
-    EXPECT_TRUE(empty());
 }

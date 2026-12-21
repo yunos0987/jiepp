@@ -12,7 +12,6 @@ TEST_F(StringizeTest, Basic) {
     EXPECT_EQ(" ;'$27$27 $$';",   pp("{#define F(a) @a} ;F(  ''  $  );"));
     EXPECT_EQ(" ;'x y''2';",      pp("{#define F(a, b) @a@b} ;F(  x  y  ,  2  );"));
     EXPECT_EQ(";'x';",            pp("{#define S(a) @a}{#define F(a) S(a)};F(x);"));
-    EXPECT_TRUE(empty());
 }
 
 // `@` not followed by a parameter is PP31 at {#define}, which then defines
@@ -24,5 +23,4 @@ TEST_F(StringizeTest, Error) {
     EXPECT_EQ(Issue::Code::INVALID_STRINGIZING, code());
     (void)pp("{#define F(a) @ax};F(x)");
     EXPECT_EQ(Issue::Code::INVALID_STRINGIZING, code());
-    EXPECT_TRUE(empty());
 }

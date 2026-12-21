@@ -22,6 +22,5 @@ TEST_F(TokenizeDirectiveTest, TokenizeDirective) {
               pp("program Main{### __COUNTER__} end_program"));
     EXPECT_EQ("prog ra m Main end_program",
               pp("prog {### ra} m Main end_program"));
-    EXPECT_TRUE(empty());
 }
 

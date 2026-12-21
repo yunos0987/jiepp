@@ -44,20 +44,17 @@ TEST_F(NosplitTest, VaArgcAfterRescan) {
     EXPECT_EQ("2", pp(kF + "F(a, b)"));
     EXPECT_EQ("1", pp(kF + kG + "G(__nosplit(a, b))"));
     EXPECT_EQ("2", pp(kF + kG + kId + "G(ID(a, b))")); // control
-    EXPECT_TRUE(empty());
 }
 
 // T2: two-stage distribution (the rungiec RUNG case).
 TEST_F(NosplitTest, TwoStageDistribution) {
     EXPECT_EQ("<2> <2>", pp(kTwoStage + kStx + "OUT(A, STX(case N of 1, 2: Y := 1;))"));
     EXPECT_EQ("<2> <3>", pp(kTwoStage + kStxr + "OUT(A, STXR(case N of 1, 2: Y := 1;))")); // control
-    EXPECT_TRUE(empty());
 }
 
 // T3
 TEST_F(NosplitTest, StExecLikeWrapper) {
     EXPECT_EQ("stx: case N of 1, 2: Y := 1; ;", pp(kStx + "STX(case N of 1, 2: Y := 1;)"));
-    EXPECT_TRUE(empty());
 }
 
 // T4: @ does not pre-expand its operand; a relay macro does.
@@ -117,7 +114,6 @@ TEST_F(NosplitTest, BracketsAndParens) {
     EXPECT_EQ("f(a, b), c", pp("__nosplit(f(a, b), c)"));
     EXPECT_EQ("1", pp(kF + kG + "G(__nosplit(f(a, b), c))"));
     EXPECT_EQ("<1|2>", pp("{#define P(x, y) <x|y>}{#define EMPTY}__nosplit(P EMPTY (1, 2))"));
-    EXPECT_TRUE(empty());
 }
 
 // T7: empty elements are kept (the text of __VA_ARGS__).
@@ -131,14 +127,12 @@ TEST_F(NosplitTest, ZeroOneAndEmptyElements) {
     EXPECT_EQ("1", pp(kF + kG + "G(__nosplit(a, , b))"));
     EXPECT_EQ("1", pp(kF + kG + "G(__nosplit(,))"));
     EXPECT_EQ("0", pp(kF + kG + "G(__nosplit())"));
-    EXPECT_TRUE(empty());
 }
 
 // T8a
 TEST_F(NosplitTest, HasBuiltinAndIfdef) {
     EXPECT_EQ("y", pp("{#if __has_builtin(__nosplit)}y{#else}n{#endif}"));
     EXPECT_EQ("y", pp("{#ifdef __nosplit}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // T8b: undefining or redefining the built-in warns PP35; afterwards
@@ -159,7 +153,6 @@ TEST_F(NosplitTest, UndefWarnsAndDisables) {
     apply_undef_option("__nosplit", env2);
     EXPECT_EQ(Strings({"PP35: Macro redefined; '__nosplit: undefining built-in macro'"}), diags());
     EXPECT_EQ("n", pp(cond, env2));
-    EXPECT_TRUE(empty());
 }
 
 // T9: an unterminated call outputs nothing of the call.
@@ -199,7 +192,6 @@ TEST_F(NosplitTest, InsideIfCondition) {
         EXPECT_EQ(Strings({"PP91: 'defined'"}), diags());
     }
     EXPECT_EQ("", pp("__assert(__nosplit(1), m)"));
-    EXPECT_TRUE(empty());
 }
 
 // T11: the text (spaces, line breaks, comments, line numbers) is that of
@@ -225,7 +217,6 @@ TEST_F(NosplitTest, TextEqualsVaArgsOracle) {
 TEST_F(NosplitTest, LineInMultiLineArguments) {
     EXPECT_EQ("1,2\n", pp("__nosplit(__LINE__,\n__LINE__)"));
     EXPECT_EQ("1,2\n", pp(kId + "ID(__LINE__,\n__LINE__)")); // same as the control
-    EXPECT_TRUE(empty());
 }
 
 // An IEC line comment at the end of an argument line is dropped like the
@@ -233,7 +224,6 @@ TEST_F(NosplitTest, LineInMultiLineArguments) {
 TEST_F(NosplitTest, LineCommentInArguments) {
     EXPECT_EQ("a, b\n", pp("__nosplit(a // c\n, b)"));
     EXPECT_EQ("a, b\n", pp(kId + "ID(a // c\n, b)")); // same as the control
-    EXPECT_TRUE(empty());
 }
 
 // The protection lasts for one preprocessing run only: the output text
@@ -242,7 +232,6 @@ TEST_F(NosplitTest, OutputFedAgainHasOrdinaryCommas) {
     std::string once = pp("__nosplit(a, b)");
     EXPECT_EQ("a, b", once);
     EXPECT_EQ("2", pp(kF + kG + "G(" + once + ")"));
-    EXPECT_TRUE(empty());
 }
 
 // T12: commas produced by expanding the arguments are protected too.
@@ -251,7 +240,6 @@ TEST_F(NosplitTest, CommasFromExpandedArgumentsDoNotSplit) {
     EXPECT_EQ("1", pp(kF + kG + ab + "G(__nosplit(AB))"));
     EXPECT_EQ("2", pp(kF + kG + ab + "G(AB)")); // control
     EXPECT_EQ("a, b", pp(ab + "__nosplit(AB)"));
-    EXPECT_TRUE(empty());
 }
 
 // T13: the protection survives several pre-expansions and the memoised
@@ -263,7 +251,6 @@ TEST_F(NosplitTest, MultiLevelAndMemoised) {
         "{#define TW(...) L3(__VA_ARGS__) L3(__VA_ARGS__)}";
     EXPECT_EQ("<3> <3> <3>", pp(defs + kStx + "L1(A, STX(case N of 1, 2: Y := 1;), B)"));
     EXPECT_EQ("<2> <2>", pp(defs + "TW(A, __nosplit(b, c))"));
-    EXPECT_TRUE(empty());
 }
 
 // T14: no hide set is added, and expansion still stops.
@@ -272,7 +259,6 @@ TEST_F(NosplitTest, HideSetsAndSelfReference) {
     EXPECT_EQ("R", pp("{#define R __nosplit(R)}R"));
     EXPECT_EQ("a, b", pp("__nosplit(__nosplit)(a, b)"));
     EXPECT_EQ("1", pp("{#define K(x) x}__nosplit(K)(1)"));
-    EXPECT_TRUE(empty());
 }
 
 // T15: a state directive in the arguments runs once at collection; a
@@ -287,7 +273,6 @@ TEST_F(NosplitTest, DirectivesInArguments) {
 // T16
 TEST_F(NosplitTest, NoParenIsPlainText) {
     EXPECT_EQ("__nosplit;", pp("__nosplit;"));
-    EXPECT_TRUE(empty());
 }
 
 // T17: each nesting level is one expand() call, bounded by the expansion
@@ -318,5 +303,4 @@ TEST_F(RobustnessTestNosplit, CoreBehaviour) {
     EXPECT_EQ("<2> <3>", pp(kTwoStage + kStxr + "OUT(A, STXR(case N of 1, 2: Y := 1;))"));
     EXPECT_EQ("a, , b", pp("__nosplit(a, , b)"));
     EXPECT_EQ("y", pp("{#if __has_builtin(__nosplit)}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
