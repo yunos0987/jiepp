@@ -65,6 +65,7 @@ TEST_F(RobustnessTest, ExpansionDepthGuardRestoresOnThrow) {
     // expansion_depth() past the limit of 3 (level 1: top-level file expand;
     // levels 2-4: one nested expand() per I(...) argument).
     EXPECT_THROW(pp("{#define I(a) (a)}\nI(I(I(I(0))))", env), Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED, code());
     EXPECT_EQ(0, env.expansion_depth());
 }
 

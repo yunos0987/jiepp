@@ -209,6 +209,7 @@ TEST_F(ArgExpandOnceTest, T25_ExpansionDepthGuardStillThrowsAndRestores_Guard) {
     EXPECT_THROW(
         pp("{#define I(a) (a)}{#define J(a) a a}J(I(I(I(0))))", env),
         Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED, code());
     EXPECT_EQ(0, env.expansion_depth());
 }
 

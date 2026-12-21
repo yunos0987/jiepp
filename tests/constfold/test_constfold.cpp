@@ -583,6 +583,7 @@ TEST_F(ConstfoldTest, FloatLiteralRangeErrorsContinueWithZero) {
         EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, r.failure) << expr;
         EXPECT_EQ(ValueKind::Bool, r.value.kind) << expr;
         EXPECT_TRUE(r.value.b) << expr;
+        EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code()) << expr;
     }
 }
 
@@ -592,8 +593,11 @@ TEST_F(ConstfoldTest, FloatLiteralSmallestSubnormalBoundary) {
     auto ok = eval_const_value("4.9e-324 > 0.0");
     EXPECT_EQ(Issue::Code::SUCCESS, ok.failure);
     EXPECT_TRUE(ok.value.b);
+    EXPECT_TRUE(empty());
     auto bad = eval_const_value("2.4e-324 = 0.0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, bad.failure);
+    EXPECT_NE(std::string::npos,
+              message().find("PP52: Invalid expression; 'float literal underflow: 2.4e-324'"));
 }
 
 // ---- Float literals are parsed in the C locale ----

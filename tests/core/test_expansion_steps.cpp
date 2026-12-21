@@ -1,7 +1,9 @@
 #include "test_helper.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // =====================================================================
 // PP64 (MAX_EXPANSION_STEPS_EXCEEDED): the cap on macro-expansion work.
@@ -46,6 +48,22 @@ protected:
         EXPECT_EQ(Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED, code());
         return env.expansion_steps();
     }
+
+    // Defined below, next to the tests that use them. `counted` lists the
+    // non-severe codes (like PP32) that the input may report and go on after.
+    std::uint64_t steps_of(const std::string& src, std::uint64_t limit, bool* threw,
+                           const std::vector<Issue::Code>& counted = {},
+                           std::vector<Issue::Code>* reported = nullptr);
+    std::uint64_t call_cost(const std::string& def, const std::string& call,
+                            const std::vector<Issue::Code>& counted = {});
+    void expect_exact_budget(const std::string& src,
+                             const std::vector<Issue::Code>& counted = {});
+    void expect_same_cost(const std::string& with_va_opt, const std::string& plain,
+                          const std::string& call, std::uint64_t expected,
+                          const std::vector<Issue::Code>& counted = {});
+
+    // Every code other than PP64 that steps_of() has taken, in order.
+    std::vector<Issue::Code> counted_seen_;
 };
 
 // ---- C1/C2: code, severity, text, default ----
@@ -261,11 +279,15 @@ TEST_F(ExpansionStepsTest, LibraryThrowsAndEnvIsReusable) {
 // is pushed (the rest of a successful paste's operand, and all of a failed
 // paste's operand) must be counted only once. These tests pin the exact step
 // count and the PP64 boundary of expansions with a multi-token right operand.
-namespace {
 
 // Runs `src` (PP32 is counted, not thrown) with `limit`
 // (0 = unlimited) and returns the step count; *threw tells whether PP64 stopped it.
-std::uint64_t steps_of(const std::string& src, std::uint64_t limit, bool* threw) {
+// Takes the run's diagnostics and checks them: PP64 is reported, as the last
+// one, exactly when *threw; every other code must be in `counted`. *reported,
+// when given, receives all of them.
+std::uint64_t ExpansionStepsTest::steps_of(const std::string& src, std::uint64_t limit,
+                                           bool* threw, const std::vector<Issue::Code>& counted,
+                                           std::vector<Issue::Code>* reported) {
     Env env = setup();
     env.set_max_expansion_steps(limit);
     try {
@@ -274,23 +296,47 @@ std::uint64_t steps_of(const std::string& src, std::uint64_t limit, bool* threw)
     } catch (const Issue::Exception&) {
         *threw = true;
     }
+    const std::vector<Issue::Code> cs = codes();
+    for (std::size_t i = 0; i < cs.size(); ++i) {
+        if (cs[i] == Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED)
+            EXPECT_TRUE(*threw && i + 1 == cs.size())
+                << "PP64 must be the last diagnostic of a stopped run: " << src;
+        else {
+            EXPECT_NE(counted.end(), std::find(counted.begin(), counted.end(), cs[i]))
+                << "unexpected " << Issue::codename(cs[i]) << ": " << src;
+            counted_seen_.push_back(cs[i]);
+        }
+    }
+    if (*threw)
+        EXPECT_TRUE(!cs.empty() && cs.back() == Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED)
+            << "a stopped run must report PP64: " << src;
+    if (reported)
+        *reported = cs;
     return env.expansion_steps();
 }
-
-} // namespace
 
 TEST_F(ExpansionStepsTest, FailedPasteChargesRightOperandOnce) {
     // x @@ (y z): ANY @@ LP is PP32; the five tokens ( y ' ' z ) are kept.
     const std::string src = "{#define F(a, b) a @@ b}F(x, (y z))\n";
     // 25 steps; counting the pushed operand tokens twice gave 30.
     constexpr std::uint64_t kSteps = 25;
+    // The one failed paste reports PP32 once per run. The pushed operand
+    // tokens are charged after it, so the run stopped one step short has
+    // already reported it.
+    const std::vector<Issue::Code> pp32 = {Issue::Code::INVALID_TOKEN_PASTING};
+    std::vector<Issue::Code> reported;
     bool threw = true;
-    EXPECT_EQ(kSteps, steps_of(src, 0, &threw));
+    EXPECT_EQ(kSteps, steps_of(src, 0, &threw, pp32, &reported));
     EXPECT_FALSE(threw);
-    (void)steps_of(src, kSteps, &threw);
+    EXPECT_EQ(pp32, reported);
+    (void)steps_of(src, kSteps, &threw, pp32, &reported);
     EXPECT_FALSE(threw) << "limit == steps must pass";
-    (void)steps_of(src, kSteps - 1, &threw);
+    EXPECT_EQ(pp32, reported);
+    (void)steps_of(src, kSteps - 1, &threw, pp32, &reported);
     EXPECT_TRUE(threw) << "limit == steps - 1 must stop with PP64";
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_TOKEN_PASTING,
+                                        Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED}),
+              reported);
 }
 
 TEST_F(ExpansionStepsTest, ValidPasteChargesRestOfRightOperandOnce) {
@@ -315,36 +361,37 @@ TEST_F(ExpansionStepsTest, ValidPasteChargesRestOfRightOperandOnce) {
 // with the same tokens written without it. The cost of a call is measured as
 // the steps of definition + call minus the steps of the definition alone, so
 // the length of the definition does not matter.
-namespace {
 
-std::uint64_t call_cost(const std::string& def, const std::string& call) {
+std::uint64_t ExpansionStepsTest::call_cost(const std::string& def, const std::string& call,
+                                            const std::vector<Issue::Code>& counted) {
     bool threw = true;
-    const std::uint64_t with_call = steps_of(def + call, 0, &threw);
+    const std::uint64_t with_call = steps_of(def + call, 0, &threw, counted);
     EXPECT_FALSE(threw);
-    return with_call - steps_of(def, 0, &threw);
+    return with_call - steps_of(def, 0, &threw, counted);
 }
 
 // `src` takes exactly its own step count: limit == steps passes, one less stops.
-void expect_exact_budget(const std::string& src) {
+void ExpansionStepsTest::expect_exact_budget(const std::string& src,
+                                             const std::vector<Issue::Code>& counted) {
     bool threw = true;
-    const std::uint64_t steps = steps_of(src, 0, &threw);
+    const std::uint64_t steps = steps_of(src, 0, &threw, counted);
     ASSERT_FALSE(threw);
-    (void)steps_of(src, steps, &threw);
+    (void)steps_of(src, steps, &threw, counted);
     EXPECT_FALSE(threw) << "limit == steps must pass: " << src;
-    (void)steps_of(src, steps - 1, &threw);
+    (void)steps_of(src, steps - 1, &threw, counted);
     EXPECT_TRUE(threw) << "limit == steps - 1 must stop with PP64: " << src;
 }
 
 // `with_va_opt` and `plain` (the same tokens without __VA_OPT__) must cost
 // `expected` steps per call, and `with_va_opt` must have an exact budget.
-void expect_same_cost(const std::string& with_va_opt, const std::string& plain,
-                      const std::string& call, std::uint64_t expected) {
-    EXPECT_EQ(expected, call_cost(plain, call)) << plain;
-    EXPECT_EQ(expected, call_cost(with_va_opt, call)) << with_va_opt;
-    expect_exact_budget(with_va_opt + call);
+void ExpansionStepsTest::expect_same_cost(const std::string& with_va_opt,
+                                          const std::string& plain, const std::string& call,
+                                          std::uint64_t expected,
+                                          const std::vector<Issue::Code>& counted) {
+    EXPECT_EQ(expected, call_cost(plain, call, counted)) << plain;
+    EXPECT_EQ(expected, call_cost(with_va_opt, call, counted)) << with_va_opt;
+    expect_exact_budget(with_va_opt + call, counted);
 }
-
-} // namespace
 
 TEST_F(ExpansionStepsTest, VaOptContentChargedOnce) {
     expect_same_cost("{#define M(...) __VA_OPT__(a b c d e f g h)}\n",
@@ -359,8 +406,14 @@ TEST_F(ExpansionStepsTest, GlueVaOptContentChargedOnce) {
     expect_same_cost("{#define M(...) __VA_OPT__(a b c d e f g x) @@ y}\n",
                      "{#define M(...) a b c d e f g x @@ y}\n", "M(1)\n", 36);
     // A failed paste (PP32, counted) pushes the whole operand.
+    counted_seen_.clear();
     expect_same_cost("{#define M(...) ( @@ __VA_OPT__(a b c d e f g h)}\n",
-                     "{#define M(...) ( @@ a b c d e f g h}\n", "M(1)\n", 37);
+                     "{#define M(...) ( @@ a b c d e f g h}\n", "M(1)\n", 37,
+                     {Issue::Code::INVALID_TOKEN_PASTING});
+    // One PP32 for each run with the call: two cost runs (plain and
+    // __VA_OPT__) and the three budget runs. The pushed operand is charged
+    // after the paste fails, so the run stopped one step short reports it too.
+    EXPECT_EQ(std::vector<Issue::Code>(5, Issue::Code::INVALID_TOKEN_PASTING), counted_seen_);
 }
 
 TEST_F(ExpansionStepsTest, GluePlacemarkerVaOptContentChargedOnce) {
@@ -408,15 +461,24 @@ TEST_F(ExpansionStepsTest, StringizeAndSkippedVaOptCostUnchanged) {
 // rescanned as separate tokens: the call costs what the body with the
 // __VA_OPT__ replaced by an empty parameter (or by its content) costs.
 TEST_F(ExpansionStepsTest, EmptyVaOptPlacemarkerCostsLikeTheWrittenOutBody) {
-    const auto same = [](const std::string& head, const std::string& with_va_opt,
-                         const std::string& written_out, const std::string& call,
-                         std::uint64_t expected) {
+    const auto same = [this](const std::string& head, const std::string& with_va_opt,
+                             const std::string& written_out, const std::string& call,
+                             std::uint64_t expected,
+                             const std::vector<Issue::Code>& counted = {}) {
         SCOPED_TRACE(head + " " + with_va_opt);
         expect_same_cost("{#define M" + head + " " + with_va_opt + "}\n",
-                         "{#define M" + head + " " + written_out + "}\n", call + "\n", expected);
+                         "{#define M" + head + " " + written_out + "}\n", call + "\n", expected,
+                         counted);
     };
     same("(a, e, ...)", "a __VA_OPT__(z) @@ y", "a e @@ y", "M(x, )", 14);
-    same("(a, e)", "a __VA_OPT__(z) @@ y", "a e @@ y", "M(x, )", 14);
+    // Not variadic: each {#define} of the __VA_OPT__ form warns PP80 (SPEC 3.4),
+    // once in each of its two cost runs and three budget runs; the plain
+    // form has none.
+    counted_seen_.clear();
+    same("(a, e)", "a __VA_OPT__(z) @@ y", "a e @@ y", "M(x, )", 14,
+         {Issue::Code::VA_OPT_OUTSIDE_VARIADIC_MACRO});
+    EXPECT_EQ(std::vector<Issue::Code>(5, Issue::Code::VA_OPT_OUTSIDE_VARIADIC_MACRO),
+              counted_seen_);
     same("(a, e, ...)", "( __VA_OPT__(z) @@ y", "( e @@ y", "M(x, )", 13);
     same("(a, e, ...)", "'s' __VA_OPT__(z) @@ y", "'s' e @@ y", "M(x, )", 13);
     same("(a, e, ...)", "a __VA_OPT__(z) @@ )", "a e @@ )", "M(x, )", 14);
@@ -451,5 +513,6 @@ TEST_F(ExpansionStepsTest, LibraryWritesNothingOnStop) {
     std::istringstream in(doubling_defs(24) + "D24\n");
     std::ostringstream out;
     EXPECT_THROW(preprocess(in, out, env), Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED, code());
     EXPECT_TRUE(out.str().empty());
 }

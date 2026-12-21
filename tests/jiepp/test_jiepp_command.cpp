@@ -304,6 +304,7 @@ TEST_F(JieppCommandTest, WerrorPromotesDOptionRedefineWarning) {
     opts.werror = true;
     opts.add_defines({"A=1", "A=2"});
     EXPECT_NE(0, jiepp_command(opts));
+    EXPECT_EQ("jiepp: error: PP35: Macro redefined; 'A'", message());
 }
 
 // ---- R4/C5: a lexer diagnostic raised while processing -D/-U uses the
@@ -340,6 +341,7 @@ TEST_F(JieppCommandTest, WerrorPromotesUOptionExtraTokensWarning) {
     opts.add_undefs({"A B"});
     opts.werror = true;
     EXPECT_NE(0, jiepp_command(opts));
+    EXPECT_EQ("jiepp: error: PP49: Extra tokens at end of directive; '{#undef A B}'", message());
 }
 
 // W13
@@ -2172,6 +2174,7 @@ TEST_F(JieppCommandTest, OutputFileNotTruncatedOnFailure) {
     opts.no_line_markers = true;
 
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure for {#error}";
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'boom'"}, diags());
 
     ASSERT_TRUE(fs::exists(output)) << "-o target should still exist after a failing run";
     std::string content = read_file(output);
@@ -2209,6 +2212,9 @@ TEST_F(JieppCommandTest, DepFileFailureLeavesMainOutputUntouched) {
     opts.no_line_markers = true;
 
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure writing the dep file";
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; "
+              "'/nonexistent/deeply/nested/path/dep_fail_main.d'",
+              message());
 
     ASSERT_TRUE(fs::exists(output)) << "-o target should still exist after a dep-file failure";
     std::string content = read_file(output);
@@ -2246,6 +2252,9 @@ TEST_F(JieppCommandTest, OutputOpenFailureRemovesFreshDepFile) {
     opts.dep_file = dep.generic_string();
 
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure opening -o";
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; "
+              "'/nonexistent/deeply/nested/path/output_open_fail.piec'",
+              message());
 
     EXPECT_FALSE(fs::exists(dep)) << "fresh dep file written by this failed run should have been removed";
 }
@@ -2858,6 +2867,12 @@ AFTER;
     // emitted.
     EXPECT_EQ(std::string::npos, out.find("SKIPPED")) << out;
     EXPECT_GE(Issue::error_count_, 2) << "expected #error and 1/0 to both count";
+    // One diagnostic for each of the four problems of the input, in order.
+    EXPECT_EQ((std::vector<std::string>{"PP91: 'stop'",
+                                        "PP52: Invalid expression; 'division by zero'",
+                                        "PP92: 'careful'",
+                                        "PP35: Macro redefined; 'FOO'"}),
+              diags());
 }
 
 // E3 destination table, row 1 vs row 2: the same continuable error, once
@@ -2875,6 +2890,7 @@ TEST_F(JieppCommandTest, ContinueModeErrorCountWithOutputFileWritesNothing) {
     opts.output_filepath = out_path.generic_string();
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_FALSE(fs::exists(out_path)) << "-o must not be created when error_count_ >= 1";
 }
 
@@ -2896,6 +2912,7 @@ TEST_F(JieppCommandTest, ContinueModeErrorCountLeavesExistingOutputFileUntouched
     opts.output_filepath = out_path.generic_string();
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     std::string actual = read_file(out_path);
     EXPECT_EQ(sentinel, actual);
 }
@@ -2917,6 +2934,7 @@ TEST_F(JieppCommandTest, ContinueModeDMPrintsFullMacroListOnStdoutDespiteError) 
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_NE(std::string::npos, out.find("{#define FOO 42}")) << out;
     EXPECT_NE(std::string::npos, out.find("{#define BAR 7}"))  << out;
 }
@@ -2940,6 +2958,9 @@ TEST_F(JieppCommandTest, ContinueModeDuplicateMacroParameterNotInDM) {
     EXPECT_EQ(std::string::npos, out.find("F(y,y)")) << out;
     EXPECT_EQ(std::string::npos, out.find("{#define G(")) << out;
     EXPECT_EQ(2, Issue::error_count_);
+    EXPECT_EQ((std::vector<std::string>{"PP36: Duplicate macro parameter name; 'y'",
+                                        "PP36: Duplicate macro parameter name; 'a'"}),
+              diags());
 }
 
 TEST_F(JieppCommandTest, ContinueModeDMWithOutputFileWritesNothing) {
@@ -2955,6 +2976,7 @@ TEST_F(JieppCommandTest, ContinueModeDMWithOutputFileWritesNothing) {
     opts.dM = true;
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_FALSE(fs::exists(out_path));
 }
 
@@ -2974,6 +2996,7 @@ TEST_F(JieppCommandTest, ContinueModeMWithoutMFPrintsNothingOnStdoutDespiteError
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_TRUE(out.empty()) << out;
 }
 
@@ -2996,6 +3019,7 @@ TEST_F(JieppCommandTest, ContinueModeMDPrintsOutputButSkipsDepFile) {
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_NE(std::string::npos, out.find("BEFORE")) << out;
     EXPECT_NE(std::string::npos, out.find("AFTER"))  << out;
     EXPECT_FALSE(fs::exists(dep_out)) << "-MD's dep file must not be written when error_count_ >= 1";
@@ -3020,6 +3044,8 @@ TEST_F(JieppCommandTest, AbortedMidExpandPrintsPartialOutputToStdout) {
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP11: No such file or directory; 'definitely_does_not_exist.iec'"},
+              diags());
     EXPECT_NE(std::string::npos, out.find("BEFORE")) << out;
     // Processing stopped at the failed #include: AFTER; was never reached.
     EXPECT_EQ(std::string::npos, out.find("AFTER")) << out;
@@ -3038,6 +3064,8 @@ TEST_F(JieppCommandTest, AbortedMidExpandWithOutputFileWritesNothing) {
     opts.output_filepath = out_path.generic_string();
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP11: No such file or directory; 'definitely_does_not_exist.iec'"},
+              diags());
     EXPECT_FALSE(fs::exists(out_path));
 }
 
@@ -3081,6 +3109,7 @@ TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildPrintsFullOutputToStdout) {
     }
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; 'e4b_dep_stdout.d'", message());
     EXPECT_NE(std::string::npos, out.find("BEFORE")) << out;
     EXPECT_NE(std::string::npos, out.find("AFTER"))  << out;
     EXPECT_TRUE(fs::is_directory(dep_out)) << "the blocking directory must be left alone, not removed";
@@ -3112,6 +3141,9 @@ TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildWithOutputFileWritesNothing
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    // The dep file is named after -o (an absolute temp path).
+    EXPECT_EQ(std::vector<std::string>{"PP10: An error occurred with the file; '" + dep_out.generic_string() + "'"},
+              diags());
     EXPECT_TRUE(out.empty()) << out;
     EXPECT_FALSE(fs::exists(out_path));
     EXPECT_TRUE(fs::is_directory(dep_out));
@@ -3140,6 +3172,8 @@ TEST_F(JieppCommandTest, OutputOpenFailureAfterBuildPrintsNothingToStdout) {
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; '/nonexistent/dir/e4b_o.piec'",
+              message());
     EXPECT_TRUE(out.empty()) << out;
 }
 
@@ -3294,6 +3328,8 @@ TEST_F(JieppCommandTest, BuiltinErrorContinuesAndFailsLikeHashError) {
     fs::remove(out_path, ec);
     opts.output_filepath = out_path.generic_string();
     EXPECT_EQ(1, jiepp_command(opts));
+    // The second run reports the same two diagnostics.
+    EXPECT_EQ((std::vector<std::string>{"PP91: 'first'", "PP91: 'second'"}), diags());
     EXPECT_FALSE(fs::exists(out_path)) << "-o must not be created when error_count_ >= 1";
 }
 
@@ -3319,6 +3355,8 @@ TEST_F(JieppCommandTest, UOptionOnBuiltinWarns) {
     opts.werror = true;
     out = run_capturing_stdout(opts, rc);
     EXPECT_EQ(1, rc);
+    EXPECT_EQ("jiepp: error: PP35: Macro redefined; '__assert: undefining built-in macro'",
+              message());
 }
 
 // __has_builtin lets a header detect that -D __assert= disabled __assert:

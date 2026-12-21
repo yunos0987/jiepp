@@ -209,6 +209,9 @@ TEST_F(RobustnessTestInputBytes, UnboundedStreamStopsEarly) {
         code = e.code;
     }
     EXPECT_EQ(Issue::Code::MAX_INPUT_BYTES_EXCEEDED, code);
+    EXPECT_EQ(std::vector<std::string>{"PP67: Maximum input size exceeded; 'limit 1048576 bytes; "
+                                       "use --max-input-bytes N to raise it (0 = no limit)'"},
+              diags());
     EXPECT_GT(sb.handed_out, limit);
     EXPECT_LE(sb.handed_out, limit + 64 * 1024);
 }

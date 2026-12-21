@@ -255,10 +255,14 @@ TEST_F(SubstCostTest, NestedVaOptCallCostIndependentOfDepth) {
     auto call_cost = [&](int k) {
         const std::string def = "{#define M(...) " + repeat("__VA_OPT__(", k) + "x" +
                                 repeat(")", k) + "}";
+        // Each run reports the nested __VA_OPT__ once, at the definition
+        // (variadic, so no PP80).
         Env env0 = setup();
         pp(def, env0);
+        EXPECT_EQ(std::vector<std::string>{kNested}, messages()) << k;
         Env env1 = setup();
         pp(def + "M(1)", env1);
+        EXPECT_EQ(std::vector<std::string>{kNested}, messages()) << k;
         return env1.expansion_steps() - env0.expansion_steps();
     };
     EXPECT_EQ(call_cost(3), call_cost(60));
@@ -610,6 +614,9 @@ TEST_F(SubstCostTest, NonVariadicVaOptSkippedContent_TimingGuard) {
         EXPECT_EQ(expected, out);
         EXPECT_LT(secs, 3.0) << body.substr(0, 16) << "... x" << kCalls << " took " << secs
                              << "s";
+        // The one __VA_OPT__ of the non-variadic F warns once, at the
+        // definition; the calls report nothing (SPEC 3.4).
+        EXPECT_EQ(vows("F", 1), messages()) << body.substr(0, 16);
     }
 }
 

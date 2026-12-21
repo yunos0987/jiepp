@@ -196,8 +196,9 @@ TEST_F(PreprocessTest, SpaceBetweenBraceAndHashOutputIsIdempotent) {
     // repeated preprocessing (each pass re-raises PP28, which is expected).
     std::string x = "{ #define X 1}X";
     std::string once = pp(x);
-    messages(); // drain PP28 from the first pass
+    EXPECT_EQ(Issue::Code::WHITESPACE_BEFORE_DIRECTIVE, code()); // PP28 of the first pass
     std::string twice = pp(once);
+    EXPECT_EQ(Issue::Code::WHITESPACE_BEFORE_DIRECTIVE, code()); // and of the second
     EXPECT_EQ(once, twice);
 }
 
@@ -635,11 +636,20 @@ TEST_F(PreprocessTest, EscapedOtherDirectivesInBarePragmaBodyDoNotRun) {
 // A pragma in a macro argument is expanded at the argument pre-expansion
 // and on every rescan; the directive does not run in any of them.
 TEST_F(PreprocessTest, EscapedDirectiveInPragmaInMacroArgumentDoesNotRun) {
+    // The lexer's PP23 and the drop's PP23, as for a bare pragma, once per
+    // call: the first expansion drops the directive from the pragma body, so
+    // the later expansions have nothing to report.
+    const std::vector<std::string> dropped = {
+        "PP23: Invalid preprocessor syntax; '{#define Q 1$} '",
+        "PP23: Invalid preprocessor syntax; '{#define Q 1$} }'",
+    };
     EXPECT_EQ("\n(*{$}*)\nQ\n",
               pp("{#define M(x) x}\nM({ ${#define Q 1$} })\nQ\n"));
     EXPECT_EQ(2, Issue::error_count_);
+    EXPECT_EQ(dropped, diag_tails(messages()));
     EXPECT_EQ("\n(*{$}*)\nQ\n",
               pp("{#define M(x) x}\nM(M({ ${#define Q 1$} }))\nQ\n"));
+    EXPECT_EQ(dropped, diag_tails(messages()));
 }
 
 // A pragma in a macro replacement list.
@@ -647,6 +657,11 @@ TEST_F(PreprocessTest, EscapedDirectiveInPragmaInMacroBodyDoesNotRun) {
     // The replacement list is "{ ${#define Q 1$} }" ($24 = '$').
     EXPECT_EQ("\n(*{$}*)\nQ\n", pp("{#define P ${ $24$7B#define Q 1$24$7D $}}\nP\nQ\n"));
     EXPECT_EQ(2, Issue::error_count_);
+    EXPECT_EQ((std::vector<std::string>{
+                  "PP23: Invalid preprocessor syntax; '{#define Q 1$} '",
+                  "PP23: Invalid preprocessor syntax; '{#define Q 1$} }'",
+              }),
+              diag_tails(messages()));
 }
 
 // A nested pragma body: the directive does not run at any depth.
@@ -715,10 +730,17 @@ TEST_F(PreprocessTest, DecodedDirectiveInOperandIsDropped) {
 // R1 in a replacement list: the gap that let a directive run through macro
 // expansion. Z must stay undefined however R is used.
 TEST_F(PreprocessTest, DecodedDirectiveInReplacementListIsDropped) {
+    // The body is re-lexed once, at the {#define} on line 1 (handle_define()),
+    // so each run reports the drop once there, however often R is used.
+    const std::vector<std::string> dropped = {
+        "<unknown location>:1.0: error: PP23: Invalid preprocessor syntax; '{#define Z 1}'"};
     EXPECT_EQ("\n\n(*{a  b }*)\nZ\n", pp("{#define R ${#define Z 1$}}\n{#define M(x) x}\n{ a R b }\nZ\n"));
     EXPECT_EQ(1, Issue::error_count_);
+    EXPECT_EQ(dropped, messages());
     EXPECT_EQ("\n\n \nZ\n", pp("{#define R ${#define Z 1$}}\n{#define M(x) x}\nR M(R)\nZ\n"));
+    EXPECT_EQ(dropped, messages());
     EXPECT_EQ("\n''\nZ\n", pp("{#define R ${#define Z 1$}}\n{#string R}\nZ\n"));
+    EXPECT_EQ(dropped, messages());
 }
 
 // A -D value is re-lexed like a {#define} body.
@@ -726,6 +748,8 @@ TEST_F(PreprocessTest, DecodedDirectiveInCommandLineDefineIsDropped) {
     Env e = setup({{"R", "{#define Z 1}"}}, false);
     EXPECT_EQ("a  b Z", pp("a R b Z", e));
     EXPECT_EQ(1, Issue::error_count_);
+    EXPECT_EQ(std::vector<std::string>{"PP23: Invalid preprocessor syntax; '{#define Z 1}'"},
+              diags());
 }
 
 // Guard: a directive written literally in a macro argument (not in a

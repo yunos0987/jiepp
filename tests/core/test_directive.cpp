@@ -651,6 +651,7 @@ TEST_F(DirectiveTest, OperandDiagnosticsStayOnOneLine) {
 // folding parser had accumulated before it gave up.
 TEST_F(DirectiveTest, SyntaxErrorExpressionIsFalse) {
     EXPECT_EQ("ok;", pp("{#if 1 x}yes;{#endif}ok;"));
+    EXPECT_EQ(std::vector<std::string>{"PP52: Invalid expression; '1 x'"}, diags());
 }
 
 TEST_F(DirectiveTest, NewlineInDirectiveLineCountUnchanged) {
@@ -1347,6 +1348,7 @@ TEST_F(DirectiveTest, SetLineInMacroArgumentRejectedAtOwnLine) {
 // call, and the output, are the same with and without the directive.
 TEST_F(DirectiveTest, DirectiveInMacroArgumentDoesNotChangeLineTracking) {
     const std::string with_dir = pp("{#define F(x) x}\nF(\n{#warning w}\n1) __LINE__\n__LINE__;");
+    EXPECT_EQ(std::vector<std::string>{"<unknown location>:3.0: warning: PP92: 'w'"}, messages());
     const std::string without_dir = pp("{#define F(x) x}\nF(\n\n1) __LINE__\n__LINE__;");
     EXPECT_EQ(without_dir, with_dir);
     // F's closing ')' is on line 4 and the last __LINE__ on line 5.

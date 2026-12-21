@@ -291,6 +291,8 @@ TEST_F(IssueTest, AbortSetCodeThrowsNotCounted) {
     // The aborting code itself is not counted: only the codes that let
     // processing go on are.
     EXPECT_EQ(0, Issue::error_count_);
+    // It is still reported.
+    EXPECT_EQ("test.iec:1.0: error: PP11: No such file or directory", message());
     Issue::pop();
 }
 
@@ -298,6 +300,7 @@ TEST_F(IssueTest, SevereThrowsNotCounted) {
     Issue::push({1, "test.iec"});
     EXPECT_THROW(Issue::fatal(), Issue::Exception);
     EXPECT_EQ(0, Issue::error_count_);
+    EXPECT_EQ("test.iec:1.0: error: PP01: A fatal error occurred.", message());
     Issue::pop();
 }
 
@@ -309,6 +312,7 @@ TEST_F(IssueTest, WerrorPromotedWarningCountedNotThrown) {
     Issue::werror_ = true;
     EXPECT_NO_THROW(ISSUE(WARNING_MESSAGE));
     EXPECT_EQ(1, Issue::error_count_);
+    EXPECT_EQ("test.iec:1.0: error: PP92: ''", message());
     Issue::pop();
 }
 
@@ -377,6 +381,7 @@ TEST_F(IssueTest, InitializeResetsErrorCount) {
     Issue::push({1, "test.iec"});
     EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
     EXPECT_EQ(1, Issue::error_count_);
+    EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     std::ostringstream local_stream;
     Issue::initialize(local_stream);
     EXPECT_EQ(0, Issue::error_count_);
@@ -567,8 +572,10 @@ TEST_F(IssueErrorLimitTest, ExactlyNErrorsNoPP65) {
 
 TEST_F(IssueErrorLimitTest, ZeroIsUnlimited) {
     Issue::error_limit_ = 0;
-    for (int i = 0; i < 50; ++i)
+    for (int i = 0; i < 50; ++i) {
         EXPECT_NO_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "e"));
+        EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code()) << i;
+    }
     EXPECT_EQ(50, Issue::error_count_);
 }
 
@@ -578,6 +585,10 @@ TEST_F(IssueErrorLimitTest, IgnoredAndWarningsNotCounted) {
         EXPECT_NO_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "ignored"));
         EXPECT_NO_THROW(Issue::happen(Issue::Code::MACRO_REDEFINED, "warning"));
         EXPECT_NO_THROW(Issue::happen(Issue::Code::INFO_MESSAGE, "info"));
+        // The ignored one is not printed; the warning and the info are.
+        EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::MACRO_REDEFINED,
+                                            Issue::Code::INFO_MESSAGE}),
+                  codes()) << i;
     }
     EXPECT_EQ(0, Issue::error_count_);
 }
@@ -593,6 +604,10 @@ TEST_F(IssueErrorLimitTest, PromotedWarningsCounted) {
     } catch (const Issue::Exception& e) {
         EXPECT_EQ(Issue::Code::TOO_MANY_ERRORS, e.code);
     }
+    // The three promoted warnings, then PP65 instead of the fourth.
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::MACRO_REDEFINED, Issue::Code::MACRO_REDEFINED,
+                                        Issue::Code::MACRO_REDEFINED, Issue::Code::TOO_MANY_ERRORS}),
+              codes());
 }
 
 // An abort code (PP11 here) at the limit keeps its own code: it stops the
@@ -606,6 +621,12 @@ TEST_F(IssueErrorLimitTest, AbortCodeAtLimitKeepsItsOwnCode) {
     } catch (const Issue::Exception& e) {
         EXPECT_EQ(Issue::Code::FILE_NOT_FOUND, e.code);
     }
+    // The PP11 is printed, and no PP65.
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::FILE_NOT_FOUND}),
+              codes());
 }
 
 TEST_F(IssueErrorLimitTest, IgnorePP65HasNoEffect) {
@@ -613,6 +634,12 @@ TEST_F(IssueErrorLimitTest, IgnorePP65HasNoEffect) {
     for (int i = 0; i < 3; ++i)
         Issue::happen(Issue::Code::INVALID_EXPRESSION, "e");
     EXPECT_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "e"), Issue::Exception);
+    // PP65 is printed in spite of {#ignore}.
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::TOO_MANY_ERRORS}),
+              codes());
 }
 
 TEST_F(IssueErrorLimitTest, InitializeResetsTheLimit) {

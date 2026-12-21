@@ -257,6 +257,9 @@ TEST_F(IncludeTest, EmptyFilenameContinues) {
     EXPECT_NE(std::string::npos, out.find('b')) << out;
     EXPECT_EQ('c', out.back()) << out;
     EXPECT_EQ(2, Issue::error_count_);
+    // One PP47 for each of the two empty filenames.
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_PATH, Issue::Code::INVALID_PATH}),
+              codes());
 }
 
 // __has_include answers 0 for an empty filename (a directory is not a file), with
@@ -347,6 +350,7 @@ TEST_F(IncludeTest, ExceptionInsideIncludeLeavesStacksBalanced) {
     const auto file_depth_before = env.num_of_files();
     EXPECT_THROW(pp("{#include '" + (DIR / "circular_a.iec").generic_string() + "'}", env),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_INCLUDE_DEPTH_EXCEEDED, code());
     EXPECT_EQ(loc_depth_before,  Issue::loc_stack_.size());
     EXPECT_EQ(file_depth_before, env.num_of_files());
 }
@@ -715,6 +719,7 @@ TEST_F(IncludeCountTest, SincludeIsCounted) {
     env.set_max_include_count(1);
     const std::string src = "{#sinclude '" + (dir_ / "inc.iec").generic_string() + "'}\n";
     EXPECT_TRUE(raises_pp66(env, repeat(src, 2)));
+    EXPECT_EQ(Issue::Code::MAX_INCLUDE_COUNT_EXCEEDED, code());
 }
 
 TEST_F(IncludeCountTest, PragmaOnceSkipsAreCounted) {
@@ -723,11 +728,13 @@ TEST_F(IncludeCountTest, PragmaOnceSkipsAreCounted) {
         env.set_max_include_count(4);
         const std::string o = pp(repeat(once_, 4), env);
         EXPECT_EQ(1u, count_of(o, "O")) << o;   // 3 of the 4 are skipped
+        EXPECT_TRUE(empty());
     }
     {
         Env env = setup();
         env.set_max_include_count(3);
         EXPECT_TRUE(raises_pp66(env, repeat(once_, 4)));
+        EXPECT_EQ(Issue::Code::MAX_INCLUDE_COUNT_EXCEEDED, code());
     }
 }
 
@@ -764,5 +771,7 @@ TEST_F(IncludeCountTest, IgnorePP66HasNoEffect) {
     Env env = setup();
     env.set_max_include_count(1);
     EXPECT_TRUE(raises_pp66(env, "{#ignore PP66}\n" + repeat(inc_, 2)));
+    // Not hidden either: the PP66 is still printed.
+    EXPECT_EQ(Issue::Code::MAX_INCLUDE_COUNT_EXCEEDED, code());
 }
 #endif

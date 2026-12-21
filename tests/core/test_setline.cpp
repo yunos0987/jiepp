@@ -200,6 +200,10 @@ TEST_F(SetlineTest, OnelineCComment) {
     // Via C-style comments (no space between /* and directive)
     EXPECT_EQ("(*{#:9}*)9;(*{#:19}*)19;",
         pp("/*{#line 10}*/{#info}__LINE__;/*{#line 20}*/{#info}__LINE__;"));
+    const auto c_oneline = codes();
+    ASSERT_EQ(2u, c_oneline.size());
+    EXPECT_EQ(Issue::Code::INFO_MESSAGE, c_oneline[0]);
+    EXPECT_EQ(Issue::Code::INFO_MESSAGE, c_oneline[1]);
 }
 
 TEST_F(SetlineTest, OnelinePascalComment) {

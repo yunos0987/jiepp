@@ -187,6 +187,11 @@ public:
         return o_.str().empty();
     }
 
+    // What no check has consumed yet.
+    std::string pending() const {
+        return o_.str();
+    }
+
     std::vector<std::string> messages() {
         std::vector<std::string> ms;
         std::istringstream i(release());
@@ -278,7 +283,11 @@ struct JieppTest : public ::testing::Test, public DiagBox {
         DiagBox::initialize();
     }
 
+    // A diagnostic that no check has consumed fails the test: a test names
+    // every diagnostic it expects, and nothing else may be reported.
     void TearDown() override {
+        if (!HasFatalFailure())
+            EXPECT_TRUE(empty()) << "unchecked diagnostics:\n" << pending();
         ::testing::Test::TearDown();
     }
 };

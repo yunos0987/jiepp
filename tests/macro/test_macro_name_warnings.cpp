@@ -98,6 +98,9 @@ TEST_F(MacroNameWarningTest, IfdefInInactiveGroupNotEvaluated) {
 TEST_F(MacroNameWarningTest, IfdefExtraTokensPreservesLineCount) {
     auto r = pp("{#ifdef A\nB}y{#endif}\n__LINE__");
     EXPECT_NE(std::string::npos, r.find("3"));
+    // The newline in the operand is folded to a space in the quoted text.
+    EXPECT_EQ(std::vector<std::string>{"PP49: Extra tokens at end of directive; '{#ifdef A B}'"},
+              diags());
 }
 
 // W9: -Werror / {#ignore PP49}.

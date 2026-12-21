@@ -77,6 +77,10 @@ TEST_F(MacroNameTest, RejectedUndefNotEchoedUnderDD) {
     std::string out = pp("{#undef 1}{#undef A}", env);
     EXPECT_EQ(std::string::npos, out.find("{#undef 1}"));
     EXPECT_NE(std::string::npos, out.find("{#undef A}"));
+    // Only the rejected one is reported; {#undef A} of an undefined A is not.
+    EXPECT_EQ(std::vector<std::string>{"PP30: Invalid define syntax; "
+                                       "'macro name must be an identifier: 1'"},
+              diags());
 }
 
 // ---- C2: {#ifdef}/{#ifndef} name validation ---------------------------

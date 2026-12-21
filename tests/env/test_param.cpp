@@ -45,6 +45,7 @@ TEST_F(ParamTest, SetMaxIncludeDepthRejectsOverflow) {
     Env env;
     EXPECT_THROW(env.set_max_include_depth(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
@@ -59,6 +60,7 @@ TEST_F(ParamTest, FixMaxIncludeDepthRejectsOverflow) {
     Env env;
     EXPECT_THROW(env.fix_max_include_depth(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
@@ -71,6 +73,7 @@ TEST_F(ParamTest, SetMaxExpansionDepthValidation) {
     EXPECT_EQ(100, env.get_max_expansion_depth());
     EXPECT_THROW(env.set_max_expansion_depth(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
 }
 
 TEST_F(ParamTest, MaxExpansionStepsDefaultAndZero) {
@@ -93,6 +96,7 @@ TEST_F(ParamTest, ChargeExpansionStepsBoundaryAndReset) {
     EXPECT_EQ(Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED, code());
     // Stays over the limit: a swallowed exception cannot buy free work.
     EXPECT_THROW(env.charge_expansion_steps(0), Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED, code());
     env.reset_expansion_steps();
     EXPECT_EQ(0u, env.expansion_steps());
     EXPECT_NO_THROW(env.charge_expansion_steps(10));
@@ -107,6 +111,7 @@ TEST_F(ParamTest, SetMaxIfNestingValidation) {
     EXPECT_EQ(128, env.get_max_if_nesting());
     EXPECT_THROW(env.set_max_if_nesting(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
 }
 
 TEST_F(ParamTest, MaxParameterValueBoundary) {
