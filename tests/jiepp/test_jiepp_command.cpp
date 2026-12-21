@@ -135,6 +135,16 @@ static void run_e2e(const std::string& testid,
     std::string actual_log_filepath = (actual_base / (testid + ".log")).generic_string();
     std::string actual_dep_filepath = (actual_base / (testid + ".d")).generic_string();
 
+    // e2e-actual/ survives between runs: remove this run's .piec and .d
+    // first, so a jiepp that exits 0 without writing them cannot pass by
+    // comparing the previous run's files (the .log is truncated below).
+    for (const std::string& stale : {actual_out_filepath, actual_dep_filepath}) {
+        std::error_code ec;
+        fs::remove(stale, ec);
+        if (ec)
+            FAIL() << "cannot remove previous actual output: " << stale << ": " << ec.message();
+    }
+
     std::ofstream actual_log_file(actual_log_filepath, std::ios::binary);
     Issue::initialize(actual_log_file);
 
@@ -194,6 +204,9 @@ static void run_e2e(const std::string& testid,
         // and pass silently.
         fs::path expect_out_filepath = O_DIR / (testid + ".piec");
         ASSERT_TRUE(fs::exists(expect_out_filepath)) << "missing golden: " << expect_out_filepath.generic_string();
+        // Likewise every actual output must exist: read_file() of a missing
+        // file is "", which would match an empty golden.
+        ASSERT_TRUE(fs::exists(actual_out_filepath)) << "no actual output: " << actual_out_filepath;
         std::string expect_out = read_file(expect_out_filepath);
         std::string actual_out = read_file(actual_out_filepath);
         EXPECT_EQ(expect_out, actual_out) << "out mismatch for: " << testid;
@@ -201,7 +214,8 @@ static void run_e2e(const std::string& testid,
         // Compare .d (dependency file)
         fs::path expect_dep_filepath = O_DIR / (testid + ".d");
         EXPECT_TRUE(fs::exists(expect_dep_filepath)) << "missing golden: " << expect_dep_filepath.generic_string();
-        if (fs::exists(expect_dep_filepath)) {
+        EXPECT_TRUE(fs::exists(actual_dep_filepath)) << "no actual dependency file: " << actual_dep_filepath;
+        if (fs::exists(expect_dep_filepath) && fs::exists(actual_dep_filepath)) {
             std::string expect_dep = read_file(expect_dep_filepath);
             std::string actual_dep = read_file(actual_dep_filepath);
             EXPECT_EQ(expect_dep, actual_dep) << "dep mismatch for: " << testid;
@@ -687,6 +701,11 @@ TEST_F(JieppCommandTest, DMOrderStableAcrossUndefRedefine) {
     // to the build tree too, like run_e2e()'s actual output.
     fs::create_directories(actual_dir() / "dM");
     std::string output_filepath = (actual_dir() / "dM/dM_order_undef_redefine.piec").generic_string();
+    // As in run_e2e(): remove the previous run's output, so this run cannot
+    // pass by reading it.
+    std::error_code ec;
+    fs::remove(output_filepath, ec);
+    ASSERT_FALSE(ec) << "cannot remove previous output: " << output_filepath << ": " << ec.message();
 
     char* argv[] = {
         const_cast<char*>("jiepp"),
@@ -699,6 +718,7 @@ TEST_F(JieppCommandTest, DMOrderStableAcrossUndefRedefine) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
+    ASSERT_TRUE(fs::exists(output_filepath)) << "no output: " << output_filepath;
     std::string actual = read_file(output_filepath);
 
     auto pos_a3 = actual.find("{#define A 3}");
