@@ -36,7 +36,9 @@ public:
     // pointer is the cached vector itself (no copy), with the tokens as
     // lexed, comments included. Comment removal (-nC) is not applied here,
     // since it can be switched between runs on one Env; the caller applies
-    // it to the copy it works on (expand(), file version).
+    // it to the copy it works on (expand(), file version). Every source file
+    // (the main input, -include files, {#include}/{#sinclude} files) is read
+    // here, through read_file() on a cache miss.
     static std::shared_ptr<const std::vector<Token>> tokens(const std::string& path, Env& env);
 
     // C11: the bounded readers of every source the preprocessor reads. Both
@@ -63,7 +65,9 @@ public:
     // text propagates as before. With check_stdio_stdin, std::ferror(stdin)
     // is also a read error (libstdc++'s cin is synced with stdio and sets no
     // badbit on a read error). A streambuf that reports an error only as end
-    // of input cannot be detected.
+    // of input (e.g. an MSVC std::ifstream passed by a library caller)
+    // cannot be detected. Used for the jiepp command's standard input
+    // (context "<stdin>") and the library's preprocess() stream ("<input>").
     static std::optional<std::string> read_stream(std::istream& input, Env& env,
                                                   const std::string& context,
                                                   bool check_stdio_stdin = false);

@@ -224,7 +224,8 @@ static bool is_command_line_entry(std::size_t i) {
 
 // The "In file included from" lines of the file of the diagnostic being
 // printed (SPEC 16), outermost first. An include point that is the command
-// line (an -include file) is shown as COMMAND_LINE_LOCATION, with no line;
+// line (an -include file) is shown as COMMAND_LINE_LOCATION, with no line
+// (told by the frame's command_line flag, not by comparing names);
 // any other is the includer's name (as {#line} left it) and the frame's line.
 static void print_include_stack(std::ostream& out, IssueMessage& message, Util::C1Pairs path_c1) {
     for (const auto& frame : Issue::include_frames_) {
@@ -267,7 +268,12 @@ void Issue::happen(Code code, std::string context, std::source_location loc) {
     // raised at its location instead and stops processing. The check does
     // not apply to a code that aborts on its own (aborts(): it stops the run
     // with its own, more specific code). PP65 is SEVERE, so it cannot
-    // re-enter this check, and the whole check is O(1).
+    // re-enter this check, and the whole check is O(1). It runs after the
+    // severity and the -Werror promotion above are decided (a promoted
+    // WARNING is an ERROR here) and before anything is printed or counted,
+    // so the ERROR it stops is neither printed nor counted. The count it
+    // compares is the process-wide error_count_, also when a library caller
+    // set error_limit_.
     if (error_limit_ > 0 && severity == Severity::ERROR && !aborts(code)
         && error_count_ >= error_limit_) {
         happen(Code::TOO_MANY_ERRORS,

@@ -263,9 +263,10 @@ std::vector<Token> CounterSetBuiltin::invoke(std::vector<std::vector<Token>>& ar
 std::vector<Token> NosplitBuiltin::invoke(std::vector<std::vector<Token>>& args,
                                           const std::vector<ArgWs>& ws,
                                           Env& env) const {
-    // Joined like __VA_ARGS__ (empty for an empty call) and expanded once.
-    // 'defined' is NOT suspended (unlike expand_message()): the result is
-    // part of an {#if} expression, like a function-macro argument.
+    // Joined like __VA_ARGS__ (select_arg(), VaJoin::plain; empty for an
+    // empty call) and expanded once. 'defined' is NOT suspended (no
+    // SuspendDefined, unlike expand_message()): the result is part of an
+    // {#if} expression, like a function-macro argument.
     std::vector<Token> joined = select_arg(0, args, /*is_va=*/true, &ws, VaJoin::plain);
     std::vector<Token> out;
     expand(joined, out, env);
@@ -314,9 +315,11 @@ std::string xml_escape(const std::string& text, bool quotes) {
 std::vector<Token> XmlBuiltin::invoke(std::vector<std::vector<Token>>& args,
                                       const std::vector<ArgWs>& ws,
                                       Env& env) const {
-    // Joined like @__VA_ARGS__ and expanded once (like __nosplit), then the
-    // text is built like `@` and escaped. __xmlattr gives one WSTRING token
-    // holding the double-quoted text; __xmltext gives the text itself.
+    // Joined like @__VA_ARGS__ (VaJoin::stringize) and expanded once (like
+    // __nosplit), then the text is built like `@` (stringize_text()) and
+    // escaped (xml_escape()). __xmlattr gives one WSTRING token holding the
+    // double-quoted text; __xmltext gives the text itself as one STRING
+    // token (none when the text is empty).
     std::vector<Token> joined = select_arg(0, args, /*is_va=*/true, &ws, VaJoin::stringize);
     std::vector<Token> expanded;
     expand(joined, expanded, env);
@@ -340,8 +343,9 @@ struct ArgSeparator {
 
 // The first ':=' or '=>' outside (...)/[...]. The lexer gives ':' '=' and
 // '=' '>' as separate tokens, so two adjacent tokens (no whitespace between
-// them) match as well as one token of that spelling (a glued ':=').
-// String, comment and pragma tokens never match: they are other token types.
+// them) match as well as one token of that spelling (a glued ':='); every
+// token matched is an ANY token. String, comment and pragma tokens never
+// match: they are other token types. One left-to-right pass over `ts`.
 std::optional<ArgSeparator> find_arg_separator(const std::vector<Token>& ts) {
     int depth = 0;
     for (std::size_t i = 0; i < ts.size(); ++i) {
@@ -381,8 +385,9 @@ std::vector<Token> trim_ws(const std::vector<Token>& ts, std::size_t from, std::
 std::vector<Token> ArgSplitBuiltin::invoke(std::vector<std::vector<Token>>& args,
                                            const std::vector<ArgWs>& ws,
                                            Env& env) const {
-    // Joined like __VA_ARGS__ and expanded once, like __nosplit; the
-    // result is rescanned like any built-in result.
+    // Joined like __VA_ARGS__ (VaJoin::plain) and expanded once, like
+    // __nosplit; the result is rescanned like any built-in result. __arg_dir
+    // gives an ANY token, "0" or "1".
     std::vector<Token> joined = select_arg(0, args, /*is_va=*/true, &ws, VaJoin::plain);
     std::vector<Token> expanded;
     expand(joined, expanded, env);

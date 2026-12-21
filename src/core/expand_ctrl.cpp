@@ -26,7 +26,8 @@ bool is_taken(const CtrlState& s) { return s.condition.value_or(false); }
 
 #ifndef NDEBUG
 // The definition the O(1) checks below stand for: every group in the
-// first `n` entries of the stack is taken.
+// first `n` entries of the stack is taken. A Debug build asserts that each
+// check agrees with it.
 bool all_taken(const std::vector<CtrlState>& stack, std::size_t n) {
     for (std::size_t i = 0; i < n; ++i)
         if (!is_taken(stack[i]))
@@ -215,7 +216,9 @@ bool eval_cond(const std::string& raw_cond, Env& env) {
 }
 
 // See expand_helpers.hpp for the contract. Mirrors eval_cond_str() +
-// eval_cond() on tokens instead of re-lexed text.
+// eval_cond() on tokens instead of re-lexed text: expand() runs on the
+// tokens under the same DefinedScope as eval_cond_str(), and only its output
+// text goes to eval_const_value().
 CondValue eval_cond_value_tokens(std::vector<Token> ts, Env& env) {
     CondValue r;
     auto note = [&r](Issue::Code code) {
@@ -339,7 +342,8 @@ void fail_operator_operand(DefinedOperator& defop, std::vector<Token>& ots,
 // The __has_builtin operator branch of expand(): `work` has the operator token
 // already popped. Errors follow the 'defined' branch (first error per
 // condition only, state kept in the DefinedOperator, remaining text not
-// evaluated by the caller); the result token is "1"/"0".
+// evaluated by the caller); the result token is "1"/"0". The operand NAME is
+// read from `work` as tokens, without macro expansion.
 [[gnu::noinline]] void expand_has_builtin(std::vector<Token>& work,
                                           std::vector<Token>& ots,
                                           Env& env,

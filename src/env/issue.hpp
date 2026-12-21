@@ -39,6 +39,9 @@ private:
 
 class IssueMessage;
 
+// Issue's state is static data (the location stack, the ignore, enable and
+// -Werror sets, the error count and limit, ...): one per process, shared by
+// every Env, and not thread-safe.
 class Issue {
 public:
     // ---- Severity ----
@@ -130,7 +133,8 @@ public:
     // ---- Off-by-default codes ----
     // A default-off code (today only UNDEFINED_IDENTIFIER, PP54, -Wundef)
     // is dropped by happen() -- no output, no count, no throw -- until
-    // enable() is called. initialize() clears the enabled set.
+    // enable() is called. initialize() clears the enabled set. is_enabled()
+    // asks whether happen() reports the code.
     static bool is_default_off(Code c) { return c == Code::UNDEFINED_IDENTIFIER; }
     static void enable(Code c) { enabled_.insert(c); }
     static bool is_enabled(Code c) { return !is_default_off(c) || enabled_.count(c) != 0; }
@@ -138,7 +142,8 @@ public:
     // ---- Per-code promotion (-Werror=<name>) ----
     // Like -Werror, but only for this code: happen() reports it as an ERROR
     // (counted, and processing goes on; see aborts()). Also
-    // enables the code, so a default-off code needs no separate enable().
+    // enables the code, so a default-off code needs no separate enable(),
+    // and takes it out of the -Wno-error= exemptions.
     // initialize() clears the set.
     static void add_werror(Code c) { werror_codes_.insert(c); werror_exempt_.erase(c); enabled_.insert(c); }
     // ---- Per-code demotion (-Wno-error=<name>) ----

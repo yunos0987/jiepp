@@ -182,9 +182,11 @@ static void glue_tokens(std::vector<Token>& src, std::vector<Token>& item, Env& 
     const std::optional<int> type = iec3_pasted_token_type(prev.text, next.text, &ident);
     if (!type) {
         // Report, then keep both operands as separate tokens (gcc/clang).
-        // Nothing of prev (text, hide set) changes. ISSUE runs before the
-        // push so a thrown Issue::Exception leaves src untouched, and `prev`
-        // is not used after the push (it may dangle). The two tokens now
+        // Nothing of prev (text, hide set) changes, and neither operand's
+        // relexed_pragma mark is cleared: only a successful paste (below)
+        // clears it. ISSUE runs before the push so a thrown
+        // Issue::Exception leaves src untouched, and `prev` is not used
+        // after the push (it may dangle). The two tokens now
         // meet where no token was written next to the other, so a space
         // goes between them if they would read as other tokens (SPEC §3.9),
         // as gcc/clang print a failed paste.

@@ -94,7 +94,8 @@ std::string format_dep_target(const JieppOptions& opts) {
 // here, never re-escaped. The main input comes first among the prerequisites
 // (gcc/clang: `main.c pre.h` for -include pre.h), the others in the order they
 // were read; `main_index` is its index in env.dependencies() (out of range
-// for stdin, which has none). With `phony` (-MP), an empty rule follows for
+// for stdin, which has none). env.dependencies() itself is in read order, so
+// the -include files come before the main input there. With `phony` (-MP), an empty rule follows for
 // each prerequisite except the main input, like gcc/clang -MP.
 void write_dep_rules(const std::string& target_text, DepMode dep_mode, std::ostream& output, const Env& env,
                      bool phony, std::size_t main_index) {
@@ -308,7 +309,10 @@ int jiepp_command(const JieppOptions& opts)
         // gcc/clang. -Wno-error=<name> also exempts the code from -Werror,
         // whichever comes first (also gcc/clang). A winning -Wno-<name> is
         // {#ignore <code>}, which happen() checks before promotion, so it
-        // hides a -Werror=<name> that came earlier.
+        // hides a -Werror=<name> that came earlier. Each code's winning
+        // on/off option becomes Issue::enable() / Issue::add_ignoring(), and
+        // its winning error option Issue::add_werror() /
+        // Issue::remove_werror().
         struct WarningState {
             std::optional<bool> on;
             std::optional<bool> error;
@@ -335,8 +339,9 @@ int jiepp_command(const JieppOptions& opts)
         }
 
         // A -D whose NAME is empty (-D=1) is a malformed option, not a bad
-        // definition: PP73 stops the run before any -D/-U is applied, like a
-        // missing value (PP72) does in parse_args().
+        // definition: PP73 (raised by define_macro_option() below) stops the
+        // run before any -D/-U is applied, like a missing value (PP72) does in
+        // parse_args().
         std::vector<std::pair<std::string, std::string>> defines(opts.macro_options.size());
         for (std::size_t k = 0; k < opts.macro_options.size(); ++k)
             if (opts.macro_options[k].kind == MacroOption::Kind::DEFINE)
@@ -347,10 +352,12 @@ int jiepp_command(const JieppOptions& opts)
         Env env = setup({}, opts.remove_comments);
 
         // -D and -U apply in the order written (-UX -DX=1 defines X; -DX=1
-        // -UX does not). Like a {#define} / {#undef} in the source, one that
-        // is rejected (an invalid name, a duplicate parameter, 'defined', ...)
-        // is reported and counted, then the rest of the options and the input
-        // are processed: the run ends with exit code 1 (gcc/clang). Only a
+        // -UX does not), each through apply_define_option() /
+        // apply_undef_option(). Like a {#define} / {#undef} in the source,
+        // one that is rejected (an invalid name, a duplicate parameter,
+        // 'defined', ...) is reported and counted, then the rest of the
+        // options and the input are processed: the run ends with exit code 1
+        // (gcc/clang). Only a
         // code that stops processing outright (Issue::aborts()) aborts here.
         {
             for (std::size_t k = 0; k < opts.macro_options.size(); ++k) {
@@ -371,8 +378,8 @@ int jiepp_command(const JieppOptions& opts)
             env.set_max_expansion_steps(static_cast<std::uint64_t>(*opts.max_expansion_steps));
         if (opts.max_include_count)
             env.set_max_include_count(*opts.max_include_count);
-        // C11: before the -include files are read; 0 (the default in every
-        // build) is no limit.
+        // C11: Env::set_max_input_bytes(), before the -include files are
+        // read; 0 (the default in every build) is no limit.
         if (opts.max_input_bytes)
             env.set_max_input_bytes(*opts.max_input_bytes);
         if (opts.max_if_nesting)

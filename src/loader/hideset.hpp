@@ -22,8 +22,8 @@
 // handles can denote equal sets without being `same()`.
 //
 // The name<->id table (intern/find_id/name_of) is process-global, never
-// shrinks, and is NOT thread-safe, like Issue's process-global state (see
-// ARCHITECTURE.md, loader/ section): a library host driving concurrent
+// shrinks, and is NOT thread-safe, like Issue's process-global state
+// (env/issue.hpp): a library host driving concurrent
 // preprocessing from multiple threads was already unsupported before this
 // change. HideSet values, and the Tokens carrying them, must not be copied
 // or destroyed concurrently from different threads, because the reference

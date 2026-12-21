@@ -242,6 +242,8 @@ struct Token {
 static_assert(sizeof(Token) <= sizeof(std::string) + 32,
               "Token grew: keep the flags as one-bit fields next to `type`");
 
+// The directive kinds (directive_token.def) are classified by bit mask: each
+// kind is a small number OR'ed with the MASK_* bits of its classes.
 struct DirectiveToken : Token {
     static constexpr int MASK_CTRL      = 0b1000'0000'0000'0000;
     static constexpr int MASK_CTRLEX    = 0b0100'0000'0000'0000;

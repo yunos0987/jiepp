@@ -327,6 +327,8 @@ void cf::CfParser::error(const std::string& msg) {
 }
 }
 
+// The scanner (constfold.l) gives the older spellings \and\ / \or\ the same
+// tokens as && / || (CF_LAND / CF_LOR), so both reach the same rules below.
 %token CF_LNOT CF_LAND CF_LOR CF_LXOR
 %token CF_TRUE CF_FALSE
 %token CF_NOT CF_AND CF_OR CF_XOR CF_MOD

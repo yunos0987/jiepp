@@ -741,9 +741,11 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 
 // The __has_include(...) operator (SPEC 7.5): the branch of expand() for the
 // keyword `kw`, already taken from `work`, while the transient 'defined'
-// operator is active and not suspended -- in an {#if}/{#elif} condition and
-// in the expression of __assert and __counter_set, written there or made by
-// a macro, like gcc/clang. A keyword not followed by '(' is an operand error
+// operator is active and not suspended -- in an {#if}/{#elif} condition
+// (eval_cond_str()) and in the expression of __assert and __counter_set
+// (eval_cond_value_tokens()), written there or made by a macro, like
+// gcc/clang. A keyword not followed by '(' (whitespace may come between
+// them) is an operand error
 // reported through `defop` (PP52 "missing '('", the whole condition false,
 // like __has_builtin and gcc/clang); in a sandbox build it is an ordinary
 // identifier (false is returned). Returns false, leaving `work` as it was,
@@ -753,8 +755,8 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 // (PP52), as before.
 //
 // The operand follows the path rules of {#include} (SPEC §7) and gcc/clang:
-// - a terminated string literal right after the '(' is the path, decoded
-//   (PP21) whether or not a ')' follows it;
+// - a terminated string literal (is_terminated_literal()) right after the
+//   '(' is the path, decoded (PP21) whether or not a ')' follows it;
 // - a '<' right after the '(' starts a header name up to the first '>'
 //   character (read_header_name()), not macro-expanded;
 // - an identifier that names a macro starts an operand that is
@@ -771,7 +773,8 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 // no token is read by two header names; the same holds for the operand of a
 // macro-expanded call once its ')' is found, and when the ')' is not there
 // the search reads to the end of `work` once and consumes everything it read
-// as the text of the malformed call.
+// as the text of the malformed call. The HasIncludeTest *_TimingGuard tests
+// (tests/core/test_has_include.cpp) check this.
 // In a sandbox build the operator is a filesystem probe: its first use in a
 // condition is PP62 (sandbox_has_include_reported()), and the call is left
 // as text.
@@ -1026,9 +1029,9 @@ std::vector<Token>& jiepp::preprocessor_detail::expand_reversed(std::vector<Toke
         }
 
         // ── __has_include(...) operator (SPEC 7.5) ──
-        // In the same places as __has_builtin, also before the macro lookup;
-        // without a '(' after it the keyword is an operand error (PP52; an
-        // identifier in a sandbox build).
+        // In the same places as __has_builtin, also before the hide-set
+        // check and the macro lookup; without a '(' after it the keyword is
+        // an operand error (PP52; an identifier in a sandbox build).
         if (t.type == Token::ANY && t.text.size() == 13 && t.text[0] == '_' &&
             t.text == "__has_include") {
             auto* hi_defop = dynamic_cast<DefinedOperator*>(env.lookup("defined"));
@@ -1688,9 +1691,10 @@ std::vector<Token>& expand(const std::string& filepath,
     ots.push_back(Token::line_pragma(0, disppath, env.is_standard_pragma_style()));
     ots.push_back(Token::newline());
     // The work stack is the one copy of the cached tokens this include
-    // makes: built reversed, and with comments removed in place under -nC
-    // (the cache keeps the tokens as lexed, since comment removal can be
-    // switched between runs on one Env, Param::set_remove_comments()), so a
+    // makes: built reversed, and with comments removed in place
+    // (iec3_remove_comments()) under -nC (the cache keeps the tokens as
+    // lexed, since comment removal can be switched between runs on one Env,
+    // Param::set_remove_comments()), so a
     // header included again and again under -nC is not copied twice.
     std::vector<Token> work;
     {

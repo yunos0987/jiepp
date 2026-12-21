@@ -54,7 +54,8 @@ struct EvalResult {
 // Like eval_const_expr(), but returns the typed value and the failure code
 // instead of a 0/1 truth value. Reports the same diagnostics. A failure is
 // also recorded for literal errors raised inside scanner/grammar actions
-// (invalid base or digit, integer/float literal overflow, float value out of
-// integer range), after which eval_const_expr() still returns the truth value
-// of the parsed expression.
+// (invalid base or digit, integer/float literal overflow, a nonzero float
+// literal underflowing to zero, float value out of integer range), after
+// which eval_const_expr() still returns the truth value of the parsed
+// expression.
 cf::EvalResult eval_const_value(const std::string& expr);

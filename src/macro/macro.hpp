@@ -34,7 +34,9 @@ struct VaOptSpan {
 
 // Computes the VaOptSpan table of `body` in O(body) (one backward pass, one
 // '('/')' stack pass, one prefix count). Returns an empty table when `body`
-// has no __VA_OPT__ token.
+// has no __VA_OPT__ token. Called once per macro, at definition time, by the
+// FunctionMacro and UserDefinedObjectMacro constructors, which keep the table
+// (subst() computes one itself only for a body that comes without a table).
 std::vector<VaOptSpan> compute_va_opt_spans(std::span<const Token> body);
 
 // ---------------------------------------------------------------------------
@@ -379,7 +381,9 @@ public:
 // for XML (no IEC '$' escaping; SPEC 12.12). __xmlattr escapes & < > " ' and
 // expands to one WSTRING token holding the double-quoted result (an attribute
 // value). __xmltext escapes only & < > and expands to the bare text as one
-// token that is neither a macro name nor rescanned (element content).
+// token that is neither a macro name nor rescanned (element content). The
+// __xmlattr result, a string literal, is not a macro name either: only an
+// ANY token is looked up as one.
 class XmlBuiltin : public BuiltinFunctionMacro {
 public:
     enum class Kind { attr, text };
