@@ -752,7 +752,9 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 // for a call that the main loop can pass through itself; otherwise the call
 // has been consumed and its result, or the text of a malformed call, written
 // to `ots`. A malformed call is left as text so the evaluator reports it
-// (PP52), as before.
+// (PP52), as before: for a malformed header name or macro-expanded operand,
+// the tokens read (the expanded ones, for a macro) are copied to `ots` after
+// the keyword.
 //
 // The operand follows the path rules of {#include} (SPEC §7) and gcc/clang:
 // - a terminated string literal (is_terminated_literal()) right after the

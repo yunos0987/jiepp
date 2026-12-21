@@ -42,8 +42,8 @@ public:
     static std::shared_ptr<const std::vector<Token>> tokens(const std::string& path, Env& env);
 
     // C11: the bounded readers of every source the preprocessor reads. Both
-    // read in chunks of READ_CHUNK bytes and charge each chunk to the input
-    // size budget (Env::charge_input_bytes(), PP67), so reading stops at
+    // read in chunks of READ_CHUNK bytes (64 KiB) and charge each chunk to
+    // the input size budget (Env::charge_input_bytes(), PP67), so reading stops at
     // most one chunk after the limit. A read error is PP10 at the current
     // Issue location, which throws (Issue::aborts()); the std::nullopt
     // return after it is defensive, and the partly read text is never

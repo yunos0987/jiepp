@@ -155,17 +155,20 @@ public:
     }
     std::string str() const override { return "defined"; }
 
-    // C3: set by expand()'s 'defined' branch (and by the __has_builtin
-    // branch, which shares this state) the first time an operand is
+    // C3: set by expand()'s 'defined' branch (and by the __has_builtin and
+    // __has_include branches, which share this state through
+    // fail_operator_operand()) the first time an operand is
     // missing/non-identifier or an opened '(' has no matching ')' within one
     // #if/#elif condition, so only the first such error in that condition is
     // reported (like clang) and eval_cond() can short-circuit the rest of
     // the expression without evaluating it. Not part of macro identity, so
     // equal() (which only checks the dynamic type) intentionally ignores it.
     bool operand_error = false;
-    // The code of that first error (INVALID_DEFINED_OPERAND, or
-    // INVALID_EXPRESSION for a missing ')'), set together with
-    // operand_error; read by eval_cond_value_tokens() as its failure code.
+    // The code of that first error (INVALID_DEFINED_OPERAND,
+    // INVALID_BUILTIN_OPERAND or INVALID_EXPRESSION; see
+    // fail_operator_operand() in expand_helpers.hpp for the operator
+    // branches), set together with operand_error; read by
+    // eval_cond_value_tokens() as its failure code.
     Issue::Code operand_error_code = Issue::Code::SUCCESS;
     // While true, expand() treats the word 'defined' as an ordinary
     // identifier instead of this operator. Set by __error/__assert while
@@ -381,9 +384,9 @@ public:
 // for XML (no IEC '$' escaping; SPEC 12.12). __xmlattr escapes & < > " ' and
 // expands to one WSTRING token holding the double-quoted result (an attribute
 // value). __xmltext escapes only & < > and expands to the bare text as one
-// token that is neither a macro name nor rescanned (element content). The
-// __xmlattr result, a string literal, is not a macro name either: only an
-// ANY token is looked up as one.
+// token (none when the text is empty) that is neither a macro name nor
+// rescanned (element content). The __xmlattr result, a string literal, is
+// not a macro name either: only an ANY token is looked up as one.
 class XmlBuiltin : public BuiltinFunctionMacro {
 public:
     enum class Kind { attr, text };

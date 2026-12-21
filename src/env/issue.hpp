@@ -190,7 +190,9 @@ public:
     // frame's serial (0 when there is none) differs from that of the last
     // diagnostic it printed with a source location (clang's LastIncludeLoc);
     // a diagnostic printed as "jiepp:" leaves it as it is. Nothing here
-    // builds text until a diagnostic is printed. show_include_stack_
+    // builds text until a diagnostic is printed: the comparison is one integer
+    // compare, and a run with no diagnostics only pushes and pops one frame
+    // per inclusion. show_include_stack_
     // (default true, --no-include-stack) turns the lines off; initialize()
     // resets all of it.
     struct IncludeFrame {

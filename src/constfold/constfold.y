@@ -162,7 +162,8 @@ static void integer_overflow(std::source_location loc = std::source_location::cu
 }
 
 // The checked Int operations: the two's-complement result (wrapped mod
-// 2^64), and PP55 when it differs from the mathematical one.
+// 2^64), and PP55 when it differs from the mathematical one. The overflow is
+// detected with __builtin_{add,sub,mul}_overflow.
 static int64_t checked_add(int64_t a, int64_t b) {
     int64_t r;
     if (__builtin_add_overflow(a, b, &r))

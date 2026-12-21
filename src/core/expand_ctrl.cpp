@@ -47,6 +47,8 @@ bool all_taken(const std::vector<CtrlState>& stack, std::size_t n) {
 // not matter here; the bottom entry is always `true`). So "every group is taken" is "the top
 // group is taken", and these checks need not walk the stack, which may be
 // --max-if-nesting deep and is checked for every token expand() reads.
+// ctrl_is_active() looks at the top entry only; ctrl_parent_active() looks at
+// the one just below it (stack[size - 2]) only.
 bool ctrl_is_active(const std::vector<CtrlState>& stack) {
     const bool active = is_taken(stack.back());
     assert(active == all_taken(stack, stack.size()));
