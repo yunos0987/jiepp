@@ -46,7 +46,7 @@ public:
 
     // ---- Issue codes ----
     enum class Code : unsigned int {
-#define JIEPP_ISSUE_CODE(name, id, severity, message) name = (id),
+#define JIEPP_ISSUE_CODE(name, id, severity, message, description) name = (id),
 #include "issue_codes.def"
 #undef JIEPP_ISSUE_CODE
     };

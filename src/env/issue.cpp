@@ -41,7 +41,7 @@ IssueMessage& Issue::message_ = PlainTextMessage::instance();
 
 Issue::Severity Issue::severity_of(Code code) {
     switch (code) {
-#define JIEPP_ISSUE_CODE(name, id, severity, message) \
+#define JIEPP_ISSUE_CODE(name, id, severity, message, description) \
     case Code::name: return Severity::severity;
 #include "issue_codes.def"
 #undef JIEPP_ISSUE_CODE
@@ -51,7 +51,7 @@ Issue::Severity Issue::severity_of(Code code) {
 
 std::string_view Issue::codename(Code code) {
     switch (code) {
-#define JIEPP_ISSUE_CODE(name, id, severity, message) \
+#define JIEPP_ISSUE_CODE(name, id, severity, message, description) \
     case Issue::Code::name: return #name;
 #include "issue_codes.def"
 #undef JIEPP_ISSUE_CODE

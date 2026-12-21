@@ -153,10 +153,10 @@ TEST_F(IssueTest, AbortSet) {
 // reads argv[++i] after reporting, so counting and going on would be undefined.
 TEST_F(IssueTest, CliCodesAbort) {
     int checked = 0;
-#define JIEPP_ISSUE_CODE(name, id, severity, message)             \
-    if ((id) >= 70 && (id) <= 79) {                               \
-        EXPECT_TRUE(Issue::aborts(Issue::Code::name)) << #name;   \
-        ++checked;                                                \
+#define JIEPP_ISSUE_CODE(name, id, severity, message, description) \
+    if ((id) >= 70 && (id) <= 79) {                                   \
+        EXPECT_TRUE(Issue::aborts(Issue::Code::name)) << #name;       \
+        ++checked;                                                    \
     }
 #include "env/issue_codes.def"
 #undef JIEPP_ISSUE_CODE
