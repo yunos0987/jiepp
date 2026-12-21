@@ -3,13 +3,13 @@
 // ---- Comparison operators ----
 
 TEST_F(ConstfoldTest, ExprLt) {
-    EXPECT_THROW(eval_const_expr("false<false"), Issue::Exception);
+    (void)eval_const_expr("false<false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("false<true"), Issue::Exception);
+    (void)eval_const_expr("false<true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true<false"), Issue::Exception);
+    (void)eval_const_expr("true<false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true<true"), Issue::Exception);
+    (void)eval_const_expr("true<true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_EQ(0LL, eval_const_expr("5<3"));
     EXPECT_EQ(0LL, eval_const_expr("0<0"));
@@ -24,13 +24,13 @@ TEST_F(ConstfoldTest, ExprLt) {
 }
 
 TEST_F(ConstfoldTest, ExprLe) {
-    EXPECT_THROW(eval_const_expr("false<=false"), Issue::Exception);
+    (void)eval_const_expr("false<=false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("false<=true"), Issue::Exception);
+    (void)eval_const_expr("false<=true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true<=false"), Issue::Exception);
+    (void)eval_const_expr("true<=false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true<=true"), Issue::Exception);
+    (void)eval_const_expr("true<=true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_EQ(0LL, eval_const_expr("5<=3"));
     EXPECT_NE(0LL, eval_const_expr("-5<=3"));
@@ -46,13 +46,13 @@ TEST_F(ConstfoldTest, ExprLe) {
 }
 
 TEST_F(ConstfoldTest, ExprGe) {
-    EXPECT_THROW(eval_const_expr("false>=false"), Issue::Exception);
+    (void)eval_const_expr("false>=false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("false>=true"), Issue::Exception);
+    (void)eval_const_expr("false>=true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true>=false"), Issue::Exception);
+    (void)eval_const_expr("true>=false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true>=true"), Issue::Exception);
+    (void)eval_const_expr("true>=true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_NE(0LL, eval_const_expr("0>=0"));
     EXPECT_EQ(0LL, eval_const_expr("0>=1"));
@@ -67,13 +67,13 @@ TEST_F(ConstfoldTest, ExprGe) {
 }
 
 TEST_F(ConstfoldTest, ExprGt) {
-    EXPECT_THROW(eval_const_expr("false>false"), Issue::Exception);
+    (void)eval_const_expr("false>false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("false>true"), Issue::Exception);
+    (void)eval_const_expr("false>true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true>false"), Issue::Exception);
+    (void)eval_const_expr("true>false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("true>true"), Issue::Exception);
+    (void)eval_const_expr("true>true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_EQ(0LL, eval_const_expr("0>0"));
     EXPECT_EQ(0LL, eval_const_expr("0>1"));

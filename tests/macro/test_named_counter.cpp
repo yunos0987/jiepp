@@ -60,7 +60,6 @@ TEST_F(NamedCounterTest, SetValueUsesIfEvaluator) {
 
 // N7: out of range is PP39 and leaves the counter unchanged.
 TEST_F(NamedCounterTest, SetValueOutOfRangeIsPP39) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("3", pp("__counter_set(a, 3)__counter_set(a, -1)__counter_set(a, 2147483648)"
                       "__counter_peek(a)"));
     EXPECT_EQ(Strings({pp39("__counter_set: value out of range 0..2147483647: -1"),
@@ -70,7 +69,6 @@ TEST_F(NamedCounterTest, SetValueOutOfRangeIsPP39) {
 
 // N7: an unevaluable value reports only the evaluator diagnostic.
 TEST_F(NamedCounterTest, SetInvalidExpressionLeavesCounterUnchanged) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("3", pp("__counter_set(a, 3)__counter_set(a, 1 +)__counter_set(a, )"
                       "__counter_set(a, TRUE + 1)__counter_set(a, 1 x)__counter_peek(a)"));
     EXPECT_EQ(Codes({Issue::Code::MISSING_EXPRESSION, Issue::Code::MISSING_EXPRESSION,
@@ -81,7 +79,6 @@ TEST_F(NamedCounterTest, SetInvalidExpressionLeavesCounterUnchanged) {
 // N4: the name must be exactly one identifier; nothing is output, and the
 // value of __counter_set is then not evaluated.
 TEST_F(NamedCounterTest, NameMustBeIdentifier) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__counter()__counter(1)__counter(a b)__counter('s')__counter(a[x,y])"
                      "__counter((*! d *) a)__counter_peek( )"));
     EXPECT_EQ(Strings({pp39("__counter: counter name missing"),
@@ -125,7 +122,6 @@ TEST_F(NamedCounterTest, CounterNamespaceIsSeparateFromMacros) {
 // N9: arity PP34 with the usual recovery (name output, arguments dropped
 // unexpanded).
 TEST_F(NamedCounterTest, WrongArgumentCountIsPP34) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("__counter __counter_peek __counter_set __counter_set 0",
               pp("__counter(a, b) __counter_peek(a, b) __counter_set(a) __counter_set(a, 1, 2) "
                  "__counter_peek(a)"));
@@ -134,7 +130,6 @@ TEST_F(NamedCounterTest, WrongArgumentCountIsPP34) {
 
 // N8: overflow saturates at 2147483647 with PP53, like __COUNTER__.
 TEST_F(NamedCounterTest, OverflowSaturatesWithPP53) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("2147483647 2147483647 2147483647 2147483647",
               pp("__counter_set(a, 2147483647)__counter(a) __counter(a) __counter(a) __counter_peek(a)", env));
@@ -157,7 +152,6 @@ TEST_F(NamedCounterTest, NoEffectInDisabledGroup) {
 
 // N10: the arguments of a PP34-rejected call are dropped unexpanded.
 TEST_F(NamedCounterTest, NoIncrementInsideRejectedCallArguments) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("F2 0", pp("{#define F2(a, b) a b}F2(__counter(a)) __counter(a)"));
     EXPECT_EQ(Codes({Issue::Code::ARGUMENT_COUNT_MISMATCH}), codes());
 }
@@ -202,7 +196,6 @@ TEST_F(NamedCounterTest, StateIsPerEnv) {
 
 // N16: {#ifdef}/defined see the built-ins; {#undef} removes them.
 TEST_F(NamedCounterTest, IfdefSeesCounterBuiltins) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("123", pp("{#ifdef __counter}1{#endif}{#if defined(__counter_peek)}2{#endif}"
                         "{#ifndef __counter_set}n{#else}3{#endif}"));
     EXPECT_TRUE(empty());
@@ -218,7 +211,6 @@ TEST_F(NamedCounterTest, CounterMacroUnaffected) {
 
 // N19: diagnostics at the closing-parenthesis line of the call.
 TEST_F(NamedCounterTest, DiagnosticsAtClosingParenLine) {
-    Issue::ContinueMode guard({});
     pp("x\n__counter(\n1\n)\n__counter_set(a,\n2147483647)__counter(a)__counter(\na\n)\ny");
     EXPECT_EQ(Strings({"<unknown location>:4.0: error: " +
                            pp39("__counter: counter name must be an identifier: 1"),
@@ -249,7 +241,6 @@ TEST_F(NamedCounterTest, WatchpointIdenticalRedefinitionSilent) {
 
 // N7 (H1): the typed value is stored, never the 0/1 truth value.
 TEST_F(NamedCounterTest, SetValueKinds) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("10 10 255 1 1 2147483647",
               pp("__counter_set(a, 10)__counter_peek(a) "
                  "__counter_set(a, -1)__counter_set(a, 2147483648)__counter_set(a, 2.5)__counter_peek(a) "
@@ -265,7 +256,6 @@ TEST_F(NamedCounterTest, SetValueKinds) {
 
 // N7 (M1): literal errors raised inside constfold actions are failures.
 TEST_F(NamedCounterTest, SetLiteralErrorsLeaveCounterUnchanged) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("3", pp("__counter_set(a, 3)__counter_set(a, 99999999999999999999)"
                       "__counter_set(a, 2#102)__counter_peek(a)"));
     EXPECT_EQ(Codes(2, Issue::Code::INVALID_EXPRESSION), codes());
@@ -276,7 +266,6 @@ TEST_F(NamedCounterTest, SetLiteralErrorsLeaveCounterUnchanged) {
 // by zero is a failure too (SPEC 6.3), so under {#ignore PP52} it is PP39 and
 // the counter keeps its value.
 TEST_F(NamedCounterTest, SetWithSuppressedDiagReportsPP39) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("3", pp("{#ignore PP52}__counter_set(a, 3)__counter_set(a, 1 x)__counter_peek(a)"));
     EXPECT_EQ(Strings({pp39("__counter_set: value could not be evaluated: 1 x")}), diags());
     // {#ignore} persists across pp() calls within one test: PP52 stays ignored.
@@ -292,7 +281,6 @@ TEST_F(NamedCounterTest, SetWithSuppressedDiagReportsPP39) {
 // Division and modulo by zero report PP52 and fail the evaluation (SPEC
 // 6.3, like clang's {#if}): the counter keeps its value.
 TEST_F(NamedCounterTest, SetDivisionByZeroKeepsValue) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("3", pp("__counter_set(a, 3)__counter_set(a, 10 / 0 + 7)__counter_peek(a)"));
     EXPECT_EQ(Strings({"PP52: Invalid expression; 'division by zero'"}), diags());
     EXPECT_EQ("5", pp("__counter_set(a, 5)__counter_set(a, 10 mod 0)__counter_peek(a)"));
@@ -302,7 +290,6 @@ TEST_F(NamedCounterTest, SetDivisionByZeroKeepsValue) {
 // SPEC 6.4: a dead operand never makes __counter_set fail; the value is
 // stored and nothing is reported.
 TEST_F(NamedCounterTest, SetDeadOperandNotFailure) {
-    Issue::ContinueMode guard({});
     // A Boolean value is stored as 0 / 1 (SPEC 12.10).
     EXPECT_EQ("1", pp("__counter_set(a, TRUE \\or\\ 10 / 0 = 1)__counter_peek(a)"));
     EXPECT_EQ(Strings(), diags());
@@ -317,14 +304,12 @@ TEST_F(NamedCounterTest, SetDeadOperandNotFailure) {
 
 // E27 (L4): a counter in an __assert expression counts once per evaluation.
 TEST_F(NamedCounterTest, CounterInsideAssertExpr) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("2", pp("__assert(__counter(a) < 1, m)__assert(__counter(a) < 1, m)__counter_peek(a)"));
     EXPECT_EQ(Strings({"PP91: 'm'"}), diags());
 }
 
 // R2-C2: the values live in the Env, not in the built-in macro objects.
 TEST_F(NamedCounterTest, ValuesSurviveUndefOfBuiltin) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("0 1 __counter(a)", pp("__counter(a) __counter(a){#undef __counter}__counter(a)", env));
     EXPECT_EQ(Strings({"PP35: Macro redefined; '__counter: undefining built-in macro'"}), diags());
@@ -335,7 +320,6 @@ TEST_F(NamedCounterTest, ValuesSurviveUndefOfBuiltin) {
 
 // N16 (M5): undefining or redefining a counter built-in warns PP35.
 TEST_F(NamedCounterTest, UndefOrRedefineCounterBuiltinWarns) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("__counter_set(a, 1)", pp("{#undef __counter_set}__counter_set(a, 1)"));
     EXPECT_EQ(Strings({"PP35: Macro redefined; '__counter_set: undefining built-in macro'"}), diags());
     EXPECT_EQ("1", pp("{#define __counter_peek 1}__counter_peek"));
@@ -352,7 +336,6 @@ TEST_F(NamedCounterTest, MisspeltNameIsNewCounter) {
 // A __has_include without '(' in the value is PP52, an evaluation failure:
 // the counter keeps its value.
 TEST_F(NamedCounterTest, SetBareHasIncludeKeepsValue) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("2", pp("__counter_set(a, 2)__counter_set(a, __has_include)__counter_peek(a)"));
     EXPECT_EQ(Strings({"PP52: Invalid expression; 'missing '(' after '__has_include''"}), diags());
 }

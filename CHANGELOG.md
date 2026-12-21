@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+### 互換性に影響する変更 / Breaking changes
+
+- ライブラリ利用者向け。jiepp_lib を C++ から使うとき、ERROR（`-Werror` で昇格した警告を含む）で `Issue::Exception` を投げず、件数を数えて処理を続けるようにした（jiepp コマンドと同じ規則）。例外を投げるのは SEVERE と `PP10`〜`PP14`・`PP60`・`PP61`・`PP70`〜`PP76` だけ（`Issue::aborts()`。固定で、足したり外したりする手段はない）。以前は既定ですべての ERROR が例外を投げ、`preprocess()` / `preprocess_text()` は出力を書かず、誤った定義を渡した `setup()` は `Env` を返さなかった。今は `preprocess()` / `preprocess_text()` が入力の最後まで処理して出力を書く。エラーの有無は、新しい `Env::error_count()` で調べる。`preprocess()` / `preprocess_text()` は入口で 0 に戻すので、呼び出しの後の値がその呼び出しの ERROR の件数になる。`setup()` に渡した定義（`-D` に当たる）と `apply_define_option()` / `apply_undef_option()` の誤りもその `Env` の件数に足すが、次の `preprocess()` が 0 に戻すので、`setup()` の直後に調べる。`expand()` を直接呼ぶ場合は 0 に戻さず積み増すので、`Env::reset_error_count()`（これも新しい）で戻す。`Env` の設定関数（`set_max_include_depth()` など）に不正な値を渡したとき（`PP44`）も、例外を投げずに値を変えず `false` を返す（この件数は `Env::error_count()` には入らず、プロセス全体の `Issue::error_count_` に入る）。jiepp コマンドの出力と終了コードは変わらない（SPECIFICATION.md §16「処理の継続と中断」）
+- ライブラリ利用者向け。`Issue::error_limit_`（`--error-limit` に当たる。`PP65`）を、ライブラリで設定したときも効くようにした。比べる件数はプロセス全体の `Issue::error_count_` で、`Issue::initialize()` で 0 に戻るまで `Env` と呼び出しをまたいで積み上がる。既定は 0（無制限）のまま。以前は jiepp コマンドの中でだけ効き、ライブラリで設定しても何も起きなかった（SPECIFICATION.md §16）
+- ライブラリ利用者向け。次の API を削除した。ERROR ごとに例外を投げるかを選んでいた `Issue::Blocking`・`Issue::add_blocking()`・`Issue::remove_blocking()`・`Issue::is_blocked()`・`Issue::blockings_`、jiepp コマンドが使っていた継続のガード `Issue::ContinueMode` と `Issue::continue_mode_`・`Issue::continue_abort_codes_`（例外を投げるコードは `Issue::aborts()` で固定になった）、使われていなかった `Param::fix_remove_comments()`（コメント除去の設定を固定する）
+
 ### ビルドと CI / Build and CI
 
 - `JieppCommandTest.BoostPreprocessorIntegration` を Debug ビルドでも実行するようにした（以前は `#ifdef NDEBUG` で囲まれ、Debug では何もせずに成功していた）。Debug ビルドで数秒かかる

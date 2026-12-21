@@ -233,7 +233,8 @@ TEST_F(ExpansionStepsTest, NoDirectiveToRaiseTheLimit) {
     // so this is an unknown directive (PP45), and the limit is untouched.
     Env env = setup();
     env.set_max_expansion_steps(kLimit);
-    EXPECT_THROW(pp("{#max_expansion_steps 0}\n", env), Issue::Exception);
+    (void)pp("{#max_expansion_steps 0}\n", env);
+    EXPECT_EQ(Issue::Code::UNKNOWN_DIRECTIVE, code());
     EXPECT_EQ(kLimit, env.get_max_expansion_steps());
 }
 #endif
@@ -262,10 +263,9 @@ TEST_F(ExpansionStepsTest, LibraryThrowsAndEnvIsReusable) {
 // count and the PP64 boundary of expansions with a multi-token right operand.
 namespace {
 
-// Runs `src` in continue mode (PP32 is counted, not thrown) with `limit`
+// Runs `src` (PP32 is counted, not thrown) with `limit`
 // (0 = unlimited) and returns the step count; *threw tells whether PP64 stopped it.
 std::uint64_t steps_of(const std::string& src, std::uint64_t limit, bool* threw) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     env.set_max_expansion_steps(limit);
     try {
@@ -358,7 +358,7 @@ TEST_F(ExpansionStepsTest, GlueVaOptContentChargedOnce) {
     // Left operand of @@.
     expect_same_cost("{#define M(...) __VA_OPT__(a b c d e f g x) @@ y}\n",
                      "{#define M(...) a b c d e f g x @@ y}\n", "M(1)\n", 36);
-    // A failed paste (PP32, continue mode) pushes the whole operand.
+    // A failed paste (PP32, counted) pushes the whole operand.
     expect_same_cost("{#define M(...) ( @@ __VA_OPT__(a b c d e f g h)}\n",
                      "{#define M(...) ( @@ a b c d e f g h}\n", "M(1)\n", 37);
 }

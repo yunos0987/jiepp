@@ -627,7 +627,7 @@ TEST_F(SmokeTest, ExpansionStepsSilentStillExitsOne) {
 }
 
 TEST_F(SmokeTest, ExpansionStepsStopsEvenAfterOtherErrors) {
-    // Continue mode keeps going past PP34 but PP64 (SEVERE) still stops it.
+    // An ERROR such as PP34 is counted and processing goes on, but PP64 (SEVERE) still stops it.
     fs::path input = tmp_dir_ / "steps_bomb_continue.iec";
     write_file(input, step_bomb_source(24, "{#define P(x) x}\nP(1,2)\n"));
 
@@ -796,7 +796,7 @@ TEST_F(SmokeTest, UnclosedDirectiveInDeepRelexKeepsPP23) {
 //
 // A nested __VA_OPT__ in a function-like macro is rejected when the macro is
 // defined: one PP37, the macro is not defined, the call stays as text. Before,
-// the macro was defined, and with PP37 ignored or in continue mode its content
+// the macro was defined, and with PP37 ignored or counted its content
 // was still substituted, recursing subst() -> subst() once per level without
 // passing through expand()'s stack check: 5000 levels exhausted a 1 MiB stack
 // (--recursion-limit 128) in both Debug and Release on every OS. That path is
@@ -831,8 +831,8 @@ TEST_F(SmokeTest, NestedVaOptIgnoredPP37IsNotDefined) {
 }
 #endif
 
-// Same input without {#ignore} (restricted in sandbox builds): the CLI's
-// continue mode counts the one PP37 and goes on. The RobustnessTest* fixture
+// Same input without {#ignore} (restricted in sandbox builds): the CLI
+// counts the one PP37 and goes on. The RobustnessTest* fixture
 // name matches the sandbox test presets' filter ^(Sandbox|RobustnessTest), so
 // this runs in both normal and sandbox builds. --error-limit 0 keeps the
 // default limit (100 in a sandbox build) out of the way.

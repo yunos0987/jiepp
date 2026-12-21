@@ -3232,8 +3232,8 @@ TEST_F(JieppCommandTest, SilentStillCountsErrorsAndExitsNonZero) {
 }
 
 // C: PP45 (UNKNOWN_DIRECTIVE) is now ERROR, like gcc's "invalid
-// preprocessing directive": it is not in jiepp_continue_abort_codes(), so
-// continue mode counts it and keeps going, exiting 1 with the rest of the
+// preprocessing directive": it is not in the abort set (Issue::aborts()),
+// so it is counted and processing keeps going, exiting 1 with the rest of the
 // file still emitted.
 TEST_F(JieppCommandTest, UnknownDirectiveIsErrorAndContinues) {
     fs::current_path(jiepp_root_dir());

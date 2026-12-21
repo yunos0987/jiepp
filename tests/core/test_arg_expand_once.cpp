@@ -130,7 +130,6 @@ TEST_F(ArgExpandOnceTest, T16_UnusedAndStringizeOnlyParametersNeverExpand_Guard)
 // ---- T17-T18: a diagnostic raised while expanding an actual fires once ----
 
 TEST_F(ArgExpandOnceTest, T17_DiagnosticFiresOnceForDoubleUseParameter) {
-    Issue::ContinueMode guard({});
     pp("{#define P(x) x+1}{#define F(a) a a}F(P(2,3))");
     auto cs = codes();
     ASSERT_EQ(1u, cs.size());
@@ -138,7 +137,6 @@ TEST_F(ArgExpandOnceTest, T17_DiagnosticFiresOnceForDoubleUseParameter) {
 }
 
 TEST_F(ArgExpandOnceTest, T18_DiagnosticFiresOnceAcrossVaOptAndPlainUse) {
-    Issue::ContinueMode guard({});
     pp("{#define P(x) x+1}"
        "{#define X(...) @__VA_OPT__(__VA_ARGS__) | __VA_ARGS__}X(P(2,3))");
     auto cs = codes();

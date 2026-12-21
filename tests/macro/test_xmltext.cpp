@@ -135,7 +135,6 @@ TEST_F(XmltextTest, GuardNotListedByDumpMacros) {
 // ---- errors and edge cases ----
 
 TEST_F(XmltextTest, UnclosedParenthesisIsPP34) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("x ", pp("x __xmltext(a"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());

@@ -94,7 +94,7 @@ TEST_F(DirectiveParserTest, EscapeError) {
         "{#id $i$d}",
     };
     for (const auto* input : cases) {
-        EXPECT_THROW(parse_directive(input), Issue::Exception);
+        (void)parse_directive(input);
         EXPECT_EQ(Issue::Code::INVALID_ESCAPE_SEQUENCE, code()) << input;
     }
     EXPECT_TRUE(empty());
@@ -149,7 +149,6 @@ TEST_F(DirectiveParserTest, DecodeTextAllEscapes) {
 TEST_F(DirectiveParserTest, DecodeTextInvalidEscapes) {
     // An invalid escape is kept literally, and PP21 is raised once per
     // decoded text however many invalid escapes it has.
-    Issue::remove_blocking(Issue::Code::INVALID_ESCAPE_SEQUENCE);
     const std::pair<const char*, const char*> cases[] = {
         {"$x", "$x"}, {"$4", "$4"}, {"$4G", "$4G"}, {"$", "$"},
         {"a$qb$qc", "a$qb$qc"}, {"$4$n", "$4\n"}, {"$4$$", "$4$"},
@@ -266,7 +265,7 @@ TEST_F(DirectiveParserTest, DecodePathLiteral) {
     EXPECT_EQ(R"(a"b)", decode_path_literal(R"("a$"b")"));
     EXPECT_EQ("a}b", decode_path_literal(R"('a}b')"));
     EXPECT_TRUE(empty());
-    EXPECT_THROW(decode_path_literal(R"('f$q.iec')"), Issue::Exception);
+    (void)decode_path_literal(R"('f$q.iec')");
     EXPECT_EQ(Issue::Code::INVALID_ESCAPE_SEQUENCE, code());
 }
 

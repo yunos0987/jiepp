@@ -214,10 +214,13 @@ TEST_F(IncludeTest, IncludeDirectory) {
 // is an ordinary error, so unlike a missing file (PP11) or a directory (PP14)
 // it does not stop the run in the CLI (see SmokeTest).
 static void expect_include_error(JieppTest& t, const std::string& src,
-                                 const std::string& expected_tail) {
+                                 const std::string& expected_tail, bool aborts = false) {
     Issue::initialize(t.output());
     t.DiagBox::initialize();
-    EXPECT_THROW(pp(src), Issue::Exception) << src;
+    if (aborts)
+        EXPECT_THROW(pp(src), Issue::Exception) << src;
+    else
+        (void)pp(src);
     const std::string m = t.message();
     EXPECT_NE(std::string::npos, m.find(expected_tail)) << src << " -> " << m;
 }
@@ -244,10 +247,9 @@ TEST_F(IncludeTest, EmptyFilenameWithoutSyspathIsPP47) {
         expect_include_error(*this, directive, "error: PP47: Invalid path; 'empty filename'");
 }
 
-// In the CLI's continue mode the run goes on after the empty path.
-TEST_F(IncludeTest, EmptyFilenameContinuesInContinueMode) {
+// The run goes on after the empty path (it is not in the abort set).
+TEST_F(IncludeTest, EmptyFilenameContinues) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     // The text after each rejected directive is still processed (a line
     // marker stands where the include would have returned).
     const std::string out = pp("a{#include ''}b{#include <>}c");
@@ -277,7 +279,7 @@ TEST_F(IncludeTest, HasIncludeEmptyFilenameIsZeroWithoutDiagnostic) {
 TEST_F(IncludeTest, DirectoryContextKeepsTheWrittenPath) {
     fs::current_path(jiepp_root_dir());
     expect_include_error(*this, "{#include '.'}",
-                         "error: PP14: Include target is a directory; '.'");
+                         "error: PP14: Include target is a directory; '.'", /*aborts=*/true);
 }
 
 TEST_F(IncludeTest, DirectoryShadowedByLaterSyspath) {
@@ -569,7 +571,6 @@ TEST_F(IncludeTest, SyspathPragmaEscapesBracesAndRoundTrips) {
 // access directives, hence no sandbox build of these tests).
 TEST_F(IncludeTest, IncludePathWithNulIsPP47) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     // The <...> and {#sinclude} forms search only the syspath list, so a
     // syspath that contains a.iec is put first: without the NUL check the
     // truncated path would be found and included.
@@ -602,7 +603,6 @@ TEST_F(IncludeTest, IncludePathWithNulIsPP47) {
 
 TEST_F(IncludeTest, SyspathWithNulIsPP47) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     std::string o;
     EXPECT_NO_THROW({ o = pp("{#syspath 'tests/core/test_include/shadow_syspath1$00x'}"); });
     EXPECT_EQ(std::string::npos, o.find("syspath")) << o;
@@ -613,7 +613,6 @@ TEST_F(IncludeTest, SyspathWithNulIsPP47) {
 
 TEST_F(IncludeTest, HasIncludeWithNulIsFalse) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     // Control: the same path without the NUL exists.
     std::string o = pp("{#if __has_include('tests/core/test_include/a.iec')}HAS{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, o.find("HAS")) << o;
@@ -753,7 +752,6 @@ TEST_F(IncludeCountTest, ResetPerPreprocessCall) {
 TEST_F(IncludeCountTest, InvalidPathIsNotCounted) {
     Env env = setup();
     env.set_max_include_count(1);
-    Issue::ContinueMode guard({});
     pp(repeat("{#include 'a$00b'}\n", 3), env);
     const auto cs = codes();
     ASSERT_EQ(3u, cs.size());

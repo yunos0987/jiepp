@@ -128,9 +128,9 @@ TEST_F(ShiftTest, BitstringOutOfRangeGivesZero) {
 
 // type error: float shift
 TEST_F(ShiftTest, TypeError) {
-    EXPECT_THROW(eval_const_expr("1.0 << 2"), Issue::Exception);
+    (void)eval_const_expr("1.0 << 2");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("1.0 >> 2"), Issue::Exception);
+    (void)eval_const_expr("1.0 >> 2");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
 }
 
@@ -138,7 +138,6 @@ TEST_F(ShiftTest, TypeError) {
 // pattern). A Bool or a Float is a type error (PP50), like everywhere else
 // in the type rules; it used to be converted silently ((1 << 1.9) = 2).
 TEST_F(ShiftTest, ShiftCountBoolAndFloatAreTypeErrors) {
-    Issue::Blocking guard({});
     for (const char* expr : {"1 << TRUE", "1 >> FALSE", "1 << 1.0",
                              "BYTE#1 << 2.5", "1 << 1.0e30",
                              "BYTE#16#80 >> 7.0"}) {
@@ -160,7 +159,6 @@ TEST_F(ShiftTest, ShiftCountIntAndBitstringStillAccepted) {
 // The type error does not depend on the value, so it is also reported in an
 // operand that is not evaluated (SPEC 6.4).
 TEST_F(ShiftTest, ShiftCountTypeErrorInUnevaluatedOperand) {
-    Issue::Blocking guard({});
     eval_const_expr("FALSE \\and\\ (1 << 1.0) = 0");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
 }

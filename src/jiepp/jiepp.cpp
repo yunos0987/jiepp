@@ -15,7 +15,6 @@
 #include <iostream>
 #include <map>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -136,36 +135,13 @@ void write_dep_rules(const std::string& target_text, DepMode dep_mode, std::ostr
         output << p << ":\n";
 }
 
-// E0/E1: codes that still stop processing outright in continue mode --
-// SEVERE (forced in by ContinueMode regardless) plus the File/IO and
-// Runtime/Limit codes listed by number: PP10-14
-// (FILE_ERROR, FILE_NOT_FOUND, MAX_INCLUDE_DEPTH_EXCEEDED, INVALID_COMMAND,
-// INCLUDE_TARGET_IS_DIRECTORY) and PP60-61 (MAX_EXPANSION_DEPTH_EXCEEDED,
-// MAX_IF_NESTING_EXCEEDED). Every other ERROR code (expression/macro/
-// directive/lexical errors, and a -Werror-promoted WARNING) is counted via
-// Issue::error_count_ instead of aborting. Deliberately excludes PP62
-// (SANDBOX_RESTRICTED_DIRECTIVE): the abort set is exactly
-// SEVERE + {10,11,12,13,14,60,61} (SPECIFICATION.md §16). PP64 (MAX_EXPANSION_STEPS_EXCEEDED) is
-// SEVERE, so it stops processing without being listed here.
-std::set<Issue::Code> jiepp_continue_abort_codes() {
-    return {
-        Issue::Code::FILE_ERROR,
-        Issue::Code::FILE_NOT_FOUND,
-        Issue::Code::MAX_INCLUDE_DEPTH_EXCEEDED,
-        Issue::Code::INVALID_COMMAND,
-        Issue::Code::INCLUDE_TARGET_IS_DIRECTORY,
-        Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED,
-        Issue::Code::MAX_IF_NESTING_EXCEEDED,
-    };
-}
-
 // Context of a PP10 for a failed write to stdout (also for "-o -").
 const char* const STDOUT_CONTEXT = "<stdout>";
 
 // A8: an output (-o, the dependency file or stdout) could not be written,
 // flushed or closed: PP10 with the path (or STDOUT_CONTEXT) at the CLI
-// location. PP10 is blocked by default and aborts in continue mode, so
-// ISSUE throws; the explicit throw covers a caller that unblocked it.
+// location. PP10 is in the abort set (Issue::aborts()), so ISSUE throws;
+// the explicit throw is defense in depth and keeps [[noreturn]] honest.
 [[noreturn]] void output_failure(const std::string& context) {
     ISSUE(FILE_ERROR, context);
     throw Issue::Exception(Issue::Code::FILE_ERROR);
@@ -375,9 +351,8 @@ int jiepp_command(const JieppOptions& opts)
         // is rejected (an invalid name, a duplicate parameter, 'defined', ...)
         // is reported and counted, then the rest of the options and the input
         // are processed: the run ends with exit code 1 (gcc/clang). Only a
-        // code that stops processing outright aborts here.
+        // code that stops processing outright (Issue::aborts()) aborts here.
         {
-            Issue::ContinueMode continue_guard(jiepp_continue_abort_codes());
             for (std::size_t k = 0; k < opts.macro_options.size(); ++k) {
                 if (opts.macro_options[k].kind == MacroOption::Kind::DEFINE)
                     apply_define_option(defines[k], env);
@@ -463,24 +438,23 @@ int jiepp_command(const JieppOptions& opts)
 
         bool dep = opts.dep_mode != DepMode::NONE;
 
-        // E1/U2: continue past non-abort ERRORs (see jiepp_continue_abort_codes()
-        // above for exactly which codes still stop it outright) for exactly
-        // the -include/top-level-expansion phase below, not the whole
-        // function: everything before this point (the multiple-input-files
-        // check above, -D/-U, env fixups, the stdin+-MD/-MMD-without--MF
-        // check just above) is CLI-shaped misuse that still aborts (except
-        // -D/-U, which run in their own continue mode above: only a code in
-        // the abort set or SEVERE stops them); everything after it (E4b's
-        // -o/dep-file open, write and close, the stdout checks) raises only
-        // PP10, already in the abort set regardless of continue_mode_, so
-        // where this guard's scope ends
-        // does not change behavior there either.
+        // E1/U2: a non-abort ERROR is counted and processing goes on (see
+        // Issue::aborts() for exactly which codes still stop it outright).
+        // The try block below covers the -include/top-level-expansion phase:
+        // everything before this point (the multiple-input-files check
+        // above, the stdin+-MD/-MMD-without--MF check just above) raises only
+        // abort-set codes, caught by the outer catch. The exceptions are the
+        // -D/-U applications (counted, processing goes on) and the env
+        // fixups: called directly with an out-of-range value, PP44 is
+        // counted and the default stays (the command line never reaches
+        // that, parse_args() stops first with PP71). Everything after it (E4b's -o/dep-file open, write and close, the
+        // stdout checks) raises only PP10, also in the abort set and handled
+        // by its own catches.
         bool aborted = false;
         // Index in env.dependencies() of the main input file's entry (none
         // for stdin); see write_dep_rules().
         std::size_t main_dep_index = static_cast<std::size_t>(-1);
         {
-            Issue::ContinueMode continue_guard(jiepp_continue_abort_codes());
             try {
                 // -include: force-include files before main input. They are
                 // included from the command line, one level below the main
@@ -545,9 +519,8 @@ int jiepp_command(const JieppOptions& opts)
                            /*main_input=*/true);
                 }
             } catch (const Issue::Exception&) {
-                // E4a: a code in jiepp_continue_abort_codes() (or SEVERE)
-                // stopped processing partway through. Handled below, once
-                // continue_guard's scope (and so continue_mode_) has ended.
+                // E4a: a code in the abort set (Issue::aborts()) stopped
+                // processing partway through. Handled below.
                 aborted = true;
             }
         }
@@ -739,8 +712,8 @@ int jiepp_command(const JieppOptions& opts)
         return 0;
     } catch (const Issue::Exception&) {
         // Reached only by exceptions from *before* the E4a -include/expand
-        // guard above (e.g. PP73 for -D=1, a SEVERE or abort-set code raised
-        // while -D/-U are applied, an env-fixup failure, or the
+        // try block above (e.g. PP73 for -D=1, an abort-set code raised
+        // while -D/-U are applied, PP04, or the
         // stdin+-MD/-MMD-without--MF check): the E4a and E4b catches above
         // handle every Issue::Exception raised inside their own try blocks.
         // `ots` is still empty, so there is nothing to print, and neither

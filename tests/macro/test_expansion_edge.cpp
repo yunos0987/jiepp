@@ -126,7 +126,6 @@ TEST_F(ExpansionEdgeTest, TextOperandsLeaveTheSpaceOut) {
     pp(defs + "{#warning v MAJOR.MINOR F(a)b}");
     EXPECT_EQ(std::vector<std::string>{"<unknown location>:1.0: warning: PP92: 'v 1.2 ab'"},
               messages());
-    Issue::ContinueMode guard({});
     pp(defs + "__error(v MAJOR.MINOR F(a)b)");
     EXPECT_EQ(std::vector<std::string>{"<unknown location>:1.0: error: PP91: 'v 1.2 ab'"},
               messages());
@@ -146,7 +145,6 @@ TEST_F(ExpansionEdgeTest, MeasuredIdentifierAndNumberCases) {
     EXPECT_EQ("OBJy a b a b OBJ1 x.5 1OBJ",
               pp("{#define F(a) a}{#define OBJ x}OBJy F(a)b F(a)F(b) OBJ1 OBJ.5 1OBJ"));
     EXPECT_TRUE(empty());
-    Issue::ContinueMode guard({});
     // clang: `1e 1e5 1e+ 5 12 .5 0x1F 1.5 1.5 1e + a1`. `1e+`, `.5`, `1.` are
     // not IEC tokens: those pastes fail (PP32) and the space keeps the
     // remaining tokens from reading as one number (`1e +5`, `1 .5`, `1. 5`).
@@ -163,7 +161,6 @@ TEST_F(ExpansionEdgeTest, MeasuredIdentifierAndNumberCases) {
 
 TEST_F(ExpansionEdgeTest, FailedPasteKeepsTheTokensApart) {
     // clang 22: `ID(a, b) ## y` gives `a b y`; `/ ## /` gives `/ /`.
-    Issue::ContinueMode guard({});
     EXPECT_EQ("a b y", pp("{#define ID(a, b) a b}{#define Q ID(a, b) @@ y}Q"));
     EXPECT_EQ("/ /", pp("{#define P(a, b) a @@ b}P(/, /)"));
     EXPECT_EQ(2u, messages().size());
@@ -173,7 +170,7 @@ TEST_F(ExpansionEdgeTest, ConditionOperandsFollowTheRule) {
     // `1 LT= 2` is `1 < = 2` in a condition too, not `1 <= 2` (clang: "invalid
     // token at start of a preprocessor expression", gcc: token "=" is not
     // valid).
-    EXPECT_THROW(pp("{#define LT <}{#if 1 LT= 2}y{#endif}"), Issue::Exception);
+    (void)pp("{#define LT <}{#if 1 LT= 2}y{#endif}");
     EXPECT_EQ(Issue::Code::MISSING_EXPRESSION, code());
     EXPECT_EQ("y", pp("{#define LT <}{#if 1 LT 2}y{#endif}"));
 }

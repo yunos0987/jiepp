@@ -45,29 +45,29 @@ TEST_F(GlueTest, WhitespaceOnly) {
 
 TEST_F(GlueTest, Error) {
     // Pasting identifier or number with special tokens (@, @@, string literal) is invalid.
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(xyz,@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(xyz,@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(xyz,@@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(xyz,@@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(xyz,'');"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(xyz,'');");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@,xyz);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@,xyz);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@@,xyz);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@@,xyz);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F('',xyz);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F('',xyz);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(123,@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(123,@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(123,@@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(123,@@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(123,'');"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(123,'');");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@,123);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@,123);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@@,123);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@@,123);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F('',123);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F('',123);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
     EXPECT_TRUE(empty());
 }
@@ -202,9 +202,9 @@ TEST_F(GlueTest, StringizeVaArgc) {
 // NOTE: C++ impl: bracket token arguments cause ARGUMENT_COUNT_MISMATCH, not
 // INVALID_TOKEN_PASTING, when token pasting would form invalid results.
 TEST_F(GlueTest, PasteErrors) {
-    EXPECT_THROW(pp("{#define F(a,b) b@@a};F(],[);"), Issue::Exception);
+    (void)pp("{#define F(a,b) b@@a};F(],[);");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
-    EXPECT_THROW(pp("{#define F(a,b) b@@a};F(]]],[[[);"), Issue::Exception);
+    (void)pp("{#define F(a,b) b@@a};F(]]],[[[);");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
     EXPECT_TRUE(empty());
 }
@@ -235,7 +235,6 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsAreLinear) {
         body += " x@@y";
     const std::string def = "{#define A(x,y) " + body + "}\n";
     {
-        Issue::ContinueMode guard({});
         auto env = setup();
         pp(def + "A(" + big + ",'')\n", env);
     }
@@ -265,11 +264,10 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsAreLinear) {
 
 namespace {
 
-// Runs `src` as the jiepp command does (continue mode: PP32 and PP34 are
-// counted, processing goes on) and returns the output; the diagnostics are
+// Runs `src` (PP32 and PP34 are counted, processing goes on, as in the
+// jiepp command) and returns the output; the diagnostics are
 // left for messages().
 std::string pp_continue(const std::string& src) {
-    Issue::ContinueMode guard({});
     auto env = setup();
     return pp(src, env);
 }
@@ -447,7 +445,6 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsBoundLargeOperands) {
     for (int i = 0; i < 50; ++i)
         body += "@@y";
     {
-        Issue::ContinueMode guard({});
         auto env = setup();
         pp("{#define A(x,y) " + body + "}\nA(a," + big + ")\n", env);
     }
@@ -493,7 +490,6 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsKeepUtf8Valid) {
     l += "a'";
     r += "\"";
     {
-        Issue::ContinueMode guard({});
         auto env = setup();
         pp("{#define A(x,y) @x@@y}\nA(" + l + "," + r + ")\n", env);
     }
@@ -551,7 +547,6 @@ TEST_F(GlueTest, InvalidWhenTheResultIsNotOneToken) {
              // the space keeps `1` and `.5` from reading as one number.
              Case{"P(1,.5)", "1 .5", "1 @@ ."},
          }) {
-        Issue::ContinueMode guard({});
         auto env = setup();
         EXPECT_EQ(c.out, pp(p + c.call, env)) << c.call;
         EXPECT_EQ(std::vector<std::string>{paste_diag(c.ctx)}, messages()) << c.call;

@@ -3,9 +3,9 @@
 // ---- Arithmetic operators ----
 
 TEST_F(ConstfoldTest, ExprPos) {
-    EXPECT_THROW(eval_const_expr("+false"), Issue::Exception);
+    (void)eval_const_expr("+false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("+true"), Issue::Exception);
+    (void)eval_const_expr("+true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_NE(0LL, eval_const_expr("+0=0"));
     EXPECT_EQ(0LL, eval_const_expr("+0=1"));
@@ -20,9 +20,9 @@ TEST_F(ConstfoldTest, ExprPos) {
 }
 
 TEST_F(ConstfoldTest, ExprNeg) {
-    EXPECT_THROW(eval_const_expr("-false"), Issue::Exception);
+    (void)eval_const_expr("-false");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("-true"), Issue::Exception);
+    (void)eval_const_expr("-true");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_NE(0LL, eval_const_expr("-0=0"));
     EXPECT_EQ(0LL, eval_const_expr("-0=-1"));
@@ -39,7 +39,7 @@ TEST_F(ConstfoldTest, ExprAdd) {
     EXPECT_NE(0LL, eval_const_expr("5+3=8"));
     EXPECT_NE(0LL, eval_const_expr("-5+3=-2"));
     EXPECT_EQ(0LL, eval_const_expr("-5+3=2"));
-    EXPECT_THROW(eval_const_expr("byte#16#0+0"), Issue::Exception);
+    (void)eval_const_expr("byte#16#0+0");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_TRUE(empty());
 }
@@ -134,11 +134,9 @@ TEST_F(ConstfoldTest, TypeErrorIgnoredReturnsFalseInsteadOfCrashing) {
     EXPECT_TRUE(empty());
 }
 
-TEST_F(ConstfoldTest, TypeErrorNotIgnoredStillThrows) {
-    // Without {#ignore}, EXPR_TYPE_ERROR must still throw Issue::Exception
-    // as before (Issue::happen() itself throws; type_error()'s own throw is
-    // reached only when the diagnostic was suppressed).
-    EXPECT_THROW(eval_const_expr("1.0+1"), Issue::Exception);
+TEST_F(ConstfoldTest, TypeErrorNotIgnoredStillReported) {
+    // Without {#ignore}, EXPR_TYPE_ERROR is still reported (and counted).
+    (void)eval_const_expr("1.0+1");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
     EXPECT_TRUE(empty());
 }
@@ -159,13 +157,11 @@ TEST_F(ConstfoldTest, DigitSeparatorsInDecimalAndFloat) {
 // ---- C3: an overflowing integer literal keeps its low 64 bits ----
 //
 // gcc (warning) and clang (error) both continue with the literal's value
-// mod 2^64 instead of treating it as 0; jiepp previously used 0. Use
-// Issue::Blocking({}) (unblocks every non-SEVERE code) so eval_const_expr()
-// returns its continued value instead of throwing, matching how the CLI's
-// ContinueMode also lets {#if} keep evaluating the rest of the condition.
+// mod 2^64 instead of treating it as 0; jiepp previously used 0. The
+// ERROR is counted and eval_const_expr() returns its continued value, the
+// same way {#if} keeps evaluating the rest of the condition.
 
 TEST_F(ConstfoldTest, OverflowingDecimalLiteralKeepsLow64Bits) {
-    Issue::Blocking guard({});
 
     // 99999999999999999999 mod 2^64 == 7766279631452241919 (both gcc and
     // clang agree on this), which is positive and fits in int64 either way.
@@ -195,7 +191,6 @@ TEST_F(ConstfoldTest, OverflowingDecimalLiteralKeepsLow64Bits) {
 }
 
 TEST_F(ConstfoldTest, BareLintMinMagOverflowsToIntMinNotZero) {
-    Issue::Blocking guard({});
 
     // C3: 9223372036854775808 (2^63) with no preceding unary minus still
     // reports PP52 (unary_expr's CF_INT_MIN_MAG rule), but the value is now
@@ -207,7 +202,6 @@ TEST_F(ConstfoldTest, BareLintMinMagOverflowsToIntMinNotZero) {
 }
 
 TEST_F(ConstfoldTest, OverflowingBasedLiteralKeepsLow64Bits) {
-    Issue::Blocking guard({});
 
     // 16#1_0000_0000_0000_0001 == 2^64 + 1, which wraps to 1.
     EXPECT_NE(0LL, eval_const_expr("16#1_0000_0000_0000_0001 = 1"));

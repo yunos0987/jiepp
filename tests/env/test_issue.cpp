@@ -119,38 +119,48 @@ TEST_F(IssueTest, AddIgnoringHasNoEffectOnFileCodes) {
     EXPECT_FALSE(Issue::is_ignored(Issue::Code::FILE_NOT_FOUND));
 }
 
-TEST_F(IssueTest, DefaultBlockings) {
-    // ERROR codes are blocked by default
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::FILE_NOT_FOUND));
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::EXPR_TYPE_ERROR));
-    // UNKNOWN_DIRECTIVE (PP45) is ERROR, so it is blocked by default too.
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::UNKNOWN_DIRECTIVE));
-    // SEVERE codes are blocked by default
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::FATAL));
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::OPERATION_NOT_ALLOWED));
-    // WARNING codes are NOT blocked by default
-    EXPECT_FALSE(Issue::is_blocked(Issue::Code::WARNING_MESSAGE));
-    // INFO codes are NOT blocked by default
-    EXPECT_FALSE(Issue::is_blocked(Issue::Code::INFO_MESSAGE));
+TEST_F(IssueTest, AbortSet) {
+    // SEVERE, PP10-PP14, PP60-PP61 and PP70-PP76 stop processing
+    EXPECT_TRUE(Issue::aborts(Issue::Code::FATAL));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::OPERATION_NOT_ALLOWED));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::TOO_MANY_ERRORS));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::FILE_ERROR));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::FILE_NOT_FOUND));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::MAX_INCLUDE_DEPTH_EXCEEDED));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::INVALID_COMMAND));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::INCLUDE_TARGET_IS_DIRECTORY));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::MAX_IF_NESTING_EXCEEDED));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::UNKNOWN_OPTION));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::INVALID_OPTION_VALUE));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::MISSING_OPTION_VALUE));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::INVALID_MACRO_DEF));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::RECURSION_LIMIT_RANGE));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::THREAD_CREATE_FAILED));
+    EXPECT_TRUE(Issue::aborts(Issue::Code::STACK_LIMIT_FAILED));
+    // Every other ERROR is counted instead
+    EXPECT_FALSE(Issue::aborts(Issue::Code::EXPR_TYPE_ERROR));
+    EXPECT_FALSE(Issue::aborts(Issue::Code::UNKNOWN_DIRECTIVE));
+    EXPECT_FALSE(Issue::aborts(Issue::Code::INVALID_PARAMETER_VALUE));
+    EXPECT_FALSE(Issue::aborts(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE));
+    EXPECT_FALSE(Issue::aborts(Issue::Code::ERROR_MESSAGE));
+    // WARNING and INFO codes never stop processing
+    EXPECT_FALSE(Issue::aborts(Issue::Code::WARNING_MESSAGE));
+    EXPECT_FALSE(Issue::aborts(Issue::Code::INFO_MESSAGE));
 }
 
-TEST_F(IssueTest, AddBlocking) {
-    EXPECT_FALSE(Issue::is_blocked(Issue::Code::WARNING_MESSAGE));
-    Issue::add_blocking(Issue::Code::WARNING_MESSAGE);
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::WARNING_MESSAGE));
-}
-
-TEST_F(IssueTest, RemoveBlocking) {
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::FILE_NOT_FOUND));
-    Issue::remove_blocking(Issue::Code::FILE_NOT_FOUND);
-    EXPECT_FALSE(Issue::is_blocked(Issue::Code::FILE_NOT_FOUND));
-}
-
-TEST_F(IssueTest, RemoveBlockingSevereRefused) {
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::FATAL));
-    Issue::remove_blocking(Issue::Code::FATAL);
-    // SEVERE codes cannot be removed
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::FATAL));
+// Every code with an id in 70-79 (CLI/Option) must stop processing: option.cpp
+// reads argv[++i] after reporting, so counting and going on would be undefined.
+TEST_F(IssueTest, CliCodesAbort) {
+    int checked = 0;
+#define JIEPP_ISSUE_CODE(name, id, severity, message)             \
+    if ((id) >= 70 && (id) <= 79) {                               \
+        EXPECT_TRUE(Issue::aborts(Issue::Code::name)) << #name;   \
+        ++checked;                                                \
+    }
+#include "env/issue_codes.def"
+#undef JIEPP_ISSUE_CODE
+    EXPECT_GT(checked, 0);
 }
 
 TEST_F(IssueTest, HappenError) {
@@ -189,22 +199,6 @@ TEST_F(IssueTest, SevereBypassesIgnore) {
     Issue::pop();
 }
 
-TEST_F(IssueTest, HappenBlockedWarning) {
-    Issue::push({1, "test.iec"});
-    Issue::add_blocking(Issue::Code::WARNING_MESSAGE);
-    EXPECT_THROW(ISSUE(WARNING_MESSAGE), Issue::Exception);
-    Issue::pop();
-}
-
-TEST_F(IssueTest, HappenContinuableError) {
-    // Remove an ERROR code from blockings to make it continuable
-    Issue::push({1, "test.iec"});
-    Issue::remove_blocking(Issue::Code::FILE_NOT_FOUND);
-    EXPECT_NO_THROW(ISSUE(FILE_NOT_FOUND));
-    EXPECT_EQ("test.iec:1.0: error: PP11: No such file or directory", message());
-    Issue::pop();
-}
-
 TEST_F(IssueTest, Fatal) {
     Issue::push({1, "test.iec"});
     EXPECT_THROW(Issue::fatal(), Issue::Exception);
@@ -223,26 +217,6 @@ TEST_F(IssueTest, LineGuard) {
     EXPECT_EQ(1, Issue::lineno());
 }
 
-TEST_F(IssueTest, BlockingRAII) {
-    Issue::push({1, "test.iec"});
-    // Default: FILE_NOT_FOUND is blocked (throws)
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::FILE_NOT_FOUND));
-    {
-        // Scope: only WARNING_MESSAGE is blocking (plus SEVERE auto-added)
-        Issue::Blocking guard({Issue::Code::WARNING_MESSAGE});
-        EXPECT_FALSE(Issue::is_blocked(Issue::Code::FILE_NOT_FOUND));
-        EXPECT_TRUE(Issue::is_blocked(Issue::Code::WARNING_MESSAGE));
-        // SEVERE codes remain blocked even if not in the provided set
-        EXPECT_TRUE(Issue::is_blocked(Issue::Code::FATAL));
-        // ERROR without blocking: continues
-        EXPECT_NO_THROW(ISSUE(FILE_NOT_FOUND));
-        EXPECT_EQ("test.iec:1.0: error: PP11: No such file or directory", message());
-    }
-    // Restored: FILE_NOT_FOUND is blocked again
-    EXPECT_TRUE(Issue::is_blocked(Issue::Code::FILE_NOT_FOUND));
-    Issue::pop();
-}
-
 TEST_F(IssueTest, IgnoringRAII) {
     Issue::push({1, "test.iec"});
     EXPECT_FALSE(Issue::is_ignored(Issue::Code::EXPR_TYPE_ERROR));
@@ -256,10 +230,11 @@ TEST_F(IssueTest, IgnoringRAII) {
         EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
         EXPECT_TRUE(empty());
     }
-    // Restored: EXPR_TYPE_ERROR is reported again (ERROR codes block by default)
+    // Restored: EXPR_TYPE_ERROR is reported (and counted) again
     EXPECT_FALSE(Issue::is_ignored(Issue::Code::EXPR_TYPE_ERROR));
-    EXPECT_THROW(ISSUE(EXPR_TYPE_ERROR), Issue::Exception);
-    EXPECT_FALSE(empty());
+    EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
+    EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
+    EXPECT_EQ(1, Issue::error_count_);
     Issue::pop();
 }
 
@@ -280,10 +255,10 @@ TEST_F(IssueTest, SuppressWarningsKeepsErrors) {
 TEST_F(IssueTest, WerrorPromotion) {
     Issue::push({1, "test.iec"});
     Issue::werror_ = true;
-    // WARNING with -Werror: promoted to error
-    // Default blockings include ERROR_MESSAGE → promoted warning throws
-    EXPECT_THROW(ISSUE(WARNING_MESSAGE), Issue::Exception);
+    // WARNING with -Werror: promoted to error, counted, not thrown
+    EXPECT_NO_THROW(ISSUE(WARNING_MESSAGE));
     EXPECT_EQ("test.iec:1.0: error: PP92: ''", message());
+    EXPECT_EQ(1, Issue::error_count_);
 }
 
 TEST_F(IssueTest, WerrorDoesNotAffectErrors) {
@@ -294,116 +269,118 @@ TEST_F(IssueTest, WerrorDoesNotAffectErrors) {
     EXPECT_EQ("test.iec:1.0: error: PP11: No such file or directory", message());
 }
 
-// ---- E0/E7: continue-after-error mode ----
+// ---- E0/E7: counting errors and going on ----
 //
-// continue_mode_ defaults to false, and every test above ran with it off --
-// they are unaffected by anything below, which is the point: the library's
-// own default (every ERROR/SEVERE throws, -Werror-promoted or not) must
-// stay exactly as-is unless a ContinueMode guard is explicitly in scope.
+// Only a code in the abort set (Issue::aborts()) throws; every other ERROR
+// is counted in error_count_ and processing goes on.
 
-TEST_F(IssueTest, ContinueModeCountsNonAbortErrorInsteadOfThrowing) {
+TEST_F(IssueTest, CountsNonAbortErrorInsteadOfThrowing) {
     Issue::push({1, "test.iec"});
     EXPECT_EQ(0, Issue::error_count_);
-    {
-        // EXPR_TYPE_ERROR is ERROR-severity but not SEVERE and not in the
-        // (empty) abort set: counted instead of thrown.
-        Issue::ContinueMode guard({});
-        EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
-    }
+    // EXPR_TYPE_ERROR is ERROR-severity but not in the abort set: counted
+    // instead of thrown.
+    EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
+    EXPECT_EQ("test.iec:1.0: error: PP50: Type error in expression", message());
     EXPECT_EQ(1, Issue::error_count_);
     Issue::pop();
 }
 
-TEST_F(IssueTest, ContinueModeAbortSetCodeStillThrows) {
+TEST_F(IssueTest, AbortSetCodeThrowsNotCounted) {
     Issue::push({1, "test.iec"});
-    {
-        Issue::ContinueMode guard({Issue::Code::FILE_NOT_FOUND});
-        EXPECT_THROW(ISSUE(FILE_NOT_FOUND), Issue::Exception);
-    }
-    // The aborting code itself is not counted: only swallowed codes are.
+    EXPECT_THROW(ISSUE(FILE_NOT_FOUND), Issue::Exception);
+    // The aborting code itself is not counted: only the codes that let
+    // processing go on are.
     EXPECT_EQ(0, Issue::error_count_);
     Issue::pop();
 }
 
-TEST_F(IssueTest, ContinueModeSevereAlwaysThrowsEvenIfNotInAbortSet) {
+TEST_F(IssueTest, SevereThrowsNotCounted) {
     Issue::push({1, "test.iec"});
-    {
-        // Empty abort set: FATAL (SEVERE) still throws. ContinueMode forces
-        // every SEVERE code into continue_abort_codes_ regardless of what
-        // is passed in, mirroring Blocking's own severe-forcing.
-        Issue::ContinueMode guard({});
-        EXPECT_THROW(Issue::fatal(), Issue::Exception);
-    }
+    EXPECT_THROW(Issue::fatal(), Issue::Exception);
     EXPECT_EQ(0, Issue::error_count_);
     Issue::pop();
 }
 
-TEST_F(IssueTest, ContinueModeWerrorPromotedWarningCountedNotThrown) {
+TEST_F(IssueTest, WerrorPromotedWarningCountedNotThrown) {
     // E0: a -Werror-promoted WARNING is judged by its own original code,
     // not by the fact that it was promoted -- WARNING_MESSAGE is not in the
-    // abort set, so (unlike WerrorPromotion above, with continue_mode_
-    // off) it is counted here rather than thrown.
+    // abort set, so it is counted rather than thrown.
     Issue::push({1, "test.iec"});
     Issue::werror_ = true;
-    {
-        Issue::ContinueMode guard({});
-        EXPECT_NO_THROW(ISSUE(WARNING_MESSAGE));
-    }
+    EXPECT_NO_THROW(ISSUE(WARNING_MESSAGE));
     EXPECT_EQ(1, Issue::error_count_);
     Issue::pop();
 }
 
-TEST_F(IssueTest, ContinueModeIgnoredNotCounted) {
+TEST_F(IssueTest, IgnoredNotCounted) {
     // E2: a {#ignore}'d diagnostic is neither displayed nor counted.
     Issue::push({1, "test.iec"});
     Issue::add_ignoring(Issue::Code::EXPR_TYPE_ERROR);
-    {
-        Issue::ContinueMode guard({});
-        EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
-    }
+    EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
     EXPECT_EQ(0, Issue::error_count_);
     Issue::pop();
 }
 
-TEST_F(IssueTest, ContinueModeSilentStillCounts) {
+TEST_F(IssueTest, SilentStillCounts) {
     // E2: --silent suppresses the printed diagnostic but not the count.
     Issue::push({1, "test.iec"});
     Issue::silent_ = true;
-    {
-        Issue::ContinueMode guard({});
-        EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
-    }
+    EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
     EXPECT_EQ(1, Issue::error_count_);
     EXPECT_TRUE(empty());
     Issue::pop();
 }
 
-TEST_F(IssueTest, ContinueModeGuardRestoresOnScopeExit) {
+// CountInto adds each counted ERROR to one more counter (an Env's) for its
+// scope, besides error_count_; guards nest, and the innermost one gets the
+// count; each restores the previous counter on exit, also on an exception.
+TEST_F(IssueTest, CountIntoAddsToItsCounterAndRestoresOnScopeExit) {
     Issue::push({1, "test.iec"});
-    EXPECT_FALSE(Issue::continue_mode_);
+    int outer = 0;
+    int inner = 0;
+    EXPECT_EQ(nullptr, Issue::error_sink_);
     {
-        Issue::ContinueMode guard({});
-        EXPECT_TRUE(Issue::continue_mode_);
-        EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR)); // counted, not thrown
+        Issue::CountInto count_outer(outer);
+        EXPECT_EQ(&outer, Issue::error_sink_);
+        ISSUE(EXPR_TYPE_ERROR);
+        {
+            Issue::CountInto count_inner(inner);
+            EXPECT_EQ(&inner, Issue::error_sink_);
+            ISSUE(EXPR_TYPE_ERROR);
+            ISSUE(EXPR_TYPE_ERROR);
+            // Not an ERROR: not counted anywhere.
+            ISSUE(WARNING_MESSAGE);
+        }
+        EXPECT_EQ(&outer, Issue::error_sink_);
+        try {
+            Issue::CountInto count_inner(inner);
+            ISSUE(EXPR_TYPE_ERROR);
+            // An abort code is not counted either.
+            ISSUE(FILE_NOT_FOUND);
+            ADD_FAILURE() << "expected Issue::Exception";
+        } catch (const Issue::Exception& e) {
+            EXPECT_EQ(Issue::Code::FILE_NOT_FOUND, e.code);
+        }
+        EXPECT_EQ(&outer, Issue::error_sink_);
     }
-    // Guard exited: continue_mode_ is back off, and the very same code now
-    // throws again, unaffected by having run under a guard earlier.
-    EXPECT_FALSE(Issue::continue_mode_);
-    EXPECT_THROW(ISSUE(EXPR_TYPE_ERROR), Issue::Exception);
+    EXPECT_EQ(nullptr, Issue::error_sink_);
+    // Outside every guard only error_count_ grows.
+    ISSUE(EXPR_TYPE_ERROR);
+    EXPECT_EQ(1, outer);
+    EXPECT_EQ(3, inner);
+    EXPECT_EQ(5, Issue::error_count_);
+    EXPECT_EQ(7u, codes().size());
     Issue::pop();
 }
 
-TEST_F(IssueTest, InitializeResetsContinueModeState) {
+TEST_F(IssueTest, InitializeResetsErrorCount) {
     Issue::push({1, "test.iec"});
-    {
-        Issue::ContinueMode guard({});
-        EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
-    }
+    EXPECT_NO_THROW(ISSUE(EXPR_TYPE_ERROR));
     EXPECT_EQ(1, Issue::error_count_);
     std::ostringstream local_stream;
     Issue::initialize(local_stream);
     EXPECT_EQ(0, Issue::error_count_);
-    EXPECT_FALSE(Issue::continue_mode_);
+    EXPECT_EQ(nullptr, Issue::error_sink_);
 }
 
 // ---- B1: library API usable without a prior Issue::initialize() call ----
@@ -516,8 +493,9 @@ TEST_F(IssueTest, AddWerrorPromotesOnlyThatCode) {
     EXPECT_TRUE(Issue::is_enabled(Issue::Code::UNDEFINED_IDENTIFIER));
 
     Issue::push({1, "test.iec"});
-    EXPECT_THROW(Issue::happen(Issue::Code::UNDEFINED_IDENTIFIER, "FOO"), Issue::Exception);
+    EXPECT_NO_THROW(Issue::happen(Issue::Code::UNDEFINED_IDENTIFIER, "FOO"));
     EXPECT_EQ("test.iec:1.0: error: PP54: 'FOO' is not defined, evaluates to 0", message());
+    EXPECT_EQ(1, Issue::error_count_);
 
     // Another warning is not promoted.
     EXPECT_NO_THROW(Issue::happen(Issue::Code::MACRO_REDEFINED, "X"));
@@ -542,7 +520,7 @@ TEST_F(IssueTest, EnsureLocationStackKeepsEnabled) {
 
 // ---- P2-4: --error-limit (PP65) ----
 //
-// error_limit_ matters only in continue mode (the CLI's). N counted errors
+// error_limit_ is 0 (no limit) unless a caller sets it. N counted errors
 // are allowed; the next ERROR that would be counted is not printed, PP65 is
 // printed (SEVERE, at the location of that error) and processing stops.
 
@@ -560,7 +538,6 @@ protected:
 };
 
 TEST_F(IssueErrorLimitTest, StopsInsteadOfTheFourthError) {
-    Issue::ContinueMode guard({});
     for (int i = 0; i < 3; ++i)
         EXPECT_NO_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "e" + std::to_string(i)));
     EXPECT_EQ(3, Issue::error_count_);
@@ -582,7 +559,6 @@ TEST_F(IssueErrorLimitTest, StopsInsteadOfTheFourthError) {
 }
 
 TEST_F(IssueErrorLimitTest, ExactlyNErrorsNoPP65) {
-    Issue::ContinueMode guard({});
     for (int i = 0; i < 3; ++i)
         Issue::happen(Issue::Code::INVALID_EXPRESSION, "e");
     EXPECT_EQ(3, Issue::error_count_);
@@ -591,14 +567,12 @@ TEST_F(IssueErrorLimitTest, ExactlyNErrorsNoPP65) {
 
 TEST_F(IssueErrorLimitTest, ZeroIsUnlimited) {
     Issue::error_limit_ = 0;
-    Issue::ContinueMode guard({});
     for (int i = 0; i < 50; ++i)
         EXPECT_NO_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "e"));
     EXPECT_EQ(50, Issue::error_count_);
 }
 
 TEST_F(IssueErrorLimitTest, IgnoredAndWarningsNotCounted) {
-    Issue::ContinueMode guard({});
     Issue::add_ignoring(Issue::Code::INVALID_EXPRESSION);
     for (int i = 0; i < 20; ++i) {
         EXPECT_NO_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "ignored"));
@@ -610,7 +584,6 @@ TEST_F(IssueErrorLimitTest, IgnoredAndWarningsNotCounted) {
 
 TEST_F(IssueErrorLimitTest, PromotedWarningsCounted) {
     Issue::werror_ = true;
-    Issue::ContinueMode guard({});
     for (int i = 0; i < 3; ++i)
         Issue::happen(Issue::Code::MACRO_REDEFINED, "w");
     EXPECT_EQ(3, Issue::error_count_);
@@ -625,7 +598,6 @@ TEST_F(IssueErrorLimitTest, PromotedWarningsCounted) {
 // An abort code (PP11 here) at the limit keeps its own code: it stops the
 // run itself, and PP65 would only hide the more specific diagnostic.
 TEST_F(IssueErrorLimitTest, AbortCodeAtLimitKeepsItsOwnCode) {
-    Issue::ContinueMode guard({Issue::Code::FILE_NOT_FOUND});
     for (int i = 0; i < 3; ++i)
         Issue::happen(Issue::Code::INVALID_EXPRESSION, "e");
     try {
@@ -637,24 +609,10 @@ TEST_F(IssueErrorLimitTest, AbortCodeAtLimitKeepsItsOwnCode) {
 }
 
 TEST_F(IssueErrorLimitTest, IgnorePP65HasNoEffect) {
-    Issue::ContinueMode guard({});
     Issue::add_ignoring(Issue::Code::TOO_MANY_ERRORS);
     for (int i = 0; i < 3; ++i)
         Issue::happen(Issue::Code::INVALID_EXPRESSION, "e");
     EXPECT_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "e"), Issue::Exception);
-}
-
-// Outside continue mode (the library's default) the limit does nothing: the
-// first blocked ERROR already throws.
-TEST_F(IssueErrorLimitTest, NoEffectOutsideContinueMode) {
-    for (int i = 0; i < 2; ++i) {
-        try {
-            Issue::happen(Issue::Code::INVALID_EXPRESSION, "e");
-            ADD_FAILURE() << "expected Issue::Exception";
-        } catch (const Issue::Exception& e) {
-            EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, e.code);
-        }
-    }
 }
 
 TEST_F(IssueErrorLimitTest, InitializeResetsTheLimit) {

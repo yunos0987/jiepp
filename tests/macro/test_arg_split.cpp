@@ -98,7 +98,6 @@ TEST_F(ArgSplitTest, DirInIfCondition) {
 TEST_F(ArgSplitTest, DirInAssert) {
     EXPECT_EQ("", pp("__assert(__arg_dir(Q => D) = 1, m)"));
     EXPECT_TRUE(empty());
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__assert(__arg_dir(Q := D) = 1, wrong direction)"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -228,14 +227,12 @@ TEST_F(ArgSplitTest, FirstSeparatorWins) {
 
 // Only a ':' directly followed by '=' (or '=' by '>') is a separator.
 TEST_F(ArgSplitTest, SpacedCharactersAreNotASeparator) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_dir(a : = b)"));
     EXPECT_EQ("", pp("__arg_dir(a = > b)"));
     EXPECT_EQ(2u, messages().size());
 }
 
 TEST_F(ArgSplitTest, OtherOperatorsAreNotASeparator) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_dir(a <= b)"));
     EXPECT_EQ("", pp("__arg_dir(a >= b)"));
     EXPECT_EQ("", pp("__arg_dir(a = b)"));
@@ -271,7 +268,6 @@ TEST_F(ArgSplitTest, EmptySideIsNotAnError) {
 // ---- no separator: PP81 and no output ----
 
 TEST_F(ArgSplitTest, MissingSeparatorIsPP81) {
-    Issue::ContinueMode guard({});
     for (const auto& name : kNames) {
         EXPECT_EQ("[]", "[" + pp(name + "(a b)") + "]");
         auto msgs = messages();
@@ -282,7 +278,6 @@ TEST_F(ArgSplitTest, MissingSeparatorIsPP81) {
 }
 
 TEST_F(ArgSplitTest, EmptyArgumentIsPP81) {
-    Issue::ContinueMode guard({});
     for (const auto& name : kNames) {
         EXPECT_EQ("[]", "[" + pp(name + "()") + "]");
         EXPECT_EQ("[]", "[" + pp(name + "(   )") + "]");
@@ -294,7 +289,6 @@ TEST_F(ArgSplitTest, EmptyArgumentIsPP81) {
 }
 
 TEST_F(ArgSplitTest, SeparatorOnlyInsideLiteralCommentOrGroupIsPP81) {
-    Issue::ContinueMode guard({});
     const std::vector<std::string> inputs = {
         "'a := b'", "\"a => b\"", "a (* := *) b", "f(a := b)", "[a => b]", "f((a := b))",
     };
@@ -309,7 +303,6 @@ TEST_F(ArgSplitTest, SeparatorOnlyInsideLiteralCommentOrGroupIsPP81) {
 }
 
 TEST_F(ArgSplitTest, MissingSeparatorOutputDoesNotDisturbText) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("x  y", pp("x __arg_lhs(a) y"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -317,7 +310,6 @@ TEST_F(ArgSplitTest, MissingSeparatorOutputDoesNotDisturbText) {
 }
 
 TEST_F(ArgSplitTest, MissingSeparatorThroughMacroIsPP81) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("<InputVariable parameterName=\"\"/>", pp(kIn + "IN(PT)"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -329,7 +321,6 @@ TEST_F(ArgSplitTest, MissingSeparatorThroughMacroIsPP81) {
 // {#ignore PP81} hides the diagnostic like any other; the call still gives
 // no output.
 TEST_F(ArgSplitTest, IgnoreSuppressesPP81) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("[]", "[" + pp("{#ignore PP81}__arg_lhs(a)", env) + "]");
     EXPECT_TRUE(empty());
@@ -434,7 +425,6 @@ TEST_F(ArgSplitTest, GuardBracketCommaStaysOneArgument) {
 }
 
 TEST_F(ArgSplitTest, UnclosedParenthesisIsPP34) {
-    Issue::ContinueMode guard({});
     for (const auto& name : kNames) {
         EXPECT_EQ("x ", pp("x " + name + "(a := b"));
         auto msgs = messages();
@@ -461,7 +451,6 @@ TEST_F(RobustnessTestArgSplit, WorksAndReportsMissingSeparator) {
     EXPECT_EQ("yz", pp("{#ifdef __arg_lhs}y{#endif}{#if __has_builtin(__arg_dir)}z{#endif}"));
     EXPECT_TRUE(empty());
 
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_rhs(a)"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -481,7 +470,6 @@ TEST_F(RobustnessTestArgSplit, LongArgumentStaysBounded) {
     // Nested groups with no separator at the top level: a depth counter, not
     // a stack, so deep nesting is not a problem.
     std::string deep = std::string(200, '(') + ":=" + std::string(200, ')');
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_dir(" + deep + ")"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());

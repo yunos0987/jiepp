@@ -43,8 +43,9 @@ public:
     // read in chunks of READ_CHUNK bytes and charge each chunk to the input
     // size budget (Env::charge_input_bytes(), PP67), so reading stops at
     // most one chunk after the limit. A read error is PP10 at the current
-    // Issue location; if a caller unblocked PP10 the source reads as empty
-    // (std::nullopt), and the partly read text is never returned.
+    // Issue location, which throws (Issue::aborts()); the std::nullopt
+    // return after it is defensive, and the partly read text is never
+    // returned.
     static constexpr std::size_t READ_CHUNK = 64 * 1024;
 
     // Reads a file through std::FILE (fopen "rb", fread, ferror, fclose) on

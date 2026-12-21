@@ -25,7 +25,7 @@ protected:
     void expect_rejected_for_another_reason();
 };
 
-// The tests that use continue mode only, so they also run in sandbox builds
+// The tests that need no filesystem access, so they also run in sandbox builds
 // (the sandbox test presets run ^(Sandbox|RobustnessTest)).
 class RobustnessTestVaOptOutsideVariadic : public VaOptOutsideVariadicTest {};
 
@@ -96,7 +96,6 @@ const Form kForms[] = {
 // ---- the forms x kinds matrix ----
 
 void VaOptOutsideVariadicTest::expect_form_matrix() {
-    Issue::ContinueMode guard({});
     for (const auto& k : kKinds) {
         for (const auto& f : kForms) {
             // `@@` after the closing ')' of an identifier-like __VA_OPT__ is a
@@ -127,7 +126,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, FormsByKind) {
 // the existing failed-paste PP32 at use, both operands kept (clang: error
 // too).
 TEST_F(RobustnessTestVaOptOutsideVariadic, IdentifierFollowedByPasteIsAFailedPaste) {
-    Issue::ContinueMode guard({});
     for (const char* head : {"F()", "O"}) {
         SCOPED_TRACE(head);
         const std::string call = std::string(head) == "O" ? "O" : "F()";
@@ -142,7 +140,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, IdentifierFollowedByPasteIsAFailedPas
 // ---- object-only forms: nothing is checked, the text stays ----
 
 TEST_F(RobustnessTestVaOptOutsideVariadic, ObjectMacroOnlyForms) {
-    Issue::ContinueMode guard({});
     const struct {
         const char* body;
         const char* out;
@@ -167,7 +164,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, ObjectMacroOnlyForms) {
 // ---- variadic macros: no PP80, today's output (control) ----
 
 TEST_F(RobustnessTestVaOptOutsideVariadic, VariadicMacrosAreUnchanged_Guard) {
-    Issue::ContinueMode guard({});
     for (const char* head : {"M(...)", "M(args...)", "M(p, ...)"}) {
         SCOPED_TRACE(head);
         const std::string call1 = std::string(head) == "M(p, ...)" ? "M(0, 1)" : "M(1)";
@@ -185,7 +181,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, VariadicMacrosAreUnchanged_Guard) {
 // ---- rejected non-variadic definitions: PP80 up to the problem, then PP37 ----
 
 TEST_F(RobustnessTestVaOptOutsideVariadic, RejectedNonVariadicDefinitionOrder) {
-    Issue::ContinueMode guard({});
 
     EXPECT_EQ("F(1)", pp("{#define F(a) __VA_OPT__(__VA_OPT__(x))}F(1)"));
     EXPECT_EQ((std::vector<std::string>{vow("F"), vow("F"), kNested}), messages());
@@ -200,7 +195,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, RejectedNonVariadicDefinitionOrder) {
 // ---- PP80 against PP35 (redefinition) ----
 
 TEST_F(RobustnessTestVaOptOutsideVariadic, WarningComesBeforeRedefinitionWarning) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("[]", pp("{#define F(a) x}{#define F(a) [__VA_OPT__(y)]}F(1)"));
     EXPECT_EQ((std::vector<std::string>{"PP80(F)", "PP35"}), shapes(messages()));
 }
@@ -208,7 +202,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, WarningComesBeforeRedefinitionWarning
 // An identical redefinition is still silent as far as PP35 goes, but each
 // {#define} warns about its __VA_OPT__ again (clang warns at every #define).
 TEST_F(RobustnessTestVaOptOutsideVariadic, IdenticalRedefinitionWarnsAgainWithoutPP35) {
-    Issue::ContinueMode guard({});
     for (const char* def : {"{#define O a @@ __VA_OPT__(b)}", "{#define F(a) [__VA_OPT__(b)]}",
                             "{#define F() __VA_OPT__(b)}"}) {
         SCOPED_TRACE(def);
@@ -224,7 +217,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, IdenticalRedefinitionWarnsAgainWithou
 // A parameter named __VA_OPT__ is one more __VA_OPT__ token (clang: two
 // warnings); in the body the token keeps its meaning.
 TEST_F(RobustnessTestVaOptOutsideVariadic, ParameterNamedVaOptCountsAsAToken) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("[[]]", pp("{#define F(__VA_OPT__) [__VA_OPT__(x)]}[F(1)]"));
     EXPECT_EQ(vows("F", 2), messages());
     // A variadic macro with such a parameter: the parameter list still warns.
@@ -241,7 +233,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, ParameterNamedVaOptCountsAsAToken) {
 // variadic and for the rest of a rejected variadic body.
 
 void VaOptOutsideVariadicTest::expect_rejected_for_another_reason() {
-    Issue::ContinueMode guard({});
     const struct {
         const char* def; // what follows `{#define `
         std::vector<std::string> expected;
@@ -325,21 +316,19 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, SuppressedByWarningSwitches) {
     EXPECT_TRUE(empty());
 }
 
-// -Werror promotes it to an error: counted, and in the library without
-// continue mode thrown at the definition.
+// -Werror promotes it to an error: counted, and processing goes on.
 TEST_F(RobustnessTestVaOptOutsideVariadic, WerrorPromotesTheWarning) {
     IssueStateReset reset;
     Issue::initialize(output());
     Issue::werror_ = true;
-    EXPECT_THROW(pp("{#define F(a) [__VA_OPT__(x)]}"), Issue::Exception);
+    (void)pp("{#define F(a) [__VA_OPT__(x)]}");
     EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::VA_OPT_OUTSIDE_VARIADIC_MACRO}), codes());
     {
-        Issue::ContinueMode guard({});
         pp("{#define O __VA_OPT__(x)}");
         const auto ms = messages();
         ASSERT_EQ(1u, ms.size());
         EXPECT_THAT(ms[0], ::testing::HasSubstr("error: PP80:"));
-        EXPECT_EQ(1, Issue::error_count_);
+        EXPECT_EQ(2, Issue::error_count_);
     }
 }
 
@@ -350,7 +339,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, SingleCodePromotionAndSeverity) {
               Issue::codename(Issue::Code::VA_OPT_OUTSIDE_VARIADIC_MACRO));
     Issue::initialize(output());
     Issue::add_werror(Issue::Code::VA_OPT_OUTSIDE_VARIADIC_MACRO);
-    Issue::ContinueMode guard({});
     pp("{#define F(a) [__VA_OPT__(x)]}{#define G(a) [a]}");
     const auto ms = messages();
     ASSERT_EQ(1u, ms.size());
@@ -360,7 +348,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, SingleCodePromotionAndSeverity) {
 
 // -dD echoes the definition of an accepted macro (once) and -dM lists it.
 TEST_F(RobustnessTestVaOptOutsideVariadic, EchoedAndDumpedLikeAnyDefinition) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     env.set_dd_mode(true);
     const std::string output = pp("{#define F(a) __VA_OPT__(x)}", env);
@@ -373,7 +360,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, EchoedAndDumpedLikeAnyDefinition) {
 
 // A {#define} inside a macro call's argument list warns the same way.
 TEST_F(RobustnessTestVaOptOutsideVariadic, DefinitionInArgumentList) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("[[]]", pp("{#define G(x) x}G({#define F(a) [__VA_OPT__(x)]})[F(1)]"));
     EXPECT_EQ(vows("F", 1), messages());
 }
@@ -383,7 +369,6 @@ TEST_F(RobustnessTestVaOptOutsideVariadic, DefinitionInArgumentList) {
 // A FunctionMacro built directly in C++ (not through {#define}) can still have
 // a nested __VA_OPT__; subst() keeps its use-time report for it.
 TEST_F(RobustnessTestVaOptOutsideVariadic, DirectlyBuiltNestedVaOptStillReportsAtUse_Guard) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     const FunctionMacro fm({"..."}, iec3_tokens_from_string("__VA_OPT__(__VA_OPT__(x))", false));
     const std::vector<std::vector<Token>> actuals{{Token::create(Token::ANY, "1")}};

@@ -9,7 +9,7 @@
 // Code of the first failing diagnostic of the current evaluation (see
 // eval_const_value(), constfold.hpp); reset to SUCCESS at the start of each
 // evaluation. Defined in constfold.y. cf_note_failure() is called right
-// BEFORE the ISSUE() of every failure site (the ISSUE may throw, and a
+// BEFORE the ISSUE() of every failure site (an abort-set ISSUE throws, and a
 // suppressed one returns). The value dependent failure sites (division and
 // modulo by zero, float value out of integer range) go through
 // cf_value_diag() below, so a diagnostic suppressed in an unevaluated operand

@@ -29,13 +29,15 @@ TEST_F(ParamTest, FixMaxIncludeDepth) {
 
 TEST_F(ParamTest, SetMaxIncludeDepthRejectsZero) {
     Env env;
-    EXPECT_THROW(env.set_max_include_depth(0), Issue::Exception);
+    EXPECT_FALSE(env.set_max_include_depth(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
 TEST_F(ParamTest, SetMaxIncludeDepthRejectsNegative) {
     Env env;
-    EXPECT_THROW(env.set_max_include_depth(-1), Issue::Exception);
+    EXPECT_FALSE(env.set_max_include_depth(-1));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
@@ -48,7 +50,8 @@ TEST_F(ParamTest, SetMaxIncludeDepthRejectsOverflow) {
 
 TEST_F(ParamTest, FixMaxIncludeDepthRejectsZero) {
     Env env;
-    EXPECT_THROW(env.fix_max_include_depth(0), Issue::Exception);
+    EXPECT_FALSE(env.fix_max_include_depth(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
@@ -63,7 +66,8 @@ TEST_F(ParamTest, SetMaxExpansionDepthValidation) {
     Env env;
     EXPECT_TRUE(env.set_max_expansion_depth(100));
     EXPECT_EQ(100, env.get_max_expansion_depth());
-    EXPECT_THROW(env.set_max_expansion_depth(0), Issue::Exception);
+    EXPECT_FALSE(env.set_max_expansion_depth(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(100, env.get_max_expansion_depth());
     EXPECT_THROW(env.set_max_expansion_depth(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
@@ -98,7 +102,8 @@ TEST_F(ParamTest, SetMaxIfNestingValidation) {
     Env env;
     EXPECT_TRUE(env.set_max_if_nesting(128));
     EXPECT_EQ(128, env.get_max_if_nesting());
-    EXPECT_THROW(env.set_max_if_nesting(0), Issue::Exception);
+    EXPECT_FALSE(env.set_max_if_nesting(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(128, env.get_max_if_nesting());
     EXPECT_THROW(env.set_max_if_nesting(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);

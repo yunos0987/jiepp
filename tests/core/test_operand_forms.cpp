@@ -45,6 +45,10 @@ std::string lit(const Msgs& ms) {
     return r + "}";
 }
 
+// The output of a run that an abort-set code (PP11, Issue::aborts())
+// stopped: preprocess() writes nothing then.
+const std::string kAborted = "<aborted>";
+
 class OperandFormTest : public JieppTest {
 protected:
     fs::path dir_;
@@ -67,15 +71,19 @@ protected:
 
     // Preprocesses src in a fresh Issue state (a {#line} of an earlier run
     // does not leak into the location), with the current directory at dir_
-    // and dir_/sys as the only syspath, collecting every diagnostic.
+    // and dir_/sys as the only syspath, collecting every diagnostic. `out`
+    // is kAborted when an abort-set code stopped processing.
     Env run(const std::string& src, std::string& out, Msgs& msgs) {
         Issue::initialize(output());
         DiagBox::initialize();
         CwdGuard cwd(dir_);
-        Issue::ContinueMode cont({});
         Env env = setup();
         env.add_syspath("sys");
-        out = pp(src, env);
+        try {
+            out = pp(src, env);
+        } catch (const Issue::Exception&) {
+            out = kAborted;
+        }
         msgs = messages();
         return env;
     }
@@ -133,8 +141,8 @@ TEST_F(OperandFormTest, IncludeCommentsAroundThePath) {
         {"{#include (* c *)<s.iec>(* d *)}A", kS + kA, {}},
         {"{#include <s.iec> // c}A", kS + kA, {}},
         // Up to the first '>', <...> is path text, comment openers included.
-        {"{#include <a//b.iec>}A", kA, {pp11("a//b.iec")}},
-        {"{#include <a (* c *) b>}A", kA, {pp11("a (* c *) b")}},
+        {"{#include <a//b.iec>}A", kAborted, {pp11("a//b.iec")}},
+        {"{#include <a (* c *) b>}A", kAborted, {pp11("a (* c *) b")}},
     });
 }
 
@@ -171,10 +179,10 @@ TEST_F(OperandFormTest, IncludeExtraTokensArePP49) {
     // nothing.
     check({
         {"{#include 'f.iec' x}A", kF + kA, {pp49("{#include 'f.iec' x}")}},
-        {"{#include 'f' + 'g'}A", kA, {pp49("{#include 'f' + 'g'}"), pp11("f")}},
+        {"{#include 'f' + 'g'}A", kAborted, {pp49("{#include 'f' + 'g'}"), pp11("f")}},
         {"{#include <s.iec> x}A", kS + kA, {pp49("{#include <s.iec> x}")}},
         {"{#include 'f.iec' (*! d *)}A", kF + kA, {pp49("{#include 'f.iec' (*! d *)}")}},
-        {"{#sinclude 'f.iec' x}A", kA, {pp49("{#sinclude 'f.iec' x}"), pp11("f.iec")}},
+        {"{#sinclude 'f.iec' x}A", kAborted, {pp49("{#sinclude 'f.iec' x}"), pp11("f.iec")}},
         {"{#define S /}{#include 'f.iec' S/x}A", kF + kA, {pp49("{#include 'f.iec' S/x}")}},
         {"{#define H 'f.iec'}{#include H extra}A", kF + kA, {pp49("{#include H extra}")}},
         {"{#define P <s.iec> x}{#include P}A", kS + kA, {pp49("{#include P}")}},
@@ -189,11 +197,11 @@ TEST_F(OperandFormTest, IncludeAnglePathIsAHeaderName) {
     // macro-expanded (study row a4), and a '>' read inside a comment ends it
     // there. What follows the '>' is extra tokens.
     check({
-        {"{#define P s}{#include <P.iec>}A", kA, {pp11("P.iec")}},
+        {"{#define P s}{#include <P.iec>}A", kAborted, {pp11("P.iec")}},
         {"{#include <s.iec>>}A", kS + kA, {pp49("{#include <s.iec>>}")}},
         {"{#include <s.iec> x>}A", kS + kA, {pp49("{#include <s.iec> x>}")}},
-        {"{#include <a> (* c *) b>}A", kA, {pp49("{#include <a> (* c *) b>}"), pp11("a")}},
-        {"{#include <a (* > *) b>}A", kA, {pp49("{#include <a (* > *) b>}"), pp11("a (* ")}},
+        {"{#include <a> (* c *) b>}A", kAborted, {pp49("{#include <a> (* c *) b>}"), pp11("a")}},
+        {"{#include <a (* > *) b>}A", kAborted, {pp49("{#include <a (* > *) b>}"), pp11("a (* ")}},
     });
 }
 
@@ -202,8 +210,8 @@ TEST_F(OperandFormTest, IncludeMacroExpandedAnglePath) {
     // spellings joined; a comment among them is one blank (gcc/clang).
     // Blanks are kept as written (study row a4c).
     check({
-        {"{#define P < a . iec >}{#include P}A", kA, {pp11(" a . iec ")}},
-        {"{#define P <s(* c *).iec>}{#include P}A", kA, {pp11("s .iec")}},
+        {"{#define P < a . iec >}{#include P}A", kAborted, {pp11(" a . iec ")}},
+        {"{#define P <s(* c *).iec>}{#include P}A", kAborted, {pp11("s .iec")}},
         {"{#define P <s.iec}{#include P>}A", kS + kA, {}},
     });
 }
@@ -212,7 +220,7 @@ TEST_F(OperandFormTest, IncludeAdjacentLiteralsAreJoined) {
     // The lexer joins adjacent literals of the operand (SPEC 2) before the
     // path is read.
     check({
-        {"{#include 'f.iec' 'g'}A", kA, {pp11("f.iecg")}},
+        {"{#include 'f.iec' 'g'}A", kAborted, {pp11("f.iecg")}},
         {"{#include 'f.' 'iec'}A", kF + kA, {}},
     });
 }
@@ -457,7 +465,6 @@ TEST_F(OperandFormTest, HeaderNameKeepsCommentOpenersUnderNC) {
     Issue::initialize(output());
     DiagBox::initialize();
     CwdGuard cwd(dir_);
-    Issue::ContinueMode cont({});
     Env env = setup({}, /*remove_comments=*/true);
     env.add_syspath("sys");
     // The include itself is the check; the marker spells the path the way

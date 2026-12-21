@@ -16,21 +16,9 @@
 // Static state
 // ---------------------------------------------------------------------------
 
-// Default blockings: all SEVERE + ERROR codes throw
-std::set<Issue::Code> make_default_blockings() {
-    std::set<Issue::Code> s;
-#define JIEPP_ISSUE_CODE(name, id, severity, message) \
-    if (Issue::is_severe(Issue::Code::name) || Issue::is_error(Issue::Code::name)) \
-        s.insert(Issue::Code::name);
-#include "issue_codes.def"
-#undef JIEPP_ISSUE_CODE
-    return s;
-}
-
 std::ostream* Issue::stream_ = &std::cerr;
 std::vector<Issue::LocationEntry> Issue::loc_stack_;
 std::set<Issue::Code> Issue::ignorings_;
-std::set<Issue::Code> Issue::blockings_ = make_default_blockings();
 std::set<Issue::Code> Issue::enabled_;
 std::set<Issue::Code> Issue::werror_codes_;
 std::set<Issue::Code> Issue::werror_exempt_;
@@ -42,12 +30,9 @@ std::vector<Issue::IncludeFrame> Issue::include_frames_;
 std::uint64_t Issue::include_serial_ = 0;
 std::uint64_t Issue::last_include_serial_ = 0;
 bool Issue::show_include_stack_ = true;
-bool Issue::continue_mode_ = false;
 int Issue::error_count_ = 0;
+int* Issue::error_sink_ = nullptr;
 int Issue::error_limit_ = 0;
-// Inert while continue_mode_ is false; ContinueMode always forces all
-// SEVERE codes in, mirroring make_default_blockings()'s severe-forcing.
-std::set<Issue::Code> Issue::continue_abort_codes_;
 IssueMessage& Issue::message_ = PlainTextMessage::instance();
 
 // ---------------------------------------------------------------------------
@@ -81,7 +66,6 @@ std::string_view Issue::codename(Code code) {
 void Issue::initialize(std::ostream& stream) {
     stream_ = &stream;
     ignorings_.clear();
-    blockings_ = make_default_blockings();
     enabled_.clear();
     werror_codes_.clear();
     werror_exempt_.clear();
@@ -95,10 +79,13 @@ void Issue::initialize(std::ostream& stream) {
     include_serial_ = 0;
     last_include_serial_ = 0;
     show_include_stack_ = true;
-    continue_mode_ = false;
     error_count_ = 0;
+    // Reset like cli_mode_, which a guard (CliMode) also owns: a CountInto
+    // still alive restores its own saved sink when it ends, so this only
+    // matters if initialize() is called inside one, where the counts after
+    // it then go to error_count_ alone.
+    error_sink_ = nullptr;
     error_limit_ = 0;
-    continue_abort_codes_.clear();
 }
 
 void Issue::set_output(std::ostream& stream) {
@@ -107,7 +94,7 @@ void Issue::set_output(std::ostream& stream) {
 
 void Issue::ensure_location_stack() {
     // B1: only seed the bottom-of-stack dummy when it is missing; unlike
-    // initialize(), this must never reset ignorings_/blockings_/werror_/etc.,
+    // initialize(), this must never reset ignorings_/werror_/etc.,
     // since a library caller may call setup() more than once (one Env per
     // call) while relying on Issue state configured in between, and a CLI
     // process has already had initialize() push this same dummy entry from
@@ -164,9 +151,8 @@ void Issue::add_ignoring(Code code) {
 // INVALID_COMMAND, INCLUDE_TARGET_IS_DIRECTORY) cannot be suppressed by
 // {#ignore} / add_ignoring(), same as SEVERE (SPEC 10). Suppressing one
 // would not just hide a message: the file silently counts as empty, or a
-// failed -o / -MF open exits 0 with no file written. These are also the
-// codes jiepp_command() lists in jiepp_continue_abort_codes() (jiepp.cpp)
-// as aborting in continue mode, together with PP60/PP61, which stay
+// failed -o / -MF open exits 0 with no file written. These codes are also
+// in the abort set (aborts() below), together with PP60/PP61, which stay
 // suppressible (SPEC 11 uses {#ignore PP60} to lift the limit).
 static bool is_unignorable_file_code(Issue::Code code) {
     switch (code) {
@@ -187,19 +173,30 @@ bool Issue::is_ignored(Code code) {
     return ignorings_.count(code) != 0;
 }
 
-void Issue::add_blocking(Code code) {
-    blockings_.insert(code);
-}
-
-void Issue::remove_blocking(Code code) {
-    // SEVERE codes cannot be removed from blockings
-    if (is_severe(code))
-        return;
-    blockings_.erase(code);
-}
-
-bool Issue::is_blocked(Code code) {
-    return blockings_.count(code) != 0;
+// SEVERE, PP10-PP14 (see is_unignorable_file_code()), PP60-PP61 and
+// PP70-PP76. PP70-PP76 are raised only by the command line (parse_args(),
+// define_macro_option(), main()), whose code relies on stopping there: a
+// missing option value, for one, would otherwise be read past argv's end.
+// PP62 (SANDBOX_RESTRICTED_DIRECTIVE) and PP44 (INVALID_PARAMETER_VALUE)
+// are deliberately not in it: both are reported and processing goes on.
+// A new CLI/Option code (PP7x) must be added here; IssueTest.CliCodesAbort checks it.
+bool Issue::aborts(Code code) {
+    if (is_severe(code) || is_unignorable_file_code(code))
+        return true;
+    switch (code) {
+    case Code::MAX_EXPANSION_DEPTH_EXCEEDED:
+    case Code::MAX_IF_NESTING_EXCEEDED:
+    case Code::UNKNOWN_OPTION:
+    case Code::INVALID_OPTION_VALUE:
+    case Code::MISSING_OPTION_VALUE:
+    case Code::INVALID_MACRO_DEF:
+    case Code::RECURSION_LIMIT_RANGE:
+    case Code::THREAD_CREATE_FAILED:
+    case Code::STACK_LIMIT_FAILED:
+        return true;
+    default:
+        return false;
+    }
 }
 
 namespace {
@@ -265,14 +262,14 @@ void Issue::happen(Code code, std::string context, std::source_location loc) {
     if (promoted)
         severity = Severity::ERROR;
 
-    // --error-limit (PP65), continue mode only: once error_limit_ errors have
-    // been counted, the next ERROR that would be counted is not printed.
-    // PP65 (SEVERE) is raised at its location instead and stops processing.
-    // The check does not apply to SEVERE or to a code that aborts on its own
-    // (it stops the run with its own, more specific code). PP65 is SEVERE, so
-    // it cannot re-enter this check, and the whole check is O(1).
-    if (continue_mode_ && error_limit_ > 0 && severity == Severity::ERROR && !is_severe(code)
-        && continue_abort_codes_.count(code) == 0 && error_count_ >= error_limit_) {
+    // --error-limit (PP65): once error_limit_ errors have been counted, the
+    // next ERROR that would be counted is not printed. PP65 (SEVERE) is
+    // raised at its location instead and stops processing. The check does
+    // not apply to a code that aborts on its own (aborts(): it stops the run
+    // with its own, more specific code). PP65 is SEVERE, so it cannot
+    // re-enter this check, and the whole check is O(1).
+    if (error_limit_ > 0 && severity == Severity::ERROR && !aborts(code)
+        && error_count_ >= error_limit_) {
         happen(Code::TOO_MANY_ERRORS,
                "limit " + std::to_string(error_limit_) +
                "; use --error-limit N to raise it (0 = no limit)", loc);
@@ -409,31 +406,17 @@ void Issue::happen(Code code, std::string context, std::source_location loc) {
         *stream_ << '\n';
     }
 
-    if (continue_mode_) {
-        // E0: only a code in continue_abort_codes_ (SEVERE is always forced
-        // in, see ContinueMode) stops processing. Every other code that
-        // would otherwise have thrown -- a plain blocked ERROR, or a
-        // -Werror-promoted WARNING judged by its own original code, not by
-        // the fact that it was promoted -- is instead counted here and
-        // swallowed, so jiepp_command can keep going past it. This check is
-        // independent of blockings_/is_blocked(): continue_mode_ replaces
-        // that decision entirely rather than layering on top of it (see the
-        // ContinueMode doc comment in issue.hpp for why -- -Werror
-        // promotion bypasses blockings_ already).
-        bool should_throw = is_severe(code) || continue_abort_codes_.count(code) != 0;
-        if (!should_throw && severity == Severity::ERROR)
-            ++error_count_; // E2: counted regardless of --silent
-        if (should_throw)
-            throw Exception(code);
-        return;
-    }
-
-    // SEVERE and a warning promoted to ERROR always throw (promotion does not
-    // consult blockings_); other codes throw if in blockings
-    if (is_severe(code) \
-        || promoted \
-        || is_blocked(code))
+    // Only a code in the abort set stops processing. Every other ERROR --
+    // a plain ERROR, or a -Werror-promoted WARNING, judged by its own
+    // original code, not by the fact that it was promoted -- is counted
+    // here and processing goes on.
+    if (aborts(code))
         throw Exception(code);
+    if (severity == Severity::ERROR) {
+        ++error_count_; // E2: counted regardless of --silent
+        if (error_sink_)
+            ++*error_sink_;
+    }
 }
 
 void Issue::fatal(std::string context, std::source_location loc) {
@@ -455,21 +438,8 @@ Issue::LineGuard::~LineGuard() {
 }
 
 // ---------------------------------------------------------------------------
-// Blocking / Ignoring RAII guards
+// Ignoring RAII guard
 // ---------------------------------------------------------------------------
-
-Issue::Blocking::Blocking(std::set<Issue::Code> codes) : original_(blockings_) {
-    blockings_ = std::move(codes);
-    // Ensure all SEVERE codes remain blocked
-#define JIEPP_ISSUE_CODE(name, id, severity, message) \
-    if (is_severe(Code::name)) blockings_.insert(Code::name);
-#include "issue_codes.def"
-#undef JIEPP_ISSUE_CODE
-}
-
-Issue::Blocking::~Blocking() {
-    blockings_ = std::move(original_);
-}
 
 Issue::Ignoring::Ignoring(std::set<Issue::Code> codes) : original_(ignorings_) {
     ignorings_ = std::move(codes);
@@ -499,18 +469,10 @@ Issue::CliMode::~CliMode() {
     cli_mode_ = original_;
 }
 
-Issue::ContinueMode::ContinueMode(std::set<Issue::Code> abort_codes)
-    : original_continue_(continue_mode_), original_abort_(continue_abort_codes_) {
-    continue_mode_ = true;
-    continue_abort_codes_ = std::move(abort_codes);
-    // Ensure all SEVERE codes remain in the abort set (mirrors Blocking).
-#define JIEPP_ISSUE_CODE(name, id, severity, message) \
-    if (is_severe(Code::name)) continue_abort_codes_.insert(Code::name);
-#include "issue_codes.def"
-#undef JIEPP_ISSUE_CODE
+Issue::CountInto::CountInto(int& counter) : previous_(error_sink_) {
+    error_sink_ = &counter;
 }
 
-Issue::ContinueMode::~ContinueMode() {
-    continue_mode_ = original_continue_;
-    continue_abort_codes_ = std::move(original_abort_);
+Issue::CountInto::~CountInto() {
+    error_sink_ = previous_;
 }

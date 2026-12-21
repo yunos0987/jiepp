@@ -103,7 +103,7 @@ TEST_F(MacroNameWarningTest, IfdefExtraTokensPreservesLineCount) {
 // W9: -Werror / {#ignore PP49}.
 TEST_F(MacroNameWarningTest, WerrorPromotesUndefExtraTokens) {
     Issue::werror_ = true;
-    EXPECT_THROW(pp("{#undef A B}"), Issue::Exception);
+    (void)pp("{#undef A B}");
     EXPECT_EQ(Issue::Code::EXTRA_TOKENS_AT_END_OF_DIRECTIVE, code());
     Issue::werror_ = false;
 }
@@ -158,7 +158,6 @@ TEST_F(MacroNameWarningTest, MissingWhitespaceMessage) {
 
 // S3: PP38 fires before the body's '@@' check.
 TEST_F(MacroNameWarningTest, MissingWhitespaceBeforeInvalidTokenPasting) {
-    Issue::ContinueMode continue_guard({});
     pp("{#define A@@B}");
     EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::MISSING_WHITESPACE_AFTER_MACRO_NAME,
                                          Issue::Code::INVALID_TOKEN_PASTING}),
@@ -215,7 +214,7 @@ TEST_F(MacroNameWarningTest, WhitespaceEquivalentsStaySilent) {
 // S6: -Werror / {#ignore PP38}.
 TEST_F(MacroNameWarningTest, WerrorPromotesMissingWhitespace) {
     Issue::werror_ = true;
-    EXPECT_THROW(pp("{#define A.B 1}"), Issue::Exception);
+    (void)pp("{#define A.B 1}");
     EXPECT_EQ(Issue::Code::MISSING_WHITESPACE_AFTER_MACRO_NAME, code());
     Issue::werror_ = false;
 }

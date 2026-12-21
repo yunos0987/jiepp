@@ -60,16 +60,16 @@ TEST_F(SetlineTest, Syntax) {
 
     // C3: signed operands are rejected -- {#line} takes an unsigned decimal
     // digit string only, unlike std::istream >> int (the previous parser).
-    EXPECT_THROW(pp("{#line +5}"), Issue::Exception);
+    (void)pp("{#line +5}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#line -5}"), Issue::Exception);
+    (void)pp("{#line -5}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#:+5}"), Issue::Exception);
+    (void)pp("{#:+5}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#:-5}"), Issue::Exception);
+    (void)pp("{#:-5}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     // C3: trailing non-digit/non-quoted-path garbage glued to the number.
-    EXPECT_THROW(pp("{#line 1x}"), Issue::Exception);
+    (void)pp("{#line 1x}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     EXPECT_TRUE(empty());
 
@@ -82,7 +82,7 @@ TEST_F(SetlineTest, Syntax) {
     EXPECT_NE(std::string::npos, pp("{#line 2147483648}").find("(*{#:2147483647}*)"));
     EXPECT_NE(std::string::npos, pp("{#line 2147483647}").find("(*{#:2147483646}*)"));
     EXPECT_NE(std::string::npos, pp("{#line 4294967295}").find("(*{#:4294967294}*)"));
-    EXPECT_THROW(pp("{#line 4294967296}"), Issue::Exception);
+    (void)pp("{#line 4294967296}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     EXPECT_TRUE(empty());
 
@@ -93,23 +93,23 @@ TEST_F(SetlineTest, Syntax) {
     EXPECT_NE(std::string::npos, pp("{#:0}").find("(*{#:0}*)"));
     EXPECT_NE(std::string::npos, pp("{#:2147483647}").find("(*{#:2147483647}*)"));
     EXPECT_NE(std::string::npos, pp("{#:4294967295}").find("(*{#:4294967295}*)"));
-    EXPECT_THROW(pp("{#:4294967296}"), Issue::Exception);
+    (void)pp("{#:4294967296}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     EXPECT_TRUE(empty());
 
     // Invalid: no line number (named form keeps reporting PP41: gcc requires
     // #line to have an operand, and there is no "empty named directive").
-    EXPECT_THROW(pp("{#line:}"), Issue::Exception);
+    (void)pp("{#line:}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#line:  }"), Issue::Exception);
+    (void)pp("{#line:  }");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#line:  \n  }"), Issue::Exception);
+    (void)pp("{#line:  \n  }");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#line}"), Issue::Exception);
+    (void)pp("{#line}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#line  }"), Issue::Exception);
+    (void)pp("{#line  }");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
-    EXPECT_THROW(pp("{#line  \n  }"), Issue::Exception);
+    (void)pp("{#line  \n  }");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     // C4: a nameless directive with no operand ({#:...} or bare {#...}) is
     // gcc's "empty directive" -- a no-op: no output, no exception raised,
@@ -242,11 +242,11 @@ TEST_F(SetlineTest, Complex) {
 
 TEST_F(SetlineTest, Filepath) {
     // Plain filename (no quotes) → error
-    EXPECT_THROW(pp("{#line 2 a.iec}__FILE__;"), Issue::Exception);
+    (void)pp("{#line 2 a.iec}__FILE__;");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     
     // Trailing spaces trimmed but still unquoted → error
-    EXPECT_THROW(pp("{#line 2   a.iec  }__FILE__;"), Issue::Exception);
+    (void)pp("{#line 2   a.iec  }__FILE__;");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     
     // Single-quoted filename (C1: named form -> marker/location N-1 = 1)
@@ -255,7 +255,7 @@ TEST_F(SetlineTest, Filepath) {
     EXPECT_EQ("(*{#:1 'a.iec'}*)'a.iec';", pp("{#line 2 \"a.iec\"}__FILE__;"));
 
     // $$ in unquoted filename → error
-    EXPECT_THROW(pp("{#line 2 a$$.iec}__FILE__;"), Issue::Exception);
+    (void)pp("{#line 2 a$$.iec}__FILE__;");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
 
     // $$ in single-quoted filename (the marker writes "$" as "$24",
@@ -338,7 +338,7 @@ TEST_F(SetlineTest, SetLineTrailingGarbageRejected) {
 
 TEST_F(SetlineTest, SetLineAngleBracketRejected) {
     // Fact: a syspath-only '<...>' filename is not accepted by {#line}.
-    EXPECT_THROW(pp("{#line 2 <a.iec>}"), Issue::Exception);
+    (void)pp("{#line 2 <a.iec>}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
 }
 

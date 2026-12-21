@@ -24,14 +24,14 @@ TEST_F(DirectiveTest, LineComment) {
 }
 
 TEST_F(DirectiveTest, Unknown) {
-    // PP45 (UNKNOWN_DIRECTIVE) is ERROR: each throws in library mode.
+    // PP45 (UNKNOWN_DIRECTIVE) is ERROR: each is reported and counted.
     // "{# /**/}" and friends are no longer here: a comment before the name
     // is skipped like whitespace now (see CommentOnlyDirectiveIsNull), so
     // only text that is not a comment at all -- an unclosed "*/"/"/*" --
     // still reaches UNKNOWN_DIRECTIVE via this path.
-    EXPECT_THROW(pp("{# */};"), Issue::Exception);
+    (void)pp("{# */};");
     EXPECT_EQ(Issue::Code::UNKNOWN_DIRECTIVE, code());
-    EXPECT_THROW(pp("{# /*};"), Issue::Exception);
+    (void)pp("{# /*};");
     EXPECT_EQ(Issue::Code::UNKNOWN_DIRECTIVE, code());
 }
 
@@ -75,7 +75,7 @@ TEST_F(DirectiveTest, CommentAroundDirectiveName) {
     EXPECT_TRUE(empty());
 
     // A document comment is a token, not skipped: the name stays "(*! d *)".
-    EXPECT_THROW(pp("{#(*! d *)define X 1}"), Issue::Exception);
+    (void)pp("{#(*! d *)define X 1}");
     EXPECT_EQ(Issue::Code::UNKNOWN_DIRECTIVE, code());
 }
 
@@ -102,16 +102,17 @@ TEST_F(DirectiveTest, CommentsInIfExpression) {
     EXPECT_EQ("y", pp("{#if 1 (* c *) \\and\\ (* d *) 1}y{#else}n{#endif}"));
     EXPECT_TRUE(empty());
     // A document comment is a token, not whitespace: a syntax error.
-    EXPECT_THROW(pp("{#if 1 (*! d *)}y{#endif}"), Issue::Exception);
+    (void)pp("{#if 1 (*! d *)}y{#endif}");
+    EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
 }
 
 TEST_F(DirectiveTest, InvalidDirectiveName) {
     // Identifier-like key with non-identifier chars → ERROR (not WARNING)
     // parse_directive keeps + and ) in the key since they're not separator
     // chars ('(' ends the name: see DirectiveNameEndsAtParen)
-    EXPECT_THROW(pp("{#endif.}"), Issue::Exception);
+    (void)pp("{#endif.}");
     EXPECT_EQ(Issue::Code::INVALID_DIRECTIVE_NAME, code());
-    EXPECT_THROW(pp("{#if+}"), Issue::Exception);
+    (void)pp("{#if+}");
     EXPECT_EQ(Issue::Code::INVALID_DIRECTIVE_NAME, code());
 }
 
@@ -120,8 +121,8 @@ TEST_F(DirectiveTest, InvalidDirectiveName) {
 
 TEST_F(DirectiveTest, UnknownDirectiveReportsCorrectLineNumber) {
     // {#foo} is on physical line 3 (two blank lines precede it). PP45 is
-    // ERROR, so library mode throws.
-    EXPECT_THROW(pp(";\n;\n{#foo}"), Issue::Exception);
+    // ERROR, reported and counted.
+    (void)pp(";\n;\n{#foo}");
     auto actual_diags = messages();
     const std::vector<std::string> expected_diags = {
         "<unknown location>:3.0: error: PP45: Unknown directive; 'foo'",
@@ -131,7 +132,7 @@ TEST_F(DirectiveTest, UnknownDirectiveReportsCorrectLineNumber) {
 
 TEST_F(DirectiveTest, InvalidDirectiveNameReportsCorrectLineNumber) {
     // {#foo.bar} is on physical line 3.
-    EXPECT_THROW(pp(";\n;\n{#foo.bar}"), Issue::Exception);
+    (void)pp(";\n;\n{#foo.bar}");
     auto actual_diags = messages();
     const std::vector<std::string> expected_diags = {
         "<unknown location>:3.0: error: PP46: Invalid directive name; 'foo.bar'",
@@ -154,9 +155,7 @@ TEST_F(DirectiveTest, UnknownDirectiveInsideInactiveIfNotReported) {
 TEST_F(DirectiveTest, UnknownDirectiveReportedOncePerInclusion) {
     fs::current_path(jiepp_root_dir());
     static const fs::path dir = "tests/core/test_include";
-    // PP45 is ERROR now: use ContinueMode so both occurrences are counted
-    // instead of the first one throwing.
-    Issue::ContinueMode guard({});
+    // PP45 is ERROR now: both occurrences are reported and counted.
     EXPECT_NO_THROW(pp_file(dir / "unknown_directive_double.iec"));
     auto cs = codes();
     ASSERT_EQ(2u, cs.size());
@@ -169,7 +168,6 @@ TEST_F(DirectiveTest, UnknownDirectiveReportedOncePerInclusion) {
 // run, not output, and reported with PP23 once, at the definition. (It used
 // to run the directive at each use: `;'0';'1'`.)
 TEST_F(DirectiveTest, DecodedDirectiveInDefineIsDropped) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ(";;", pp("{#define L ${## __COUNTER__$}};L;L"));
     auto cs = codes();
     ASSERT_EQ(1u, cs.size());
@@ -177,7 +175,7 @@ TEST_F(DirectiveTest, DecodedDirectiveInDefineIsDropped) {
 }
 
 TEST_F(DirectiveTest, Ignore) {
-    EXPECT_THROW(pp("{#line x}"), Issue::Exception);
+    (void)pp("{#line x}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     EXPECT_NO_THROW(pp("{#ignore PP41}{#line x}"));
     EXPECT_TRUE(empty());
@@ -193,7 +191,7 @@ TEST_F(DirectiveTest, IgnorePP45SuppressesUnknownDirective) {
 
 TEST_F(DirectiveTest, IgnoreMultipleCodes) {
     // Each {#ignore} suppresses a different code independently
-    EXPECT_THROW(pp("{#line x}"), Issue::Exception);
+    (void)pp("{#line x}");
     EXPECT_EQ(Issue::Code::INVALID_SETLINE_OPERAND, code());
     
     EXPECT_NO_THROW(pp("{#ignore PP41}{#line x}"));
@@ -205,33 +203,33 @@ TEST_F(DirectiveTest, IgnoreMultipleCodes) {
 }
 
 TEST_F(DirectiveTest, IgnoreInvalidOperand) {
-    EXPECT_THROW(pp("{#ignore 41}"), Issue::Exception);
+    (void)pp("{#ignore 41}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
-    EXPECT_THROW(pp("{#ignore foo}"), Issue::Exception);
+    (void)pp("{#ignore foo}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
-    EXPECT_THROW(pp("{#ignore PPxx}"), Issue::Exception);
+    (void)pp("{#ignore PPxx}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
-    EXPECT_THROW(pp("{#ignore PP}"), Issue::Exception);
+    (void)pp("{#ignore PP}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
 }
 
 TEST_F(DirectiveTest, IgnoreOperandStrictFormat) {
     // Malformed operands are rejected with PP42, even though they used to be
     // accepted silently (or partially) by the old std::stoul-based parser.
-    EXPECT_THROW(pp("{#ignore PP-1}"), Issue::Exception);
+    (void)pp("{#ignore PP-1}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
-    EXPECT_THROW(pp("{#ignore PP41x}"), Issue::Exception);
+    (void)pp("{#ignore PP41x}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
-    EXPECT_THROW(pp("{#ignore PP999}"), Issue::Exception);
+    (void)pp("{#ignore PP999}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
-    EXPECT_THROW(pp("{#ignore PP4}"), Issue::Exception);
+    (void)pp("{#ignore PP4}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
     // Only the first code is registered by the old parser; now the whole
     // directive is rejected instead.
-    EXPECT_THROW(pp("{#ignore PP28 PP41}"), Issue::Exception);
+    (void)pp("{#ignore PP28 PP41}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
     // Lowercase "pp" is not accepted (codes are case-sensitive "PP" + 2 digits).
-    EXPECT_THROW(pp("{#ignore pp41}"), Issue::Exception);
+    (void)pp("{#ignore pp41}");
     EXPECT_EQ(Issue::Code::INVALID_IGNORE_OPERAND, code());
 
     // Surrounding whitespace and a trailing comment are still fine, and the
@@ -252,7 +250,7 @@ TEST_F(DirectiveTest, IgnoreRetiredCodeAccepted) {
 // 'defined' is not a macro name: PP30, an error that does not stop the run
 // (it used to be a severe PP02), and nothing is defined.
 TEST_F(DirectiveTest, DefineDefinedIsInvalidMacroName) {
-    EXPECT_THROW(pp("{#define defined}"), Issue::Exception);
+    (void)pp("{#define defined}");
     EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
 }
 
@@ -261,24 +259,23 @@ TEST_F(DirectiveTest, DefineDefinedWithBodyIsInvalidMacroName) {
     // "defined" operator (object-like with a body, or function-like) must be
     // rejected at the define site, not silently accepted (which would corrupt
     // every later {#if defined(...)} in the file).
-    EXPECT_THROW(pp("{#define defined 1}"), Issue::Exception);
+    (void)pp("{#define defined 1}");
     EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
-    EXPECT_THROW(pp("{#define defined(x) x}"), Issue::Exception);
+    (void)pp("{#define defined(x) x}");
     EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
     // A later {#if defined(...)} must still work using the real operator.
     EXPECT_EQ(";yes;", pp("{#define FOO 1};{#if defined(FOO)}yes;{#endif}"));
 }
 
 TEST_F(DirectiveTest, UndefDefinedIsInvalidMacroName) {
-    EXPECT_THROW(pp("{#undef defined}"), Issue::Exception);
+    (void)pp("{#undef defined}");
     EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
 }
 
 // gcc/clang report 'defined' as an error and carry on with the rest of the
-// input (the run ends with exit code 1): so does the continue mode of the
-// CLI, and 'defined' keeps its meaning in conditions.
-TEST_F(DirectiveTest, DefineAndUndefDefinedContinueInContinueMode) {
-    Issue::ContinueMode guard({});
+// input (the run ends with exit code 1): so does jiepp, and 'defined'
+// keeps its meaning in conditions.
+TEST_F(DirectiveTest, DefineAndUndefDefinedContinue) {
     EXPECT_EQ("\ndefined\n\ndefined\n;yes;",
               pp("{#define defined 1}\ndefined\n{#undef defined}\ndefined\n"
                  "{#define FOO 1};{#if defined(FOO)}yes;{#endif}"));
@@ -361,10 +358,8 @@ TEST_F(DirectiveTest, UnknownDirectiveInsideMacroArgumentSingleDiagnostic) {
     // on top of the single UNKNOWN_DIRECTIVE error that dispatch_directive()
     // (expand.cpp) raises for the same malformed text (B1: this used to be
     // raised at lex time by DirectiveToken::ready(), which no longer does).
-    // PP45 is ERROR now: use ContinueMode so processing runs to completion
-    // instead of throwing, so the "exactly one diagnostic" guard can still
-    // be checked against the full output.
-    Issue::ContinueMode guard({});
+    // PP45 is ERROR now; processing runs to completion after it, so the
+    // "exactly one diagnostic" guard is checked against the full output.
     EXPECT_EQ(";[1]\n\n", pp("{#define F(x) [x]};F(\n{#bogus}\n1)"));
     auto cs = codes();
     ASSERT_EQ(1u, cs.size());
@@ -397,9 +392,9 @@ TEST_F(DirectiveTest, MaxBlankLinesDirectiveInvalidOperand) {
     // F6: parse failure -> INVALID_LIMIT_OPERAND; a negative (but
     // parseable) value -> INVALID_PARAMETER_VALUE (0 is valid: it disables
     // compaction, see BlankLinesTest.MaxBlankLinesDirectiveZeroDisables).
-    EXPECT_THROW(pp("{#max_blank_lines abc}"), Issue::Exception);
+    (void)pp("{#max_blank_lines abc}");
     EXPECT_EQ(Issue::Code::INVALID_LIMIT_OPERAND, code());
-    EXPECT_THROW(pp("{#max_blank_lines -1}"), Issue::Exception);
+    (void)pp("{#max_blank_lines -1}");
     EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
 }
 
@@ -413,20 +408,20 @@ TEST_F(DirectiveTest, LimitDirectiveOperand) {
     }
     // Trailing garbage after the integer is now rejected instead of being
     // silently ignored by std::stoi().
-    EXPECT_THROW(pp("{#max_blank_lines 2x}"), Issue::Exception);
+    (void)pp("{#max_blank_lines 2x}");
     EXPECT_EQ(Issue::Code::INVALID_LIMIT_OPERAND, code());
-    EXPECT_THROW(pp("{#max_blank_lines 2 3}"), Issue::Exception);
+    (void)pp("{#max_blank_lines 2 3}");
     EXPECT_EQ(Issue::Code::INVALID_LIMIT_OPERAND, code());
-    EXPECT_THROW(pp("{#max_blank_lines 2.9}"), Issue::Exception);
+    (void)pp("{#max_blank_lines 2.9}");
     EXPECT_EQ(Issue::Code::INVALID_LIMIT_OPERAND, code());
     // A document comment is a token, not whitespace: still garbage.
-    EXPECT_THROW(pp("{#max_blank_lines 2 (*! d *)}"), Issue::Exception);
+    (void)pp("{#max_blank_lines 2 (*! d *)}");
     EXPECT_EQ(Issue::Code::INVALID_LIMIT_OPERAND, code());
 
     // Unchanged behavior.
-    EXPECT_THROW(pp("{#max_blank_lines abc}"), Issue::Exception);
+    (void)pp("{#max_blank_lines abc}");
     EXPECT_EQ(Issue::Code::INVALID_LIMIT_OPERAND, code());
-    EXPECT_THROW(pp("{#max_blank_lines -1}"), Issue::Exception);
+    (void)pp("{#max_blank_lines -1}");
     EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
 }
 
@@ -534,7 +529,7 @@ TEST_F(DirectiveTest, NewlineInStringAndMessageDirectives) {
         EXPECT_NE(std::string::npos, msgs[1].find("b'")) << msgs[1];
     }
 
-    EXPECT_THROW(pp("{#error a\nb}"), Issue::Exception);
+    (void)pp("{#error a\nb}");
     EXPECT_EQ(Issue::Code::ERROR_MESSAGE, code());
 }
 
@@ -542,8 +537,8 @@ TEST_F(DirectiveTest, NewlineSplitsDirectiveName) {
     // A newline breaks up what would otherwise be one directive-name
     // token, so '#def\nine' is looked up (and rejected) as unknown
     // directive 'def', just like the plain unknown-directive case above.
-    // PP45 is ERROR, so library mode throws.
-    EXPECT_THROW(pp("{#def\nine X 1}"), Issue::Exception);
+    // PP45 is ERROR: reported and counted.
+    (void)pp("{#def\nine X 1}");
     EXPECT_EQ(Issue::Code::UNKNOWN_DIRECTIVE, code());
 }
 
@@ -557,7 +552,6 @@ TEST_F(DirectiveTest, NewlineSplitsDirectiveName) {
 // excluded: they print the user's own message verbatim (see
 // NewlineInStringAndMessageDirectives).
 TEST_F(DirectiveTest, OperandDiagnosticsStayOnOneLine) {
-    Issue::ContinueMode guard({});
 
     {
         SCOPED_TRACE("{#line abc$n}");
@@ -656,7 +650,6 @@ TEST_F(DirectiveTest, OperandDiagnosticsStayOnOneLine) {
 // do for a malformed #if -- not as whatever partial value the constant-
 // folding parser had accumulated before it gave up.
 TEST_F(DirectiveTest, SyntaxErrorExpressionIsFalse) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("ok;", pp("{#if 1 x}yes;{#endif}ok;"));
 }
 
@@ -681,7 +674,6 @@ TEST_F(DirectiveTest, NewlineInDirectiveDdModeReemitsSpace) {
 // D2/R2: -dD must not echo a {#define} that was rejected (defined nothing)
 // -- only defines that actually happened.
 TEST_F(DirectiveTest, DdModeDoesNotEchoRejectedDefine) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     env.set_dd_mode(true);
     const std::string output =
@@ -700,7 +692,6 @@ TEST_F(DirectiveTest, DdModeDoesNotEchoRejectedDefine) {
 // the new parameter-list-syntax checks instead of duplicate-parameter /
 // variadic-placement ones.
 TEST_F(DirectiveTest, DdModeDoesNotEchoMalformedParamList) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     env.set_dd_mode(true);
     const std::string output =
@@ -1029,7 +1020,6 @@ TEST_F(DirectiveTest, LineCommentBraceIsLiteralEndToEnd) {
     // B13 (v2): a '{' inside a '//' comment is ordinary content (PP22, kept
     // literal), not a nested pragma opener -- the comment still ends at the
     // raw newline and the directive still expands correctly.
-    Issue::ContinueMode guard({});
     EXPECT_EQ("\n[1 +2]", pp("{#define X 1 // see {\n+2}[X]"));
     auto cs = codes();
     ASSERT_EQ(1u, cs.size());
@@ -1064,10 +1054,9 @@ TEST_F(DirectiveTest, DdModeEchoesNamedVariadicDefine) {
 // An invalid '$' escape in a directive operand (e.g. "$q") is kept literally
 // instead of emptying the operand, and processing of the directive
 // continues normally after the single PP21 -- see decode_directive_text()
-// (directive_parser.cpp). ContinueMode is needed because PP21 is ERROR and
-// would otherwise stop processing at the first row.
+// (directive_parser.cpp). PP21 is an ERROR that is counted, not one that
+// stops processing.
 TEST_F(DirectiveTest, InvalidEscapeKeptLiterally) {
-    Issue::ContinueMode guard({});
     {
         SCOPED_TRACE("{#define A x$q y}A;");
         EXPECT_EQ("x$q y;", pp("{#define A x$q y}A;"));
@@ -1177,7 +1166,8 @@ TEST_F(DirectiveTest, InvalidEscapeKeptLiterally) {
     }
     {
         SCOPED_TRACE("{#include 'no_such$q.iec'}");
-        pp("{#include 'no_such$q.iec'}");
+        // PP11 stops processing (Issue::aborts()).
+        EXPECT_THROW(pp("{#include 'no_such$q.iec'}"), Issue::Exception);
         auto cs = codes();
         ASSERT_EQ(2u, cs.size());
         EXPECT_EQ(Issue::Code::INVALID_ESCAPE_SEQUENCE, cs[0]);
@@ -1233,7 +1223,6 @@ TEST_F(DirectiveTest, InvalidEscapeKeptLiterally) {
 // swallowed the rest of the line, including the raw newline used to
 // terminate {#define}'s body.
 TEST_F(DirectiveTest, InvalidEscapeDoesNotFakeLineComment) {
-    Issue::ContinueMode guard({});
     {
         SCOPED_TRACE("{#define B x /$q/ y\\n+2}B;");
         const std::string output = pp("{#define B x /$q/ y\n+2}B;");
@@ -1262,7 +1251,6 @@ TEST_F(DirectiveTest, InvalidEscapeDoesNotFakeLineComment) {
 // '//' comment through "F y" that is dropped at the next raw newline,
 // leaving "+2" as the rest of the directive body.
 TEST_F(DirectiveTest, PendingHexEscapeSurvivesLineContinuation) {
-    Issue::ContinueMode guard({});
     const std::string output = pp("{#define C x /$2$\nF y\n+2}C;");
     EXPECT_NE(std::string::npos, output.find("x +2;")) << "output:\n" << output;
 }
@@ -1272,7 +1260,6 @@ TEST_F(DirectiveTest, PendingHexEscapeSurvivesLineContinuation) {
 // PP21 once it knows the directive is active/reachable, instead of eagerly
 // inside parse_directive() regardless of {#if} state.
 TEST_F(DirectiveTest, InvalidEscapeNotReportedInSkippedGroup) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("ok;",
               pp("{#if 0}{#define A x$q}{#error a$q}{#if 1$q}{#endif}{#endif}ok;"));
     EXPECT_TRUE(empty());
@@ -1287,7 +1274,6 @@ TEST_F(DirectiveTest, InvalidEscapeNotReportedInSkippedGroup) {
 // diagnostic) and only dispatch_directive()'s own parse raises PP21, so the
 // whole directive is reported exactly once.
 TEST_F(DirectiveTest, InvalidEscapeReportedOnceThroughMacroArgument) {
-    Issue::ContinueMode guard({});
     const std::string output =
         pp("{#define F(x) x}F({#define A x$q y} 1);A;");
     auto cs = codes();
@@ -1300,7 +1286,6 @@ TEST_F(DirectiveTest, InvalidEscapeReportedOnceThroughMacroArgument) {
 // diagnostics at the physical line it is written on, like a directive outside
 // an argument. Before the fix it reported at the macro-name line.
 TEST_F(DirectiveTest, DirectiveInMacroArgumentReportsOwnLine) {
-    Issue::ContinueMode guard({});
     {
         SCOPED_TRACE("single line");
         pp("{#define F(x) x}\nF({#warning w} 1);");
@@ -1330,20 +1315,17 @@ TEST_F(DirectiveTest, DirectiveInMacroArgumentReportsOwnLine) {
 }
 
 TEST_F(DirectiveTest, DirectiveInNestedMacroArgumentReportsOwnLine) {
-    Issue::ContinueMode guard({});
     pp("{#define F(x) x}\n{#define G(x) x}\nG(\nF(\n{#warning w}\n1));");
     EXPECT_EQ(std::vector<std::string>{"<unknown location>:5.0: warning: PP92: 'w'"}, messages());
 }
 
 TEST_F(DirectiveTest, DirectiveInMacroArgumentAfterLineDirective) {
-    Issue::ContinueMode guard({});
     // {#line 100} makes the next physical line 100: define 100, F 101, directive 102.
     pp("{#line 100}\n{#define F(x) x}\nF(\n{#warning w}\n1);");
     EXPECT_EQ(std::vector<std::string>{"<unknown location>:102.0: warning: PP92: 'w'"}, messages());
 }
 
 TEST_F(DirectiveTest, TwoDirectivesInOneMacroArgument) {
-    Issue::ContinueMode guard({});
     pp("{#define F(x) x}\nF(\n{#warning a}\n\n{#warning b}\n1);");
     EXPECT_EQ((std::vector<std::string>{"<unknown location>:3.0: warning: PP92: 'a'",
                                         "<unknown location>:5.0: warning: PP92: 'b'"}),
@@ -1355,7 +1337,6 @@ TEST_F(DirectiveTest, TwoDirectivesInOneMacroArgument) {
 // moves the line counter runs there; the rejection itself is reported at the
 // directive's own line.
 TEST_F(DirectiveTest, SetLineInMacroArgumentRejectedAtOwnLine) {
-    Issue::ContinueMode guard({});
     EXPECT_THROW(pp("{#define F(x) x}\nF(\n\n{#line 50}\n1);"), Issue::Exception);
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -1365,7 +1346,6 @@ TEST_F(DirectiveTest, SetLineInMacroArgumentRejectedAtOwnLine) {
 // The fix only changes where diagnostics are reported: __LINE__ after the
 // call, and the output, are the same with and without the directive.
 TEST_F(DirectiveTest, DirectiveInMacroArgumentDoesNotChangeLineTracking) {
-    Issue::ContinueMode guard({});
     const std::string with_dir = pp("{#define F(x) x}\nF(\n{#warning w}\n1) __LINE__\n__LINE__;");
     const std::string without_dir = pp("{#define F(x) x}\nF(\n\n1) __LINE__\n__LINE__;");
     EXPECT_EQ(without_dir, with_dir);
@@ -1378,7 +1358,6 @@ TEST_F(DirectiveTest, DirectiveInMacroArgumentDoesNotChangeLineTracking) {
 // reporting collapses multiple invalid escapes in one text into one
 // diagnostic; see DirectiveParserTest.DecodeTextInvalidEscapes).
 TEST_F(DirectiveTest, InvalidEscapeReportedOncePerOperand) {
-    Issue::ContinueMode guard({});
     pp("{#define A x$q$q y}");
     auto cs = codes();
     ASSERT_EQ(1u, cs.size());
@@ -1478,7 +1457,6 @@ TEST_F(DirectiveTest, ShortNamesDAndI) {
     EXPECT_NE(std::string::npos, pp("{#I 'lib'}").find("syspath:'lib'"));
     EXPECT_TRUE(empty());
 
-    Issue::ContinueMode guard({});
     EXPECT_EQ("X", pp("{#d X 1}X"));
     EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::UNKNOWN_DIRECTIVE}), codes());
     (void)pp("{#i 'lib'}");
@@ -1490,7 +1468,6 @@ TEST_F(DirectiveTest, ShortNamesDAndI) {
 // (SPEC 2 "Basic Form"). Before, the name ran on to the next separator and
 // "{#if(1)}" was PP46 "Invalid directive name; 'if(1)'".
 TEST_F(DirectiveTest, DirectiveNameEndsAtParen) {
-    Issue::ContinueMode guard({});
     // {unglued, spaced} pairs: each gives the same output and diagnostics.
     const std::vector<std::pair<std::string, std::string>> pairs = {
         {"{#if(1)}a{#endif}", "{#if (1)}a{#endif}"},
@@ -1545,7 +1522,7 @@ TEST_F(DirectiveTest, DirectiveNameEndsAtParen) {
         EXPECT_EQ(out_spaced, out_glued);
         EXPECT_EQ(messages(), msgs_glued);
     }
-    // {#severe} stops even in continue mode.
+    // {#severe} always stops processing (it is in the abort set).
     EXPECT_THROW(pp("{#severe(s)}"), Issue::Exception);
     const auto msgs_severe = messages();
     EXPECT_THROW(pp("{#severe (s)}"), Issue::Exception);

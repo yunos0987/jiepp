@@ -21,7 +21,7 @@ TEST_F(ConstfoldTest, OverflowWarnsAndKeepsTheWrappedValue) {
     EXPECT_EQ(w55("9223372036854775807 + 1 > 0"), message());
     EXPECT_NE(0LL, eval_const_expr("4611686018427387904 * 4 = 0"));
     EXPECT_EQ(w55("4611686018427387904 * 4 = 0"), message());
-    EXPECT_THROW(eval_const_expr("99999999999999999999 > 0"), Issue::Exception);
+    (void)eval_const_expr("99999999999999999999 > 0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
 }
 
@@ -87,7 +87,6 @@ TEST_F(ConstfoldTest, OverflowNotInUnevaluatedOperand) {
 // After a division by zero nothing that depends on values is reported
 // (clang stops there); before it, PP55 is.
 TEST_F(ConstfoldTest, OverflowAndDivisionByZero) {
-    Issue::Blocking guard({});
     EXPECT_EQ(0LL, eval_const_expr("1 / 0 + (9223372036854775807 + 1) > 0"));
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
     EXPECT_EQ(0LL, eval_const_expr("(9223372036854775807 + 1) + 1 / 0 > 0"));
@@ -122,7 +121,7 @@ TEST_F(ConstfoldTest, OverflowWerrorAndIgnore) {
     Issue::ignorings_.clear();
 
     Issue::werror_ = true;
-    EXPECT_THROW(eval_const_expr("9223372036854775807 + 1 > 0"), Issue::Exception);
+    (void)eval_const_expr("9223372036854775807 + 1 > 0");
     EXPECT_EQ("<unknown location>:1.0: error: PP55: " + std::string(kOverflow) +
                   "; '9223372036854775807 + 1 > 0'",
               message());

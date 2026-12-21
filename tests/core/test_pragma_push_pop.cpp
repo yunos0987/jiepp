@@ -124,7 +124,6 @@ TEST_F(PragmaPushPopTest, BuiltinCounterContinuesAfterRestore) {
 // ---- [C1] 8: malformed operand ----
 
 TEST_F(PragmaPushPopTest, MalformedPushIsPP82AndIgnored) {
-    Issue::ContinueMode guard({});
     // Two literals the lexer does not join (different quotes, or a comment
     // between them) are two operands.
     for (const std::string op : {"push_macro", "push_macro(X)", "push_macro('X' \"Y\")",
@@ -141,7 +140,6 @@ TEST_F(PragmaPushPopTest, MalformedPushIsPP82AndIgnored) {
 }
 
 TEST_F(PragmaPushPopTest, MalformedPopIsPP82AndIgnored) {
-    Issue::ContinueMode guard({});
     for (const std::string op : {"pop_macro", "pop_macro(X)", "pop_macro('X' \"Y\")",
                                  "pop_macro('X' (*c*) 'Y')", "pop_macro('X'"}) {
         SCOPED_TRACE(op);
@@ -157,7 +155,6 @@ TEST_F(PragmaPushPopTest, MalformedPopIsPP82AndIgnored) {
 // A literal cut short by a line break is PP29 and then a malformed operand:
 // it must not name a macro by its text minus the last character ('XY -> X).
 TEST_F(PragmaPushPopTest, UnterminatedLiteralIsPP82AndIgnored) {
-    Issue::ContinueMode guard({});
     for (const std::string op : {"push_macro", "pop_macro"}) {
         SCOPED_TRACE(op);
         const bool push = op == "push_macro";

@@ -124,8 +124,8 @@ void dispatch_directive(const Token& t,
             // directive-operand diagnostics in directive_handlers.cpp.
             Issue::happen(classify_unknown_directive(key), Util::escape_line_breaks(key));
             // Like gcc/clang, an unrecognised but active directive's operand
-            // is still scanned for PP29 (only reached in continue mode: the
-            // happen() call above throws otherwise).
+            // is still scanned for PP29 (the error above is counted and
+            // processing goes on).
             if (!raw_arg.empty())
                 (void)jiepp::preprocessor_detail::lex_operand(raw_arg, true);
         }
@@ -196,9 +196,8 @@ void dispatch_directive(const Token& t,
                 // {#elif}/{#else} in this same group; a later {#else} still
                 // needs it to report ELSE_ERROR ("else after else"), matching
                 // gcc/clang's "#elif after #else"/"#else after #else" for
-                // `#if 0 / #else / #elif 1 / #else / #endif` (only reachable
-                // when the first ELIF_ERROR above does not itself abort
-                // processing, e.g. under Issue::ContinueMode).
+                // `#if 0 / #else / #elif 1 / #else / #endif` (the first
+                // ELIF_ERROR above is counted and processing goes on).
                 if (last.condition.has_value() && last.condition.value()) {
                     last.condition = false;
                 } else if (!last.condition.has_value()) {
@@ -285,8 +284,8 @@ void dispatch_directive(const Token& t,
     switch (kind) {
     case DirectiveToken::DEFINE: {
         // Echo under -dD only if a macro was actually defined: a {#define}
-        // rejected with an error (PP33/PP36/...) in continue mode or under
-        // {#ignore} defined nothing and must not appear in the -dD stream.
+        // rejected with an error (PP33/PP36/...), counted or under
+        // {#ignore}, defined nothing and must not appear in the -dD stream.
         // Default: echo the original text (already correctly encoded). Under
         // -nC the echo must not carry comments the definition dropped, so
         // print the stored definition the way -dM does (gcc/clang -dD
@@ -612,8 +611,7 @@ void raise_stack_exhausted(const Env& env) {
           " with a " + std::to_string(kib) + " KiB stack; retry with --recursion-limit greater than " +
           std::to_string(kib / 8));
     // STACK_EXHAUSTED is SEVERE: happen() always throws for it
-    // (ignore list, blockings and continue mode cannot stop it, see
-    // Issue::happen()). This explicit throw is defense-in-depth so a
+    // (the ignore list cannot stop it, see Issue::aborts()). This explicit throw is defense-in-depth so a
     // future change there cannot silently turn this back into a
     // stack overflow.
     throw Issue::Exception(Issue::Code::STACK_EXHAUSTED);
@@ -940,6 +938,8 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 } // namespace
 
 std::vector<Token>& expand(const std::vector<Token>& its, std::vector<Token>& ots, Env& env) {
+    // Errors count in the Env, with no reset (preprocess() resets it).
+    Issue::CountInto count_errors(env.error_count_sink());
     return jiepp::preprocessor_detail::expand_reversed(
         std::vector<Token>(its.rbegin(), its.rend()), ots, env);
 }
@@ -1619,6 +1619,8 @@ std::vector<Token>& expand(const std::string& filepath,
                            bool main_input,
                            const Issue::IncludeOrigin& origin)
 {
+    // Errors count in the Env, with no reset (preprocess() resets it).
+    Issue::CountInto count_errors(env.error_count_sink());
     // An empty path names no file, whatever directory it would be joined
     // onto: a plain, non-aborting error (gcc/clang "empty filename"; the
     // input goes on), unlike a path that is missing (PP11) or is a directory

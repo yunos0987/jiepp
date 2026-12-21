@@ -155,7 +155,6 @@ TEST_F(XmlattrTest, GuardBracketCommaStaysOneArgument) {
 // ---- errors and edge cases ----
 
 TEST_F(XmlattrTest, UnclosedParenthesisIsPP34) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("x ", pp("x __xmlattr(a"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());

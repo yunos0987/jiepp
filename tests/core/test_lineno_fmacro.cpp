@@ -312,16 +312,19 @@ TEST_F(LinenoTest, FmacroInvalidPragma) {
 }
 )",
         "",
-        {"<unknown location>:4.0: error: PP22: Invalid syntax for pragma; '{'"},
+        // Processing goes on after the first PP22; both diagnostics point at
+        // line 4 (the first {my_pragma}): the second is the unclosed '{my_pragma'.
+        {"<unknown location>:4.0: error: PP22: Invalid syntax for pragma; '{'",
+         "<unknown location>:4.0: error: PP22: Invalid syntax for pragma; '{my_pragma'"},
         true,
     };
     SCOPED_TRACE(test_case.name);
-    EXPECT_THROW(pp(test_case.input), Issue::Exception);
+    (void)pp(test_case.input);
     auto actual = messages();
     auto expected = test_case.expected_diags;
     EXPECT_EQ(expected, actual);
     if (test_case.verify_plain_newline_equivalence) {
-        EXPECT_THROW(pp(replace_dollar_newline(test_case.input)), Issue::Exception);
+        (void)pp(replace_dollar_newline(test_case.input));
         auto actual = messages();
         auto expected = test_case.expected_diags;
         EXPECT_EQ(expected, actual);
@@ -401,7 +404,6 @@ TEST_F(LinenoTest, LineInMultiLineDirectiveOperand) {
     EXPECT_EQ("T", nonblank_lines(pp("{#define B() __LINE__}\n{#if 1 &&\n B(\n ) = 4}T{#endif}\n")));
     // In a message: B() on line 6 is 6, then B() and L on line 7 are 7.
     {
-        Issue::ContinueMode guard({});
         pp("{#define B() __LINE__}\n{#define L __LINE__}\n\n\n\n{#info B()\n B() L}\n");
         EXPECT_EQ(std::vector<std::string>({"<unknown location>:6.0: info: PP93: '6  7 7'"}),
                   messages());

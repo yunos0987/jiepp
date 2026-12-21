@@ -121,7 +121,7 @@ TEST_F(RobustnessTest, MaxExpansionDepthDirectiveHyphenForm) {
 
 TEST_F(RobustnessTest, MaxExpansionDepthDirectiveNegativeRejected) {
     Env env = setup();
-    EXPECT_THROW(pp("{#max_expansion_depth -1}", env), Issue::Exception);
+    (void)pp("{#max_expansion_depth -1}", env);
     EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
 }
 
@@ -151,7 +151,7 @@ TEST_F(RobustnessTest, MaxIfNestingDirectiveHyphenForm) {
 
 TEST_F(RobustnessTest, MaxIfNestingDirectiveNegativeRejected) {
     Env env = setup();
-    EXPECT_THROW(pp("{#max_if_nesting -1}", env), Issue::Exception);
+    (void)pp("{#max_if_nesting -1}", env);
     EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
 }
 

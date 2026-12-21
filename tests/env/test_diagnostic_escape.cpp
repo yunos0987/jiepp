@@ -24,7 +24,6 @@ std::string only_message(const std::vector<std::string>& ms) {
 
 // PP41: {#line} decodes $hh in its operand and quotes it in the diagnostic.
 TEST_F(DiagnosticEscapeTest, OperandControlBytesEscaped) {
-    Issue::ContinueMode guard({});
     pp("{#line abc$1B[31mX$7FY}");
     const std::string m = only_message(messages());
     EXPECT_NE(std::string::npos,
@@ -35,7 +34,6 @@ TEST_F(DiagnosticEscapeTest, OperandControlBytesEscaped) {
 
 // PP38: the macro name is followed by a raw DEL.
 TEST_F(DiagnosticEscapeTest, DefineDelEscaped) {
-    Issue::ContinueMode guard({});
     pp("{#define A\x7F" "b 1}");
     const std::string m = only_message(messages());
     EXPECT_NE(std::string::npos, m.find("PP38: ")) << m;
@@ -46,7 +44,6 @@ TEST_F(DiagnosticEscapeTest, DefineDelEscaped) {
 // PP20 quotes the first line of the unclosed comment, which has no raw LF
 // however many lines follow.
 TEST_F(DiagnosticEscapeTest, UnclosedCommentLineBreakEscaped) {
-    Issue::ContinueMode guard({});
     pp("(* unclosed\nnext line\n");
     const std::string m = only_message(messages());
     EXPECT_NE(std::string::npos, m.find("PP20: ")) << m;
@@ -56,8 +53,7 @@ TEST_F(DiagnosticEscapeTest, UnclosedCommentLineBreakEscaped) {
 
 // PP11 quotes the include path; $n in the source is a real LF in the path.
 TEST_F(DiagnosticEscapeTest, IncludePathLineBreakEscaped) {
-    Issue::ContinueMode guard({});
-    pp("{#include 'no$nsuch.iec'}");
+    EXPECT_THROW(pp("{#include 'no$nsuch.iec'}"), Issue::Exception);
     const std::string m = only_message(messages());
     EXPECT_NE(std::string::npos, m.find("PP11: ")) << m;
     EXPECT_NE(std::string::npos, m.find("'no$nsuch.iec'")) << m;
@@ -66,7 +62,6 @@ TEST_F(DiagnosticEscapeTest, IncludePathLineBreakEscaped) {
 // The message codes keep the line break the message asks for ($n); any other
 // control character in the message is escaped.
 TEST_F(DiagnosticEscapeTest, MessageKeepsLineBreakEscapesOthers) {
-    Issue::ContinueMode guard({});
     pp("{#error a$1Bb$nc}");
     const auto ms = messages();
     ASSERT_EQ(2u, ms.size());
@@ -75,7 +70,6 @@ TEST_F(DiagnosticEscapeTest, MessageKeepsLineBreakEscapesOthers) {
 }
 
 TEST_F(DiagnosticEscapeTest, C1PairEscapedInText) {
-    Issue::ContinueMode guard({});
     pp("{#line a$C2$9Bb}");
     const std::string m = only_message(messages());
     EXPECT_NE(std::string::npos,
@@ -92,11 +86,11 @@ TEST_F(DiagnosticEscapeTest, C1PairEscapedInText) {
 TEST_F(DiagnosticEscapeTest, PathC1RuleFollowsNarrowPathEncoding) {
     std::ostringstream own;
     Issue::set_output(own);
-    Issue::ContinueMode guard({});
     {
         Issue::LineGuard g(3, std::string("d\x01" "ir/\xC2\x82\xA0\x7F\xC2\x9B.iec"));
         Issue::happen(Issue::Code::INVALID_EXPRESSION, "\xC2\x9B" "e");
-        Issue::happen(Issue::Code::FILE_NOT_FOUND, "\xC2\x82\xA0\x1B\xC2\x9B.iec");
+        EXPECT_THROW(Issue::happen(Issue::Code::FILE_NOT_FOUND, "\xC2\x82\xA0\x1B\xC2\x9B.iec"),
+                     Issue::Exception);
     }
     Issue::set_output(output());
     std::istringstream i(own.str());
@@ -125,12 +119,9 @@ TEST_F(DiagnosticEscapeTest, LibraryStreamGetsEscapedText) {
     Issue::set_output(own);
     {
         Issue::LineGuard g(7, std::string("dir\x1B[31m/a\nb.iec"));
-        try {
-            Issue::happen(Issue::Code::INVALID_EXPRESSION, "x\x1By\r\nz\x7F");
-            ADD_FAILURE() << "expected Issue::Exception";
-        } catch (const Issue::Exception& e) {
-            EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, e.code);
-        }
+        // Counted; processing goes on.
+        EXPECT_NO_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "x\x1By\r\nz\x7F"));
+        EXPECT_EQ(1, Issue::error_count_);
     }
     Issue::set_output(output());
     std::istringstream i(own.str());

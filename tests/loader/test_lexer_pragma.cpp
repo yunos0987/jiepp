@@ -5,10 +5,10 @@
 class LexerPragmaTest : public JieppTest {};
 
 TEST_F(LexerPragmaTest, Error) {
-    EXPECT_THROW(ts("{id"), Issue::Exception);
+    (void)ts("{id");
     EXPECT_EQ("<unknown location>:1.0: error: PP22: Invalid syntax for pragma; '{id'", message());
     
-    EXPECT_THROW(ts("{id:"), Issue::Exception);
+    (void)ts("{id:");
     EXPECT_EQ("<unknown location>:1.0: error: PP22: Invalid syntax for pragma; '{id:'", message());
 }
 
@@ -83,11 +83,11 @@ TEST_F(LexerPragmaTest, CloserNormal) {
 
 TEST_F(LexerPragmaTest, CloserMismatch) {
     // (*{body}*/ — IEC opener with C closer → error
-    EXPECT_THROW(ts("(*{body}*/"), Issue::Exception);
+    (void)ts("(*{body}*/");
     EXPECT_EQ("<unknown location>:1.0: error: PP22: Invalid syntax for pragma; '}'", message());
 
     // /*{body}*) — C opener with IEC closer → error
-    EXPECT_THROW(ts("/*{body}*)"), Issue::Exception);
+    (void)ts("/*{body}*)");
     EXPECT_EQ("<unknown location>:1.0: error: PP22: Invalid syntax for pragma; '}'", message());
 }
 
@@ -204,7 +204,6 @@ TEST_F(LexerPragmaTest, DirectiveLineCommentBraceIsLiteral) {
     // L11: a '{' inside a '//' comment is still just a literal character
     // (one PP22), and the comment itself still ends at the raw newline.
     {
-        Issue::ContinueMode guard({});
         auto r = ts("{#define X 1 // see {\n+2}");
         ASSERT_LE(1u, r.size());
         EXPECT_EQ(Token::DIRECTIVE, r[0].type);
@@ -218,7 +217,6 @@ TEST_F(LexerPragmaTest, DirectiveLineCommentBraceIsLiteral) {
     // character (one PP22); the block comment is not truncated by the raw
     // newline and keeps spanning it.
     {
-        Issue::ContinueMode guard({});
         auto r = ts("{#define X 1 (* { *)\n+2}");
         ASSERT_LE(1u, r.size());
         EXPECT_EQ(Token::DIRECTIVE, r[0].type);

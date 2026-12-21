@@ -24,13 +24,12 @@ TEST_F(MacroNameTest, DefineRejectsNonIdentifierName) {
              std::string("{#define (* c *)}"),
          }) {
         SCOPED_TRACE(def);
-        EXPECT_THROW(pp(def), Issue::Exception);
+        (void)pp(def);
         EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
     }
 }
 
-TEST_F(MacroNameTest, DefineRejectedNamesReportedOnceEachInContinueMode) {
-    Issue::ContinueMode guard({});
+TEST_F(MacroNameTest, DefineRejectedNamesReportedOnceEach) {
     EXPECT_EQ(";1 + %IX0;", pp("{#define 1 x}{#define + y}{#define %IX0 z};1 + %IX0;"));
     auto msgs = messages();
     ASSERT_EQ(3u, msgs.size());
@@ -58,7 +57,7 @@ TEST_F(MacroNameTest, UndefRejectsNonIdentifierName) {
              std::string("{#undef \xE5\xA4\x89\xE6\x95\xB0}"),
          }) {
         SCOPED_TRACE(def);
-        EXPECT_THROW(pp(def), Issue::Exception);
+        (void)pp(def);
         EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
     }
 }
@@ -73,7 +72,6 @@ TEST_F(MacroNameTest, UndefStripsTrailingComment) {
 // A rejected {#undef} must not appear in -dD output (matches {#define}'s
 // existing rule for a rejected directive), while an accepted one still does.
 TEST_F(MacroNameTest, RejectedUndefNotEchoedUnderDD) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     env.set_dd_mode(true);
     std::string out = pp("{#undef 1}{#undef A}", env);
@@ -84,7 +82,6 @@ TEST_F(MacroNameTest, RejectedUndefNotEchoedUnderDD) {
 // ---- C2: {#ifdef}/{#ifndef} name validation ---------------------------
 
 TEST_F(MacroNameTest, IfdefIfndefRejectNonIdentifierName) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("n", pp("{#ifdef 1}y{#else}n{#endif}"));
     EXPECT_EQ(Issue::Code::INVALID_DEFINED_OPERAND, code());
     EXPECT_EQ("n", pp("{#ifndef 1}y{#else}n{#endif}"));
@@ -100,7 +97,7 @@ TEST_F(MacroNameTest, IfdefIfndefRejectNonIdentifierName) {
 }
 
 TEST_F(MacroNameTest, IfdefRejectsNonIdentifierNameLibraryMode) {
-    EXPECT_THROW(pp("{#ifdef %IX0}y{#endif}"), Issue::Exception);
+    (void)pp("{#ifdef %IX0}y{#endif}");
     EXPECT_EQ(Issue::Code::INVALID_DEFINED_OPERAND, code());
 }
 
@@ -124,7 +121,6 @@ TEST_F(MacroNameTest, IfdefIfndefDoNotDisturbLineNumbering) {
 // ---- C3: 'defined' operand validation ----------------------------------
 
 TEST_F(MacroNameTest, DefinedConditionsRejectNonIdentifierOperand) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("n", pp("{#if 1 \\or\\ defined 1}y{#else}n{#endif}"));
     {
         auto cs = codes();
@@ -163,8 +159,16 @@ TEST_F(MacroNameTest, DefinedConditionsRejectNonIdentifierOperand) {
 // must not leave the temporary 'defined' operator installed in `env`.
 TEST_F(MacroNameTest, DefinedOperatorNotLeakedAfterException) {
     Env env = setup();
-    EXPECT_THROW(pp("{#if defined 1}{#endif}", env), Issue::Exception);
+    // A counted error (PP40) in the condition.
+    (void)pp("{#if defined 1}{#endif}", env);
+    EXPECT_EQ(Issue::Code::INVALID_DEFINED_OPERAND, code());
     EXPECT_NE(std::string::npos, pp("{#define X}{#if defined(X)}y{#endif}", env).find("y"));
+    // An exception (PP60, in the abort set) out of the condition's expansion.
+    env.set_max_expansion_depth(3);
+    EXPECT_THROW(pp("{#define I(a) (a)}{#if defined X \\or\\ I(I(I(I(0))))}{#endif}", env),
+                 Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED, code());
+    EXPECT_NE(std::string::npos, pp("{#if defined(X)}y{#endif}", env).find("y"));
 }
 
 // ---- C4: -D/-U processed like {#define}/{#undef} ----------------------
@@ -197,11 +201,11 @@ TEST_F(MacroNameTest, SetupProcessesPredefineMacrosLikeDefine) {
              {"F(a a)", "a"},
          }) {
         SCOPED_TRACE(kv.first);
-        EXPECT_THROW(setup({kv}), Issue::Exception);
+        (void)setup({kv});
         EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
     }
     {
-        EXPECT_THROW(setup({{"defined", "1"}}), Issue::Exception);
+        (void)setup({{"defined", "1"}});
         EXPECT_EQ(Issue::Code::INVALID_DEFINE_SYNTAX, code());
     }
     {
@@ -225,7 +229,7 @@ TEST_F(MacroNameTest, GlueAtEitherEndOfMacroBodyRejected) {
              std::string("{#define F(x) x @@}"),
          }) {
         SCOPED_TRACE(def);
-        EXPECT_THROW(pp(def), Issue::Exception);
+        (void)pp(def);
         EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
     }
     // '@@' in the middle of a body is unaffected.

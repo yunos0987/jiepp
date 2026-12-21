@@ -370,7 +370,6 @@ $
 namespace {
 
 std::vector<std::string> relex_diags(JieppTest& t, const std::string& src) {
-    Issue::ContinueMode guard({});
     (void)pp(src);
     return t.messages();
 }
@@ -463,7 +462,6 @@ TEST_F(RobustnessTestRelexLineno, T12_NestedDirectiveInPragmas) {
 // current Issue location. iec3_tokens_from_string() still counts the text's
 // own lines (source lexing is unchanged).
 TEST_F(RobustnessTestRelexLineno, T14_RelexUsesCurrentLocation) {
-    Issue::ContinueMode guard({});
     {
         Issue::LineGuard g(7, "f.iec");
         (void)iec3_relex("\n\n(* x", false);
@@ -509,7 +507,6 @@ TEST_F(RobustnessTestRelexLineno, T16_ManyLinesAreBinarySearched_TimingGuard) {
     for (int i = 0; i < kN; ++i)
         src += "\n{";
     src += "}\n";
-    Issue::ContinueMode guard({});
     const auto t0 = std::chrono::steady_clock::now();
     (void)pp(src);
     const double secs =

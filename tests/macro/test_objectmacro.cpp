@@ -87,11 +87,8 @@ TEST_F(ObjectMacroTest, Pragma) {
 // constructor is a test-only seam so this does not need ~2^31 real calls.
 TEST_F(ObjectMacroTest, CounterOverflowSaturatesAndDiagnoses) {
     Env env = setup();
-    // COUNTER_OVERFLOW is ERROR, which the library blocks (throws) by
-    // default; unblock it here to observe the "reports and continues"
-    // behavior itself, like the CLI's continue mode does for this code
-    // (it is not one of the abort codes listed in SPECIFICATION.md §16).
-    Issue::remove_blocking(Issue::Code::COUNTER_OVERFLOW);
+    // COUNTER_OVERFLOW is ERROR, not in the abort set (Issue::aborts()):
+    // it is reported and counted, and the macro goes on.
     CounterMacro counter(2147483646u);
 
     auto next = [&](CounterMacro& c) {
@@ -114,7 +111,6 @@ TEST_F(ObjectMacroTest, CounterOverflowSaturatesAndDiagnoses) {
 // longer names __COUNTER__; the context does.
 TEST_F(ObjectMacroTest, CounterOverflowMessageNamesCounter) {
     Env env = setup();
-    Issue::ContinueMode guard({});
     CounterMacro counter(2147483648u);
     auto toks = counter.replacement(env);
     ASSERT_EQ(1u, toks.size());
@@ -138,13 +134,23 @@ TEST_F(ObjectMacroTest, Redefine) {
     EXPECT_NO_THROW(pp("{#define N X};N;{#define X 2};{#define N X};N"));
     EXPECT_TRUE(empty());
 
-    // blocking warning parity with Python Die.Blocking
-    Issue::add_blocking(Issue::Code::MACRO_REDEFINED);
-    EXPECT_THROW({ pp("{#define N 2}{#define N 3}"); }, Issue::Exception);
-    EXPECT_EQ(Issue::Code::MACRO_REDEFINED, code());
-    Issue::add_blocking(Issue::Code::MACRO_REDEFINED);
-    EXPECT_THROW({ pp("{#define X 2}{#define Y 2}{#define N X}{#define N Y}"); }, Issue::Exception);
-    EXPECT_EQ(Issue::Code::MACRO_REDEFINED, code());
+    // -Werror=PP35 (add_werror): the warning becomes a counted ERROR
+    // (it used to be made to throw, for parity with Python Die.Blocking)
+    Issue::add_werror(Issue::Code::MACRO_REDEFINED);
+    (void)pp("{#define N 2}{#define N 3}");
+    {
+        auto ms = messages();
+        ASSERT_EQ(1u, ms.size());
+        EXPECT_THAT(ms[0], ::testing::HasSubstr("error: PP35"));
+    }
+    EXPECT_EQ(1, Issue::error_count_);
+    (void)pp("{#define X 2}{#define Y 2}{#define N X}{#define N Y}");
+    {
+        auto ms = messages();
+        ASSERT_EQ(1u, ms.size());
+        EXPECT_THAT(ms[0], ::testing::HasSubstr("error: PP35"));
+    }
+    EXPECT_EQ(2, Issue::error_count_);
 }
 
 

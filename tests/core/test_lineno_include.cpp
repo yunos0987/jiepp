@@ -32,6 +32,8 @@ TEST_F(LinenoTest, Include) {
                 "In file included from a-b.iec:2:",
                 "b.error.iec:1.0: info: PP93: ''",
                 "b.error.iec:2.0: error: PP91: 'error'",
+                // Processing goes on after the error.
+                "a-b.iec:3.0: info: PP93: ''",
             },
         },
         {
@@ -70,6 +72,8 @@ TEST_F(LinenoTest, Include) {
                 "In file included from a-b-c.iec:2:",
                 "b-c.error.iec:5.0: info: PP93: ''",
                 "b-c.error.iec:6.0: error: PP91: 'error'",
+                // Processing goes on after the error.
+                "a-b-c.iec:3.0: info: PP93: ''",
             },
         },
         {
@@ -83,6 +87,20 @@ TEST_F(LinenoTest, Include) {
                 "In file included from b-c.iec:2:",
                 "c.error.iec:1.0: info: PP93: ''",
                 "c.error.iec:2.0: error: PP91: 'error'",
+                // Processing goes on after the error.
+                "In file included from a-b-c.error.iec:2:",
+                "b-c.iec:3.0: info: PP93: ''",
+                "a-b-c.error.iec:3.0: info: PP93: ''",
+                "In file included from a-b-c.error.iec:4:",
+                "b-c.iec:1.0: info: PP93: ''",
+                "In file included from a-b-c.error.iec:4:",
+                "In file included from b-c.iec:2:",
+                "c.error.iec:1.0: info: PP93: ''",
+                "c.error.iec:2.0: error: PP91: 'error'",
+                "In file included from a-b-c.error.iec:4:",
+                "b-c.iec:3.0: info: PP93: ''",
+                "a-b-c.error.iec:5.0: info: PP93: ''",
+                "a-b-c.error.iec:6.0: error: PP91: 'error'",
             },
         },
     };
@@ -96,7 +114,7 @@ TEST_F(LinenoTest, Include) {
         std::ifstream ifs(path);
         std::stringstream buffer;
         buffer << ifs.rdbuf();
-        EXPECT_THROW(pp(buffer.str(), env), Issue::Exception);
+        (void)pp(buffer.str(), env);
         auto actual_diags = messages();
         normalize_diags(actual_diags);
         auto expected_diags = test_case.expected_diags;

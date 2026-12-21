@@ -132,7 +132,7 @@ $
 ;
 {
     )";
-    EXPECT_THROW(ts(s), Issue::Exception);
+    (void)ts(s);
     EXPECT_EQ("<unknown location>:52.0: error: PP22: Invalid syntax for pragma; '{...'", message());
     
     std::string s2 = s;
@@ -140,7 +140,7 @@ $
         s2.replace(pos, 2, "\n");
         ++pos;
     }
-    EXPECT_THROW(ts(s2), Issue::Exception);
+    (void)ts(s2);
     EXPECT_EQ("<unknown location>:52.0: error: PP22: Invalid syntax for pragma; '{...'", message());
 }
 

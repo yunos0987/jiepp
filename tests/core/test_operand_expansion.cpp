@@ -13,7 +13,6 @@ const std::string kTenNewlines = "$n$n$n$n$n$n$n$n$n$n";
 
 TEST_F(OperandExpansionTest, IfConditionIsNotCompacted) {
     // Before the fix: PP52 + PP51 "Missing expression; '1$n(*{#:9}*)$n+0'".
-    Issue::ContinueMode guard({});
     const std::string out = pp("{#if 1" + kTenNewlines + "+0}\nyes;\n{#endif}");
     EXPECT_NE(std::string::npos, out.find("yes;")) << out;
     EXPECT_TRUE(empty());

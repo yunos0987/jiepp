@@ -9,7 +9,8 @@
 // Returns 1 if the expression is true (non-zero), else 0; an expression that
 // fails to parse, an empty one, a type error and a division or modulo by
 // zero give 0.
-// On error: may throw Issue::Exception (e.g. INVALID_EXPRESSION, EXPR_TYPE_ERROR).
+// On error: the ERROR is counted and 0 returned; only an abort-set code (see
+// Issue::aborts(), e.g. SEVERE or PP65) throws Issue::Exception.
 // On empty expression: calls Issue::happen(MISSING_EXPRESSION) and returns 0.
 int64_t eval_const_expr(const std::string& expr);
 

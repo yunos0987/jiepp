@@ -32,6 +32,10 @@ void preprocess(std::istream& input, std::ostream& output, Env& env) {
     // bounded reader; a read error is PP10 '<input>' (the stream has no
     // path; the location is the caller's current Issue location).
     env.reset_input_bytes();
+    // Same for the error count (Env::error_count()): this call's ERRORs
+    // only, counted into the Env until the call returns or throws.
+    env.reset_error_count();
+    Issue::CountInto count_errors(env.error_count_sink());
     const std::optional<std::string> text = Loader::read_stream(input, env, "<input>");
     // The stream starts on this call's own Env line, so lexer diagnostics
     // (PP20/22/23) use the same line base as set_top_lineno() above.
@@ -387,13 +391,17 @@ Env setup(const std::vector<std::pair<std::string, std::string>>& predefine_macr
 }
 
 void apply_define_option(const std::pair<std::string, std::string>& name_value, Env& env) {
+    // A rejected definition counts in the Env (Env::error_count()), so the
+    // -D errors of setup() are there right after it; no reset, like expand().
+    Issue::CountInto count_errors(env.error_count_sink());
     (void)jiepp::preprocessor_detail::handle_define(name_value.first + " " + name_value.second, env);
 }
 
 void apply_undef_option(const std::string& name, Env& env) {
     // -U NAME is {#undef NAME}: same name validation, 'defined' guard, and
     // extra-token warning (PP49, reported as "{#undef ...}", NAME alone is
-    // undefined), like gcc/clang.
+    // undefined), like gcc/clang. Counted in the Env like a -D.
+    Issue::CountInto count_errors(env.error_count_sink());
     (void)jiepp::preprocessor_detail::handle_undef(name, env);
 }
 

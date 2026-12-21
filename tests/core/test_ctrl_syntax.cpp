@@ -136,16 +136,20 @@ TEST_F(CtrlSyntaxTest, Error) {
         "{#endif     };{#endif     };{#endif     };",
     };
 
+    // Processing goes on after the first error, so an input can report
+    // more than one; every one is a conditional-structure error.
     for (const char* input : cases) {
-        EXPECT_THROW({ pp(input); }, Issue::Exception);
-        auto c = code();
-        EXPECT_TRUE(
-            c == Issue::Code::INVALID_PP_SYNTAX ||
-            c == Issue::Code::UNTERMINATED_CONDITIONAL ||
-            c == Issue::Code::ELIF_ERROR ||
-            c == Issue::Code::ELSE_ERROR ||
-            c == Issue::Code::ENDIF_ERROR
-        ) << "input: " << input;
+        (void)pp(input);
+        const auto cs = codes();
+        EXPECT_FALSE(cs.empty()) << "input: " << input;
+        for (const auto c : cs)
+            EXPECT_TRUE(
+                c == Issue::Code::INVALID_PP_SYNTAX ||
+                c == Issue::Code::UNTERMINATED_CONDITIONAL ||
+                c == Issue::Code::ELIF_ERROR ||
+                c == Issue::Code::ELSE_ERROR ||
+                c == Issue::Code::ENDIF_ERROR
+            ) << "input: " << input;
     }
     EXPECT_TRUE(empty());
 }
@@ -299,14 +303,12 @@ TEST_F(CtrlSyntaxTest, Depth1IfElse) {
 // in that same group must keep reporting "after else" (ELIF_ERROR/
 // ELSE_ERROR) -- like gcc/clang's "#elif after #else"/"#else after #else"
 // for `#if 0 / #else / #elif 1 / #else / #endif` -- even though the first
-// ELIF_ERROR does not itself abort processing (ContinueMode, as used by the
-// jiepp CLI's main expansion phase; see jiepp_continue_abort_codes() in
-// jiepp.cpp, which does not include ELIF_ERROR/ELSE_ERROR). A prior bug
+// ELIF_ERROR does not itself abort processing (it is not in the abort set,
+// Issue::aborts()). A prior bug
 // reset the whole CtrlState (losing seen_else) in the {#elif} handler's
 // "condition was already true" branch, so this second {#else} went
 // unreported.
 TEST_F(CtrlSyntaxTest, ElifAfterElseKeepsSeenElseForLaterElse) {
-    Issue::ContinueMode guard({});
     EXPECT_NO_THROW(pp("{#if false}{#else}{#elif true}{#else}{#endif}"));
     auto cs = codes();
     ASSERT_EQ(2u, cs.size());

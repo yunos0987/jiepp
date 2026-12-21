@@ -1,4 +1,5 @@
 #include "test_helper.hpp"
+#include "loader/lexer.hpp"
 
 #include <algorithm>
 
@@ -37,7 +38,6 @@ TEST_F(PreprocessTest, Bom) {
 TEST_F(PreprocessTest, LexerDiagnosticLineStartsAtEnvLineno) {
     // A reused Env: each call's PP20 (unclosed comment, found by the lexer)
     // is reported relative to that call's Env line, not always from line 1.
-    Issue::ContinueMode guard({});
     auto env = setup();
     env.set_lineno(7);
     (void)pp("\n(* x", env);
@@ -61,46 +61,48 @@ TEST_F(PreprocessTest, LexerDiagnosticLineStartsAtEnvLineno) {
 // ---- test_lexer_error ----
 
 TEST_F(PreprocessTest, LexerError) {
-    // Fact: pragmas with mismatched terminators in IEC block comments throw INVALID_PRAGMA_SYNTAX
+    // Fact: pragmas with mismatched terminators in IEC block comments are INVALID_PRAGMA_SYNTAX
     // (no whitespace between '{' and '#': these stay directives, exercising the closer check
     // for DIRECTIVE-typed pragma bodies)
-    EXPECT_THROW(pp("(*{#line: 2 }*/ }*)"), Issue::Exception);
+    (void)pp("(*{#line: 2 }*/ }*)");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("(*{#line  2 }*/ }*)"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-
-    // Fact: bare '}' (without *)) as closer in IEC block comment pragmas throws INVALID_PRAGMA_SYNTAX
-    EXPECT_THROW(pp("(*{#line: 2 }   }*)"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("(*{#line  2 }   }*)"), Issue::Exception);
+    (void)pp("(*{#line  2 }*/ }*)");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
 
-    // Fact: mismatched terminators in C block comment pragmas throw INVALID_PRAGMA_SYNTAX
-    EXPECT_THROW(pp("/*{#line: 2 }*) }*/"), Issue::Exception);
+    // Fact: bare '}' (without *)) as closer in IEC block comment pragmas is INVALID_PRAGMA_SYNTAX
+    (void)pp("(*{#line: 2 }   }*)");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("/*{#line: 2 }   }*/"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("/*{#line  2 }*) }*/"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("/*{#line  2 }   }*/"), Issue::Exception);
+    (void)pp("(*{#line  2 }   }*)");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
 
-    // Fact: spurious }*) or }*/ after bare-brace pragma body throws INVALID_PRAGMA_SYNTAX
-    EXPECT_THROW(pp("{#line: 2 }*) }"), Issue::Exception);
+    // Fact: mismatched terminators in C block comment pragmas are INVALID_PRAGMA_SYNTAX
+    (void)pp("/*{#line: 2 }*) }*/");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("{#line: 2 }*/ }"), Issue::Exception);
+    (void)pp("/*{#line: 2 }   }*/");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("{#line  2 }*) }"), Issue::Exception);
+    (void)pp("/*{#line  2 }*) }*/");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
-    EXPECT_THROW(pp("{#line  2 }*/ }"), Issue::Exception);
+    (void)pp("/*{#line  2 }   }*/");
+    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
+
+    // Fact: spurious }*) or }*/ after bare-brace pragma body is INVALID_PRAGMA_SYNTAX
+    (void)pp("{#line: 2 }*) }");
+    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
+    (void)pp("{#line: 2 }*/ }");
+    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
+    (void)pp("{#line  2 }*) }");
+    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
+    (void)pp("{#line  2 }*/ }");
     EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
 
     // Fact: the closer check also applies to an ordinary (non-directive) pragma body -- here
     // "{ #line..." is whitespace-before-'#', so it is lexed as a PRAGMA, not a DIRECTIVE, and
-    // the mismatched-closer error is raised the same way (thrown before expansion ever runs,
-    // so PP28 is never reached).
-    EXPECT_THROW(pp("{ #line: 2 }*) }"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_PRAGMA_SYNTAX, code());
+    // the mismatched-closer error is raised the same way (by the lexer, before expansion,
+    // which then reports PP28 for the pragma).
+    (void)pp("{ #line: 2 }*) }");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_PRAGMA_SYNTAX,
+                                        Issue::Code::WHITESPACE_BEFORE_DIRECTIVE}),
+              codes());
 
     EXPECT_TRUE(empty());
 }
@@ -200,9 +202,9 @@ TEST_F(PreprocessTest, SpaceBetweenBraceAndHashOutputIsIdempotent) {
 }
 
 TEST_F(PreprocessTest, WerrorPromotesWhitespaceBeforeDirective) {
-    // Fact: -Werror promotes PP28 from WARNING to ERROR, so it throws.
+    // Fact: -Werror promotes PP28 from WARNING to ERROR (counted).
     Issue::werror_ = true;
-    EXPECT_THROW(pp("{ #x}"), Issue::Exception);
+    (void)pp("{ #x}");
     EXPECT_EQ(Issue::Code::WHITESPACE_BEFORE_DIRECTIVE, code());
     Issue::werror_ = false;
 }
@@ -340,7 +342,7 @@ TEST_F(PreprocessTest, Utf8TrailingByteA0NotWhitespace) {
     EXPECT_EQ("'" + word + "'", pp("'" + word + "'"));
 
     // As a directive argument (message text of {#error})
-    EXPECT_THROW(pp("{#error " + word + "}"), Issue::Exception);
+    (void)pp("{#error " + word + "}");
     EXPECT_EQ("<unknown location>:1.0: error: PP91: '" + word + "'", message());
 }
 
@@ -395,7 +397,7 @@ TEST_F(PreprocessTest, DiagnosticLineStartsAtEnvLineAcrossSeparateSetupCalls) {
     EXPECT_TRUE(empty());
 
     auto env2 = setup();
-    EXPECT_THROW(pp("{#error x}", env2), Issue::Exception);
+    (void)pp("{#error x}", env2);
     EXPECT_EQ("<unknown location>:1.0: error: PP91: 'x'", message());
 }
 
@@ -409,7 +411,7 @@ TEST_F(PreprocessTest, DiagnosticLineFollowsEnvCounterAcrossRepeatedCalls) {
     EXPECT_TRUE(empty());
     EXPECT_EQ(4, env.get_lineno());
 
-    EXPECT_THROW(pp("{#error x}", env), Issue::Exception);
+    (void)pp("{#error x}", env);
     EXPECT_EQ("<unknown location>:4.0: error: PP91: 'x'", message());
 }
 
@@ -454,7 +456,6 @@ std::string nested_annotated_pragmas(int n, const std::string& inner) {
 } // namespace
 
 TEST_F(PreprocessTest, NestedPragmaBraceErrorsAreLinear) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     constexpr int kN = 100;
     const std::string out = pp(std::string(kN, '{') + "x\n");
     // Same output as before the fix.
@@ -468,7 +469,6 @@ TEST_F(PreprocessTest, NestedPragmaBraceErrorsAreLinear) {
 }
 
 TEST_F(PreprocessTest, NestedPragmaBraceErrorsExactList) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     // N = 3: 3N-3 = N(N+1)/2 = 6, so the list is the same as before the fix.
     EXPECT_EQ(nested_annotated_pragmas(3, "x"), pp("{{{x"));
     EXPECT_EQ((std::vector<std::string>{
@@ -502,7 +502,6 @@ TEST_F(PreprocessTest, NestedPragmaBraceErrorsExactList) {
 // at every level (only raw '{' characters inside a re-lexed body are
 // deduplicated), the same two messages as before the fix.
 TEST_F(PreprocessTest, EscapedNestedPragmaOpenerStillErrors) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     EXPECT_EQ("(*{$(*{$(*{x }*)}*)}*)", pp("{ ${ ${ x }"));
     EXPECT_EQ((std::vector<std::string>{
                   "PP22: Invalid syntax for pragma; '{ ${ x '",
@@ -515,7 +514,6 @@ TEST_F(PreprocessTest, EscapedNestedPragmaOpenerStillErrors) {
 // Guard: the diagnostics of the source lex and of the first re-lex of a
 // pragma body are unchanged (PP20/PP29 come from the re-lex of the body).
 TEST_F(PreprocessTest, FirstLevelPragmaRelexDiagnosticsUnchanged_Guard) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     EXPECT_EQ("(*{(* x }*)", pp("{ (* x }"));
     EXPECT_EQ((std::vector<std::string>{
                   "PP20: Unclosed comment; '(* x '",
@@ -542,7 +540,6 @@ TEST_F(PreprocessTest, FirstLevelPragmaRelexDiagnosticsUnchanged_Guard) {
 // opens an unclosed pragma with "${". That PP22 is the only diagnostic of
 // the input and must stay (it decides the error status).
 TEST_F(PreprocessTest, RescannedPragmaUnclosedEscapedOpenerStillErrors) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     auto env = setup();
     env.set_pragma_style("standard");
     const std::string out = pp("{#define N ${z$}}\n"
@@ -564,7 +561,6 @@ TEST_F(PreprocessTest, RescannedPragmaUnclosedEscapedOpenerStillErrors) {
 // Keeping the mark on the rewritten token drops that PP22, the only error
 // of the input (verified by removing the clearing line: error count 0).
 TEST_F(PreprocessTest, RewrittenPragmaRescanStillReportsRawBrace) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     auto env = setup();
     env.set_pragma_style("standard");
     const std::string out = pp("{#define F(x) x}\n"
@@ -592,7 +588,6 @@ TEST_F(PreprocessTest, RewrittenPragmaRescanStillReportsRawBrace) {
 // the pragma body does not run the directive (R1): it drops it and reports
 // PP23 again, so Q stays undefined.
 TEST_F(PreprocessTest, UnclosedDirectiveInDeepRelexStillReportsPP23) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     Issue::Ignoring ignoring({Issue::Code::INVALID_PRAGMA_SYNTAX});
     const std::string out = pp("{ { {#define Q 1 }\nQ\n");
     EXPECT_NE(std::string::npos, out.find("\nQ\n")) << out;
@@ -610,7 +605,6 @@ TEST_F(PreprocessTest, UnclosedDirectiveInDeepRelexStillReportsPP23) {
 // text, and PP23 is reported (the first PP23 is the source lexer's own, for
 // the unclosed directive it reads from the "$}" pair).
 TEST_F(PreprocessTest, EscapedDirectiveInBarePragmaBodyDoesNotRun) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     EXPECT_EQ("(*{$}*)\nQ\n", pp("{ ${#define Q 1$} }\nQ\n"));
     EXPECT_EQ((std::vector<std::string>{
                   "PP23: Invalid preprocessor syntax; '{#define Q 1$} '",
@@ -623,7 +617,6 @@ TEST_F(PreprocessTest, EscapedDirectiveInBarePragmaBodyDoesNotRun) {
 // With PP23 ignored, both reports (the lexer's and the drop's, same code) are
 // hidden by the user's request, but the directive is still not run.
 TEST_F(PreprocessTest, EscapedDirectiveInBarePragmaBodyIgnoredPP23StillDropped) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     Issue::Ignoring ignoring({Issue::Code::INVALID_PP_SYNTAX});
     EXPECT_EQ("(*{$}*)\nQ\n", pp("{ ${#define Q 1$} }\nQ\n"));
     EXPECT_TRUE(messages().empty());
@@ -631,7 +624,6 @@ TEST_F(PreprocessTest, EscapedDirectiveInBarePragmaBodyIgnoredPP23StillDropped) 
 
 // {#undef}, {#line} and {#include} are not run either.
 TEST_F(PreprocessTest, EscapedOtherDirectivesInBarePragmaBodyDoNotRun) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     EXPECT_EQ("\n(*{a $}*)\n5\n", pp("{#define Q 5}\n{ a ${#undef Q$} b }\nQ\n"));
     EXPECT_EQ(2, Issue::error_count_);
     EXPECT_EQ("(*{$}*)\n2\n", pp("{ ${#line 100$} }\n__LINE__\n")); // 100 if {#line} ran
@@ -643,7 +635,6 @@ TEST_F(PreprocessTest, EscapedOtherDirectivesInBarePragmaBodyDoNotRun) {
 // A pragma in a macro argument is expanded at the argument pre-expansion
 // and on every rescan; the directive does not run in any of them.
 TEST_F(PreprocessTest, EscapedDirectiveInPragmaInMacroArgumentDoesNotRun) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     EXPECT_EQ("\n(*{$}*)\nQ\n",
               pp("{#define M(x) x}\nM({ ${#define Q 1$} })\nQ\n"));
     EXPECT_EQ(2, Issue::error_count_);
@@ -653,7 +644,6 @@ TEST_F(PreprocessTest, EscapedDirectiveInPragmaInMacroArgumentDoesNotRun) {
 
 // A pragma in a macro replacement list.
 TEST_F(PreprocessTest, EscapedDirectiveInPragmaInMacroBodyDoesNotRun) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     // The replacement list is "{ ${#define Q 1$} }" ($24 = '$').
     EXPECT_EQ("\n(*{$}*)\nQ\n", pp("{#define P ${ $24$7B#define Q 1$24$7D $}}\nP\nQ\n"));
     EXPECT_EQ(2, Issue::error_count_);
@@ -661,7 +651,6 @@ TEST_F(PreprocessTest, EscapedDirectiveInPragmaInMacroBodyDoesNotRun) {
 
 // A nested pragma body: the directive does not run at any depth.
 TEST_F(PreprocessTest, EscapedDirectiveInNestedPragmaBodyDoesNotRun) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     // The outer body " ${ ${#define Q 1$} " re-lexes to '$' and the unclosed
     // nested pragma "{ ${#define Q 1$} " (PP22); its body re-lexes to '$' and
     // the unclosed directive "{#define Q 1$} " (PP23 from the lexer), which
@@ -678,7 +667,6 @@ TEST_F(PreprocessTest, EscapedDirectiveInNestedPragmaBodyDoesNotRun) {
 // The {#pragma ...} form never ran such a directive; it now reports the drop
 // like every other re-lexed text (R1).
 TEST_F(PreprocessTest, EscapedDirectiveInPragmaDirectiveIsReported) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("\nQ\n", pp("{#pragma x ${#define Q 1$}}\nQ\n"));
     EXPECT_EQ((std::vector<std::string>{
                   "PP23: Invalid preprocessor syntax; '{#define Q 1}'",
@@ -690,7 +678,6 @@ TEST_F(PreprocessTest, EscapedDirectiveInPragmaDirectiveIsReported) {
 // PP22 from the source lex, PP23 from the source lex (unclosed), and the
 // re-lex drops it too (R1) instead of running it as before.
 TEST_F(PreprocessTest, DirectiveAfterEvenDollarsInPragmaBodyIsDropped) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     EXPECT_EQ("(*{$$}*)\nQ\n", pp("{ $${#define Q 1 }\nQ\n"));
     EXPECT_EQ((std::vector<std::string>{
                   "PP22: Invalid syntax for pragma; '{'",
@@ -704,7 +691,6 @@ TEST_F(PreprocessTest, DirectiveAfterEvenDollarsInPragmaBodyIsDropped) {
 // from "${#...$}" or "$7B#...$7D" in a directive operand is not run, not
 // output, and reported with PP23; the operand continues without it.
 TEST_F(PreprocessTest, DecodedDirectiveInOperandIsDropped) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     const char* ops[] = {"{#string ${#define Q 1$}} Q",
                          "{#wstring ${#define Q 1$}} Q",
                          "{## ${#define Q 1$}} Q",
@@ -729,7 +715,6 @@ TEST_F(PreprocessTest, DecodedDirectiveInOperandIsDropped) {
 // R1 in a replacement list: the gap that let a directive run through macro
 // expansion. Z must stay undefined however R is used.
 TEST_F(PreprocessTest, DecodedDirectiveInReplacementListIsDropped) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     EXPECT_EQ("\n\n(*{a  b }*)\nZ\n", pp("{#define R ${#define Z 1$}}\n{#define M(x) x}\n{ a R b }\nZ\n"));
     EXPECT_EQ(1, Issue::error_count_);
     EXPECT_EQ("\n\n \nZ\n", pp("{#define R ${#define Z 1$}}\n{#define M(x) x}\nR M(R)\nZ\n"));
@@ -738,7 +723,6 @@ TEST_F(PreprocessTest, DecodedDirectiveInReplacementListIsDropped) {
 
 // A -D value is re-lexed like a {#define} body.
 TEST_F(PreprocessTest, DecodedDirectiveInCommandLineDefineIsDropped) {
-    Issue::ContinueMode guard({Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED});
     Env e = setup({{"R", "{#define Z 1}"}}, false);
     EXPECT_EQ("a  b Z", pp("a R b Z", e));
     EXPECT_EQ(1, Issue::error_count_);
@@ -748,4 +732,154 @@ TEST_F(PreprocessTest, DecodedDirectiveInCommandLineDefineIsDropped) {
 // pragma body) still runs.
 TEST_F(PreprocessTest, DirectiveInMacroArgumentStillRuns_Guard) {
     EXPECT_EQ("\nx 1\n", pp("{#define M(x) x}\nM({#define Q 1} x) Q\n"));
+}
+
+// ---- T2: Env::error_count() ----
+//
+// An ERROR that is not in the abort set (Issue::aborts()) is reported and
+// counted, and processing goes on. env.error_count() is the number of such
+// ERRORs of the Env's last preprocess() call (reset on entry, like the
+// expansion-step budget), plus what setup()'s -D and direct expand() calls
+// add; Issue::error_count_ counts the same ERRORs for the whole process.
+
+TEST_F(PreprocessTest, ErrorCountIsTheNumberOfErrorsOfTheCall) {
+    Env env = setup();
+    EXPECT_EQ(0, env.error_count());
+    const std::string out = pp("{#error e}\nafter", env);
+    EXPECT_NE(std::string::npos, out.find("after")) << out;
+    EXPECT_EQ(Issue::Code::ERROR_MESSAGE, code());
+    EXPECT_EQ(1, env.error_count());
+    EXPECT_EQ(1, Issue::error_count_);
+}
+
+TEST_F(PreprocessTest, ErrorCountStartsFromZeroAtEveryCall) {
+    Env env = setup();
+    (void)pp("{#error a}{#error b}", env);
+    EXPECT_EQ(2, env.error_count());
+    (void)pp("x", env);
+    EXPECT_EQ(0, env.error_count());
+    (void)pp("{#error c}", env);
+    EXPECT_EQ(1, env.error_count());
+    EXPECT_EQ(3, Issue::error_count_);
+    EXPECT_EQ(3u, codes().size());
+}
+
+// A code of the abort set still throws; the errors counted before it stay
+// counted (the aborting code itself is not).
+TEST_F(PreprocessTest, AbortCodeThrowsAndKeepsTheErrorsCountedBeforeIt) {
+    Env env = setup();
+    EXPECT_THROW(pp("{#error a}{#severe s}{#error b}", env), Issue::Exception);
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::ERROR_MESSAGE,
+                                        Issue::Code::SEVERE_MESSAGE}),
+              codes());
+    EXPECT_EQ(1, env.error_count());
+#ifndef JIEPP_SANDBOX
+    EXPECT_THROW(pp("{#error a}{#error b}{#include 'no_such_t2_error_count.iec'}{#error c}", env),
+                 Issue::Exception);
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::ERROR_MESSAGE,
+                                        Issue::Code::ERROR_MESSAGE,
+                                        Issue::Code::FILE_NOT_FOUND}),
+              codes());
+    EXPECT_EQ(2, env.error_count());
+#endif
+}
+
+// A warning promoted by -Werror is an ERROR and counts; a plain warning or
+// info does not.
+TEST_F(PreprocessTest, ErrorCountIncludesWerrorPromotedWarnings) {
+    IssueStateReset reset;
+    Issue::initialize(output());
+    Env env = setup();
+    (void)pp("{#warning w}{#info i}", env);
+    EXPECT_EQ(0, env.error_count());
+    Issue::werror_ = true;
+    (void)pp("{#warning w}{#info i}", env);
+    EXPECT_EQ(1, env.error_count());
+    Issue::werror_ = false;
+    Issue::add_werror(Issue::Code::WARNING_MESSAGE);
+    (void)pp("{#warning w}{#warning v}", env);
+    EXPECT_EQ(2, env.error_count());
+    const auto ms = messages();
+    ASSERT_EQ(6u, ms.size());
+    EXPECT_THAT(ms[0], ::testing::HasSubstr("warning: PP92"));
+    EXPECT_THAT(ms[2], ::testing::HasSubstr("error: PP92"));
+    EXPECT_THAT(ms[3], ::testing::HasSubstr("info: PP93"));
+    EXPECT_THAT(ms[4], ::testing::HasSubstr("error: PP92"));
+    EXPECT_THAT(ms[5], ::testing::HasSubstr("error: PP92"));
+}
+
+// Issue::error_limit_ is 0 (no limit) unless the caller sets it: any number
+// of errors is counted. Set, it stops processing with PP65 once that many
+// errors have been counted since Issue::initialize().
+TEST_F(PreprocessTest, ErrorLimitIsOffByDefaultAndStopsWhenSet) {
+    EXPECT_EQ(0, Issue::error_limit_);
+    Env env = setup();
+    std::string src;
+    for (int i = 0; i < 50; ++i)
+        src += "{#error e}";
+    EXPECT_NO_THROW((void)pp(src, env));
+    EXPECT_EQ(50, env.error_count());
+    EXPECT_EQ(50u, codes().size());
+
+    Issue::initialize(output());
+    Issue::error_limit_ = 3;
+    try {
+        (void)pp(src, env);
+        ADD_FAILURE() << "expected Issue::Exception";
+    } catch (const Issue::Exception& e) {
+        EXPECT_EQ(Issue::Code::TOO_MANY_ERRORS, e.code);
+    }
+    Issue::error_limit_ = 0;
+    EXPECT_EQ(3, env.error_count());
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::ERROR_MESSAGE, Issue::Code::ERROR_MESSAGE,
+                                        Issue::Code::ERROR_MESSAGE, Issue::Code::TOO_MANY_ERRORS}),
+              codes());
+}
+
+// A -D of setup() that is rejected is counted in the Env (the other -D
+// still apply); the next preprocess() starts from 0 again.
+TEST_F(PreprocessTest, ErrorCountIncludesTheRejectedDefinesOfSetup) {
+    Env env = setup({{"F(a,a)", "x"}, {"G", "1"}});
+    EXPECT_EQ(1, env.error_count());
+    EXPECT_EQ(Issue::Code::DUPLICATE_MACRO_PARAMETER, code());
+    EXPECT_EQ("1", pp("G", env));
+    EXPECT_EQ(0, env.error_count());
+}
+
+// A rejected -U (apply_undef_option) is counted in the Env like a -D.
+TEST_F(PreprocessTest, ErrorCountIncludesTheRejectedUndef) {
+    Env env = setup();
+    EXPECT_EQ(0, env.error_count());
+    apply_undef_option("1", env);
+    EXPECT_EQ(1, env.error_count());
+    EXPECT_EQ(1u, codes().size());
+}
+
+// A direct expand() call adds to the Env's count without a reset, however
+// deeply the files it reads include each other (each error once).
+TEST_F(PreprocessTest, ErrorCountAddsUpAcrossDirectExpandCalls) {
+    Env env = setup();
+    (void)pp("{#error a}", env);
+    EXPECT_EQ(1, env.error_count());
+    std::vector<Token> ots;
+    expand(iec3_tokens_from_string("{#error b}", false), ots, env);
+    EXPECT_EQ(2, env.error_count());
+    const fs::path dir = fs::temp_directory_path() / "jiepp_t2_error_count";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir);
+    write_file(dir / "top.iec", "{#error c}\n{#error d}\n");
+    expand((dir / "top.iec").generic_string(), Loader::LoadType::INCLUDE, ots, env);
+    EXPECT_EQ(4, env.error_count());
+    EXPECT_EQ(4u, codes().size());
+#ifndef JIEPP_SANDBOX
+    write_file(dir / "inner.iec", "{#error f}\n");
+    write_file(dir / "outer.iec",
+               "{#error e}\n{#include '" + (dir / "inner.iec").generic_string() + "'}\n");
+    expand((dir / "outer.iec").generic_string(), Loader::LoadType::INCLUDE, ots, env);
+    EXPECT_EQ(6, env.error_count());
+    EXPECT_EQ(2u, codes().size());
+#endif
+    EXPECT_EQ(Issue::error_count_, env.error_count());
+    fs::remove_all(dir, ec);
 }

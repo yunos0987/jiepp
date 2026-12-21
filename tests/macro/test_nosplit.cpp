@@ -73,7 +73,6 @@ TEST_F(NosplitTest, Stringize) {
     EXPECT_TRUE(empty());
     {
         // Control: with ID, S receives two arguments.
-        Issue::ContinueMode guard({});
         EXPECT_EQ("S", pp(s + xs + kId + "XS(ID(a, b))"));
         EXPECT_EQ(Strings({"PP34: Argument count mismatch; 'S: expected 1, got 2'"}), diags());
     }
@@ -92,13 +91,11 @@ TEST_F(NosplitTest, PasteAdjacency) {
     EXPECT_EQ("a, by", pp(cat + "XCAT(__nosplit(a, b), y)"));
     EXPECT_TRUE(empty());
     {
-        Issue::ContinueMode guard({});
         EXPECT_EQ("x, b", pp(cat + "XCAT(x, __nosplit(, b))"));
         EXPECT_EQ(Strings({"PP32: Invalid token pasting (@@); 'x @@ ,'"}), diags());
     }
     {
         // Control: with ID, CAT receives three arguments.
-        Issue::ContinueMode guard({});
         EXPECT_EQ("CAT", pp(cat + kId + "XCAT(x, ID(a, b))"));
         EXPECT_EQ(Strings({"PP34: Argument count mismatch; 'CAT: expected 2, got 3'"}), diags());
     }
@@ -108,7 +105,6 @@ TEST_F(NosplitTest, PasteAdjacency) {
 // token cannot be pasted); both operands stay, so 'y' is kept, one space
 // after the `b` that ends __nosplit's replacement (SPEC §3.9).
 TEST_F(NosplitTest, PasteToClosingParenKeepsBothOperands) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("a, b y", pp("{#define P2() __nosplit(a, b) @@ y}P2()"));
     EXPECT_EQ(Strings({"PP32: Invalid token pasting (@@); ') @@ y'"}), diags());
 }
@@ -168,7 +164,6 @@ TEST_F(NosplitTest, UndefWarnsAndDisables) {
 
 // T9: an unterminated call outputs nothing of the call.
 TEST_F(NosplitTest, MissingCloseParenIsPP34) {
-    Issue::ContinueMode guard({});
     std::string out = pp("x __nosplit(a, b");
     EXPECT_EQ("x ", out);
     EXPECT_EQ(Strings({"PP34: Argument count mismatch; '__nosplit: missing closing parenthesis'"}),
@@ -191,7 +186,6 @@ TEST_F(NosplitTest, InsideIfCondition) {
         EXPECT_TRUE(empty());
     }
     {
-        Issue::ContinueMode guard({});
         pp("{#if __nosplit(1, 2)}y{#endif}");
         auto with_nosplit = codes();
         pp("{#if 1, 2}y{#endif}");
@@ -201,7 +195,6 @@ TEST_F(NosplitTest, InsideIfCondition) {
     }
     {
         // Inside a message, the suspension set by __error carries over.
-        Issue::ContinueMode guard({});
         EXPECT_EQ("a", pp("{#if __error(__nosplit(defined)) 1}a{#endif}"));
         EXPECT_EQ(Strings({"PP91: 'defined'"}), diags());
     }

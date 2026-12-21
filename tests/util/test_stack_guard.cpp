@@ -94,8 +94,8 @@ TEST_F(StackGuardTest, LibraryModeUnaffected) {
 //
 // subst() substitutes __VA_OPT__ content by calling itself through
 // subst_va_opt_content(), without passing through expand() and so without
-// ExpansionDepthGuard's PP63 check. Nesting __VA_OPT__ (PP37 ignored or in
-// continue mode, also in sandbox builds) used to overflow the stack. The
+// ExpansionDepthGuard's PP63 check. Nesting __VA_OPT__ (PP37 ignored or counted,
+// also in sandbox builds) used to overflow the stack. The
 // fixture name matches the sandbox test presets' filter
 // ^(Sandbox|RobustnessTest), so these also run in sandbox builds.
 class RobustnessTestStackGuard : public StackGuardTest {};

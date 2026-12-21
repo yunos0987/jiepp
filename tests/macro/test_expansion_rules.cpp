@@ -7,10 +7,9 @@
 
 class ExpansionRulesTest : public JieppTest {
 protected:
-    // Runs `src` as the jiepp command does (continue mode) and returns the
+    // Runs `src` as the jiepp command does (errors counted, processing goes on) and returns the
     // output; the diagnostics are left for diags().
     std::string pp_continue(const std::string& src) {
-        Issue::ContinueMode guard({});
         auto env = setup();
         return pp(src, env);
     }
@@ -279,7 +278,6 @@ TEST_F(ExpansionRulesTest, IdenticalRedefinitionKeepsTheFirstDefinition) {
 TEST_F(ExpansionRulesTest, UnclosedCommentEndingABodyIsLeftOut) {
     // PP20 as before; the comment is not kept in the body, where it would
     // swallow the text after each use.
-    Issue::ContinueMode guard({});
     EXPECT_EQ("1 tail\n", pp("{#define U 1 (* open}\nU tail\n").substr(1));
     EXPECT_EQ(codes_of(diags()), (Strings{"PP20"}));
 }

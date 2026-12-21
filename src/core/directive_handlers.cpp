@@ -298,7 +298,7 @@ std::optional<BodyError> stray_stringize(const FunctionMacro& m) {
 namespace jiepp::preprocessor_detail {
 
 // Returns true iff a macro was actually (re)defined. Every rejection path
-// (ISSUE + early return in continue mode or under {#ignore}) returns false,
+// (ISSUE + early return: the ERROR is counted, or ignored) returns false,
 // so the caller does not echo a directive that defined nothing (-dD).
 bool handle_define(const std::string& raw_arg, Env& env, std::string* defined_name) {
     // Body comments follow the -nC policy like the rest of the input: kept
