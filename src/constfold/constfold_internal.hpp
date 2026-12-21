@@ -9,11 +9,11 @@
 // Code of the first failing diagnostic of the current evaluation (see
 // eval_const_value(), constfold.hpp); reset to SUCCESS at the start of each
 // evaluation. Defined in constfold.y. cf_note_failure() is called right
-// BEFORE the ISSUE() of every failure site (an abort-set ISSUE throws, and a
-// suppressed one returns). The value dependent failure sites (division and
-// modulo by zero, float value out of integer range) go through
-// cf_value_diag() below, so a diagnostic suppressed in an unevaluated operand
-// records no failure.
+// BEFORE the ISSUE() of every failure site (an abort-set ISSUE throws; any
+// other, reported or suppressed, returns). The value dependent failure
+// sites (division and modulo by zero, float value out of integer range) go
+// through cf_value_diag() below, so a diagnostic suppressed in an
+// unevaluated operand records no failure.
 extern Issue::Code cf_failure_code;
 inline void cf_note_failure(Issue::Code code) {
     if (cf_failure_code == Issue::Code::SUCCESS)
@@ -118,10 +118,11 @@ struct CfValue {
 
 // Internal-only signal thrown by type_error() (constfold.y) after the
 // EXPR_TYPE_ERROR diagnostic has been issued (or suppressed via
-// {#ignore PP50}). Distinct from Issue::Exception so eval_const_expr()
-// (constfold.cpp) can always unwind the parser and return a value instead of
-// letting an unrelated exception type escape uncaught when the diagnostic
-// was ignored and Issue::happen() returned normally.
+// {#ignore PP50}). PP50 is not in the abort set (Issue::aborts()), so
+// Issue::happen() returns in both cases and this is what stops the parse.
+// Distinct from Issue::Exception so eval_const_expr() (constfold.cpp) can
+// always unwind the parser and return a value instead of letting an
+// unrelated exception type escape uncaught.
 struct CfTypeError {};
 
 inline std::uint64_t bit_mask(BitKind kind) {

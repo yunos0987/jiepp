@@ -127,7 +127,11 @@ public:
     // (expansion depth, conditional nesting) and PP70-PP76 (CLI/Option).
     // Every other ERROR -- including a WARNING promoted by -Werror, judged
     // by its own code -- is counted in error_count_ and processing goes on.
-    // The set is fixed; there is no way to add or remove a code.
+    // The set itself is fixed: no API adds or removes a code. But happen()
+    // asks is_ignored() before aborts(), so an ignored code does nothing at
+    // all -- no output, no count, and no abort either. Of the set, PP60/PP61
+    // can be ignored ({#ignore}, add_ignoring()) and PP70-PP76 through
+    // add_ignoring(); SEVERE and PP10-PP14 cannot, so they always abort.
     static bool aborts(Code code);
 
     // ---- Off-by-default codes ----

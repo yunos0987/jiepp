@@ -48,106 +48,107 @@ TEST_F(CtrlSyntaxTest, Sequence) {
     EXPECT_EQ("1;5;e;", strip(pp("{#if true}1;{#elif true}2;{#elif true}3;{#else}4;{#endif}5;{#if false}6;{#endif}e;")));
 }
 
-// Fact: an unclosed {#directive block raises INVALID_PP_SYNTAX
+// Fact: every misplaced {#elif}/{#else}/{#endif} reports its own
+// diagnostic where it stands, processing goes on, and at the end of the
+// input every group still open reports PP24 (SPEC 5.1). A stray
+// {#elif}/{#else}/{#endif} opens or closes no group; an {#elif}/{#else}
+// after {#else} is reported even in a group that is not taken.
 TEST_F(CtrlSyntaxTest, Error) {
-    static const char* cases[] = {
-        "{#if  true  };",
-        "{#elif true };",
-        "{#else      };",
-        "{#endif     };",
-        "{#if  true  };{#if  true  };",
-        "{#elif true };{#if  true  };",
-        "{#else      };{#if  true  };",
-        "{#endif     };{#if  true  };",
-        "{#if  true  };{#elif true };",
-        "{#elif true };{#elif true };",
-        "{#else      };{#elif true };",
-        "{#endif     };{#elif true };",
-        "{#if  true  };{#else      };",
-        "{#elif true };{#else      };",
-        "{#else      };{#else      };",
-        "{#endif     };{#else      };",
-        "{#elif true };{#endif     };",
-        "{#else      };{#endif     };",
-        "{#endif     };{#endif     };",
-        "{#if  true  };{#if  true  };{#if  true  };",
-        "{#elif true };{#if  true  };{#if  true  };",
-        "{#else      };{#if  true  };{#if  true  };",
-        "{#endif     };{#if  true  };{#if  true  };",
-        "{#if  true  };{#elif true };{#if  true  };",
-        "{#elif true };{#elif true };{#if  true  };",
-        "{#else      };{#elif true };{#if  true  };",
-        "{#endif     };{#elif true };{#if  true  };",
-        "{#if  true  };{#else      };{#if  true  };",
-        "{#elif true };{#else      };{#if  true  };",
-        "{#else      };{#else      };{#if  true  };",
-        "{#endif     };{#else      };{#if  true  };",
-        "{#if  true  };{#endif     };{#if  true  };",
-        "{#elif true };{#endif     };{#if  true  };",
-        "{#else      };{#endif     };{#if  true  };",
-        "{#endif     };{#endif     };{#if  true  };",
-        "{#if  true  };{#if  true  };{#elif true };",
-        "{#elif true };{#if  true  };{#elif true };",
-        "{#else      };{#if  true  };{#elif true };",
-        "{#endif     };{#if  true  };{#elif true };",
-        "{#if  true  };{#elif true };{#elif true };",
-        "{#elif true };{#elif true };{#elif true };",
-        "{#else      };{#elif true };{#elif true };",
-        "{#endif     };{#elif true };{#elif true };",
-        "{#if  true  };{#else      };{#elif true };",
-        "{#elif true };{#else      };{#elif true };",
-        "{#else      };{#else      };{#elif true };",
-        "{#endif     };{#else      };{#elif true };",
-        "{#if  true  };{#endif     };{#elif true };",
-        "{#elif true };{#endif     };{#elif true };",
-        "{#else      };{#endif     };{#elif true };",
-        "{#endif     };{#endif     };{#elif true };",
-        "{#if  true  };{#if  true  };{#else      };",
-        "{#elif true };{#if  true  };{#else      };",
-        "{#else      };{#if  true  };{#else      };",
-        "{#endif     };{#if  true  };{#else      };",
-        "{#if  true  };{#elif true };{#else      };",
-        "{#elif true };{#elif true };{#else      };",
-        "{#else      };{#elif true };{#else      };",
-        "{#endif     };{#elif true };{#else      };",
-        "{#if  true  };{#else      };{#else      };",
-        "{#elif true };{#else      };{#else      };",
-        "{#else      };{#else      };{#else      };",
-        "{#endif     };{#else      };{#else      };",
-        "{#if  true  };{#endif     };{#else      };",
-        "{#elif true };{#endif     };{#else      };",
-        "{#else      };{#endif     };{#else      };",
-        "{#endif     };{#endif     };{#else      };",
-        "{#if  true  };{#if  true  };{#endif     };",
-        "{#elif true };{#if  true  };{#endif     };",
-        "{#else      };{#if  true  };{#endif     };",
-        "{#endif     };{#if  true  };{#endif     };",
-        "{#elif true };{#elif true };{#endif     };",
-        "{#else      };{#elif true };{#endif     };",
-        "{#endif     };{#elif true };{#endif     };",
-        "{#elif true };{#else      };{#endif     };",
-        "{#else      };{#else      };{#endif     };",
-        "{#endif     };{#else      };{#endif     };",
-        "{#if  true  };{#endif     };{#endif     };",
-        "{#elif true };{#endif     };{#endif     };",
-        "{#else      };{#endif     };{#endif     };",
-        "{#endif     };{#endif     };{#endif     };",
+    constexpr Issue::Code PP24 = Issue::Code::UNTERMINATED_CONDITIONAL;
+    constexpr Issue::Code PP25 = Issue::Code::ELIF_ERROR;
+    constexpr Issue::Code PP26 = Issue::Code::ELSE_ERROR;
+    constexpr Issue::Code PP27 = Issue::Code::ENDIF_ERROR;
+    struct Case {
+        const char* input;
+        std::vector<Issue::Code> codes;  // in the order they are reported
+    };
+    const Case cases[] = {
+        {"{#if  true  };",                             {PP24}},
+        {"{#elif true };",                             {PP25}},
+        {"{#else      };",                             {PP26}},
+        {"{#endif     };",                             {PP27}},
+        {"{#if  true  };{#if  true  };",               {PP24, PP24}},
+        {"{#elif true };{#if  true  };",               {PP25, PP24}},
+        {"{#else      };{#if  true  };",               {PP26, PP24}},
+        {"{#endif     };{#if  true  };",               {PP27, PP24}},
+        {"{#if  true  };{#elif true };",               {PP24}},
+        {"{#elif true };{#elif true };",               {PP25, PP25}},
+        {"{#else      };{#elif true };",               {PP26, PP25}},
+        {"{#endif     };{#elif true };",               {PP27, PP25}},
+        {"{#if  true  };{#else      };",               {PP24}},
+        {"{#elif true };{#else      };",               {PP25, PP26}},
+        {"{#else      };{#else      };",               {PP26, PP26}},
+        {"{#endif     };{#else      };",               {PP27, PP26}},
+        {"{#elif true };{#endif     };",               {PP25, PP27}},
+        {"{#else      };{#endif     };",               {PP26, PP27}},
+        {"{#endif     };{#endif     };",               {PP27, PP27}},
+        {"{#if  true  };{#if  true  };{#if  true  };", {PP24, PP24, PP24}},
+        {"{#elif true };{#if  true  };{#if  true  };", {PP25, PP24, PP24}},
+        {"{#else      };{#if  true  };{#if  true  };", {PP26, PP24, PP24}},
+        {"{#endif     };{#if  true  };{#if  true  };", {PP27, PP24, PP24}},
+        {"{#if  true  };{#elif true };{#if  true  };", {PP24, PP24}},
+        {"{#elif true };{#elif true };{#if  true  };", {PP25, PP25, PP24}},
+        {"{#else      };{#elif true };{#if  true  };", {PP26, PP25, PP24}},
+        {"{#endif     };{#elif true };{#if  true  };", {PP27, PP25, PP24}},
+        {"{#if  true  };{#else      };{#if  true  };", {PP24, PP24}},
+        {"{#elif true };{#else      };{#if  true  };", {PP25, PP26, PP24}},
+        {"{#else      };{#else      };{#if  true  };", {PP26, PP26, PP24}},
+        {"{#endif     };{#else      };{#if  true  };", {PP27, PP26, PP24}},
+        {"{#if  true  };{#endif     };{#if  true  };", {PP24}},
+        {"{#elif true };{#endif     };{#if  true  };", {PP25, PP27, PP24}},
+        {"{#else      };{#endif     };{#if  true  };", {PP26, PP27, PP24}},
+        {"{#endif     };{#endif     };{#if  true  };", {PP27, PP27, PP24}},
+        {"{#if  true  };{#if  true  };{#elif true };", {PP24, PP24}},
+        {"{#elif true };{#if  true  };{#elif true };", {PP25, PP24}},
+        {"{#else      };{#if  true  };{#elif true };", {PP26, PP24}},
+        {"{#endif     };{#if  true  };{#elif true };", {PP27, PP24}},
+        {"{#if  true  };{#elif true };{#elif true };", {PP24}},
+        {"{#elif true };{#elif true };{#elif true };", {PP25, PP25, PP25}},
+        {"{#else      };{#elif true };{#elif true };", {PP26, PP25, PP25}},
+        {"{#endif     };{#elif true };{#elif true };", {PP27, PP25, PP25}},
+        {"{#if  true  };{#else      };{#elif true };", {PP25, PP24}},
+        {"{#elif true };{#else      };{#elif true };", {PP25, PP26, PP25}},
+        {"{#else      };{#else      };{#elif true };", {PP26, PP26, PP25}},
+        {"{#endif     };{#else      };{#elif true };", {PP27, PP26, PP25}},
+        {"{#if  true  };{#endif     };{#elif true };", {PP25}},
+        {"{#elif true };{#endif     };{#elif true };", {PP25, PP27, PP25}},
+        {"{#else      };{#endif     };{#elif true };", {PP26, PP27, PP25}},
+        {"{#endif     };{#endif     };{#elif true };", {PP27, PP27, PP25}},
+        {"{#if  true  };{#if  true  };{#else      };", {PP24, PP24}},
+        {"{#elif true };{#if  true  };{#else      };", {PP25, PP24}},
+        {"{#else      };{#if  true  };{#else      };", {PP26, PP24}},
+        {"{#endif     };{#if  true  };{#else      };", {PP27, PP24}},
+        {"{#if  true  };{#elif true };{#else      };", {PP24}},
+        {"{#elif true };{#elif true };{#else      };", {PP25, PP25, PP26}},
+        {"{#else      };{#elif true };{#else      };", {PP26, PP25, PP26}},
+        {"{#endif     };{#elif true };{#else      };", {PP27, PP25, PP26}},
+        {"{#if  true  };{#else      };{#else      };", {PP26, PP24}},
+        {"{#elif true };{#else      };{#else      };", {PP25, PP26, PP26}},
+        {"{#else      };{#else      };{#else      };", {PP26, PP26, PP26}},
+        {"{#endif     };{#else      };{#else      };", {PP27, PP26, PP26}},
+        {"{#if  true  };{#endif     };{#else      };", {PP26}},
+        {"{#elif true };{#endif     };{#else      };", {PP25, PP27, PP26}},
+        {"{#else      };{#endif     };{#else      };", {PP26, PP27, PP26}},
+        {"{#endif     };{#endif     };{#else      };", {PP27, PP27, PP26}},
+        {"{#if  true  };{#if  true  };{#endif     };", {PP24}},
+        {"{#elif true };{#if  true  };{#endif     };", {PP25}},
+        {"{#else      };{#if  true  };{#endif     };", {PP26}},
+        {"{#endif     };{#if  true  };{#endif     };", {PP27}},
+        {"{#elif true };{#elif true };{#endif     };", {PP25, PP25, PP27}},
+        {"{#else      };{#elif true };{#endif     };", {PP26, PP25, PP27}},
+        {"{#endif     };{#elif true };{#endif     };", {PP27, PP25, PP27}},
+        {"{#elif true };{#else      };{#endif     };", {PP25, PP26, PP27}},
+        {"{#else      };{#else      };{#endif     };", {PP26, PP26, PP27}},
+        {"{#endif     };{#else      };{#endif     };", {PP27, PP26, PP27}},
+        {"{#if  true  };{#endif     };{#endif     };", {PP27}},
+        {"{#elif true };{#endif     };{#endif     };", {PP25, PP27, PP27}},
+        {"{#else      };{#endif     };{#endif     };", {PP26, PP27, PP27}},
+        {"{#endif     };{#endif     };{#endif     };", {PP27, PP27, PP27}},
     };
 
-    // Processing goes on after the first error, so an input can report
-    // more than one; every one is a conditional-structure error.
-    for (const char* input : cases) {
+    for (const auto& [input, expected] : cases) {
         (void)pp(input);
-        const auto cs = codes();
-        EXPECT_FALSE(cs.empty()) << "input: " << input;
-        for (const auto c : cs)
-            EXPECT_TRUE(
-                c == Issue::Code::INVALID_PP_SYNTAX ||
-                c == Issue::Code::UNTERMINATED_CONDITIONAL ||
-                c == Issue::Code::ELIF_ERROR ||
-                c == Issue::Code::ELSE_ERROR ||
-                c == Issue::Code::ENDIF_ERROR
-            ) << "input: " << input;
+        EXPECT_EQ(expected, codes()) << "input: " << input;
     }
 }
 

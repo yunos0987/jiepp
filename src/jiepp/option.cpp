@@ -25,12 +25,12 @@ bool flush_stdout() {
 namespace {
 
 // Both helpers below keep the actual conversion (std::stoi) as the *only*
-// statement inside the try block. INVALID_OPTION_VALUE is a throwing
-// (ERROR-severity) code, so if the range check were inside the same try (as
-// it used to be), the resulting Issue::Exception would be re-caught by this
-// function's own catch clause and re-issued as a second, contradictory
-// diagnostic ("must be a non-negative integer" immediately followed by
-// "requires a valid integer" for input that in fact parsed fine). Moving the
+// statement inside the try block. INVALID_OPTION_VALUE (PP71) is in the
+// abort set (Issue::aborts()), so it throws; if the range check were inside
+// the same try (as it used to be), the resulting Issue::Exception would be
+// re-caught by this function's own catch clause and re-issued as a second,
+// contradictory diagnostic ("must be a non-negative integer" immediately
+// followed by "requires a valid integer" for input that in fact parsed fine). Moving the
 // range check outside the try means it throws straight to the caller, so
 // exactly one diagnostic is ever printed per invocation. `pos` additionally
 // guards against trailing garbage (e.g. "3abc"), which std::stoi alone

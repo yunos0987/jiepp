@@ -39,7 +39,10 @@ CMake Tools 拡張を使用している場合、CMakePresets.json が自動検�
 3. Ensure all tests pass:
    - Windows: `ctest --preset windows-clang-ninja-debug`
    - Linux: `ctest --preset linux-makefiles-debug`
-   The run includes `doc_codes_check` (label `docs`, needs Python 3). Rule for the documents: SPECIFICATION.md describes behavior; it points at a diagnostic by its code (`PPnn`) and writes neither internal names nor default values (`jiepp --help` and the code are the source of truth; the codes and their descriptions are in `src/env/issue_codes.def`). `doc_codes_check` checks the code part: every `PPnn` in a top-level `*.md` is in the .def, every .def entry has a description, and no `*.md` writes a code's internal name bare in backticks.
+
+   The run includes `doc_codes_check` (label `docs`, needs Python 3). Rules for the documents: SPECIFICATION.md describes behavior. Every top-level `*.md` points at a diagnostic by its code (`PPnn`), not by its internal name (the `Issue::Code` enumerator name; the codes and their descriptions are in `src/env/issue_codes.def`). SPECIFICATION.md, README.md and SECURITY.md do not write the default value of an option as a number (`jiepp --help` and the code are the source of truth). `doc_codes_check` (`tools/check_doc_codes.py`) checks the code part, in every top-level `*.md` (CHANGELOG.md only up to its first release heading, i.e. Unreleased): every `PPnn` is in the .def, every .def entry has a description, and no internal name of a code is written bare in backticks outside a fenced code block. It does not check default values.
+
+   ARCHITECTURE.md does not repeat what the comments next to the code say. It describes the overall picture, the reasons, and how the modules relate to each other; a function-level explanation goes in the comment on that function's declaration or definition.
 4. If your change could affect preprocessing behavior, also run a Release ctest at least once (`ctest --preset windows-clang-ninja-release` or `ctest --preset linux-makefiles-release`) — the `*_TimingGuard` tests and a few others are registered only in a Release build (see [AGENTS.md](AGENTS.md#test)).
 5. Open a pull request with a description of your changes.
 
@@ -52,6 +55,8 @@ CMake Tools 拡張を使用している場合、CMakePresets.json が自動検�
 ## Adding Tests
 
 Tests live in `tests/` and use Google Test. Group related tests in the appropriate subdirectory (`constfold/`, `core/`, `env/`, `jiepp/`, `loader/`, `macro/`, `util/`). The shared assertion helpers live directly at `tests/test_helper.hpp` (not in its own subdirectory); the e2e helper `run_e2e()` is in `tests/jiepp/test_jiepp_command.cpp`. Helpers for one module live in that subdirectory's `*_test_helper.hpp`; add a helper there (or to `tests/test_helper.hpp`) instead of copying it into a second test file.
+
+In a fixture derived from `JieppTest` (`tests/test_helper.hpp`), check the diagnostics a test reports with `code()`, `codes()`, `codename()`, `codenames()`, `message()`, `messages()` or `diags()`. Each of these consumes every diagnostic collected so far: call one right after each step that reports a diagnostic, or check them all at the end by comparing `codes()` / `messages()` with the full list in order. A diagnostic left unchecked fails the test in `JieppTest::TearDown()` (the failure message lists it; `pending()` shows it without consuming it; after a fatal failure the check is skipped). A test that expects no diagnostic needs no trailing `EXPECT_TRUE(empty())`. Tests that start `jiepp` as a child process (fixtures derived from `CliRunnerTest`, which derives from `JieppTest`) are in effect outside this check: the child writes its diagnostics to its own standard error, not to the fixture, so check that output yourself.
 
 ## Boost.Preprocessor テスト入力の更新 / Updating the Boost Test Corpus
 

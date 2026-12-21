@@ -131,11 +131,12 @@ static void zero_divisor(const char* what,
 [[noreturn]] static void type_error() {
     cf_note_failure(Issue::Code::EXPR_TYPE_ERROR);
     ISSUE(EXPR_TYPE_ERROR);
-    // Reached when EXPR_TYPE_ERROR (PP50) is suppressed via {#ignore}, in
-    // which case Issue::happen() above returns instead of throwing.
-    // CfTypeError (not Issue::Exception) lets eval_const_expr() recognize
-    // this specific case and recover instead of an unrelated exception type
-    // escaping uncaught.
+    // The usual path: EXPR_TYPE_ERROR (PP50) is not in the abort set
+    // (Issue::aborts()), so Issue::happen() above returns after counting it
+    // (or, if PP50 is ignored, without doing anything; only --error-limit's
+    // PP65 throws Issue::Exception from there). CfTypeError (not
+    // Issue::Exception) stops the parse, and eval_const_expr() recognizes it
+    // and recovers instead of an unrelated exception type escaping uncaught.
     throw CfTypeError();
 }
 

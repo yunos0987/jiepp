@@ -109,8 +109,9 @@ std::string decode_directive_text(std::string_view t, bool* has_invalid,
                                   DecodeTrace* trace = nullptr);
 
 // As above, but raises INVALID_ESCAPE_SEQUENCE (PP21) once, with the raw
-// text `t`, when `t` contains an invalid escape; then (if PP21 did not
-// throw) returns the decoded text with the escape kept literally.
+// text `t`, when `t` contains an invalid escape; then returns the decoded
+// text with the escape kept literally (PP21 is not in the abort set, so
+// Issue::happen() returns; only --error-limit's PP65 can throw here).
 std::string decode_directive_text(std::string_view t);
 
 // Index just past the IEC 61131-3 string literal that starts at s[pos]

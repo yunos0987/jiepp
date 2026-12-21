@@ -632,9 +632,11 @@ struct ExpansionDepthGuard {
             raise_stack_exhausted(env);
         env.inc_expansion_depth();
         if (env.expansion_depth() > env.get_max_expansion_depth()) {
-            // U6: ISSUE() throws before this constructor finishes, so this
-            // object never completes construction and its destructor never
-            // runs -- without this catch, the increment above would leak,
+            // U6: unless PP60 is ignored ({#ignore PP60}: ISSUE() returns and
+            // expansion goes deeper), ISSUE() throws before this constructor
+            // finishes, so this object never completes construction and its
+            // destructor never runs -- without this catch, the increment
+            // above would leak,
             // permanently inflating expansion_depth() for the rest of the
             // process (observable e.g. in a caller that catches the
             // exception and keeps using the same Env).

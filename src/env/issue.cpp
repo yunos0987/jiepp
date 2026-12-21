@@ -177,6 +177,10 @@ bool Issue::is_ignored(Code code) {
 // PP70-PP76. PP70-PP76 are raised only by the command line (parse_args(),
 // define_macro_option(), main()), whose code relies on stopping there: a
 // missing option value, for one, would otherwise be read past argv's end.
+// That holds only while the code is not ignored: happen() returns before
+// asking aborts() for an ignored code. The jiepp command raises them before
+// any {#ignore} runs and -Wno-<name> names warnings only, so only a library
+// caller's add_ignoring() can ignore one.
 // PP62 (SANDBOX_RESTRICTED_DIRECTIVE) and PP44 (INVALID_PARAMETER_VALUE)
 // are deliberately not in it: both are reported and processing goes on.
 // A new CLI/Option code (PP7x) must be added here; IssueTest.CliCodesAbort checks it.

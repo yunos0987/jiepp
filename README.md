@@ -247,7 +247,7 @@ ctest --preset windows-clang-ninja-sandbox-debug
 
 サンドボックス専用プリセット（`*-sandbox-debug` / `*-sandbox-release`）は独自のビルドディレクトリを持ち、`JIEPP_SANDBOX=ON` を設定します。通常のプリセットは `JIEPP_SANDBOX=OFF` を明示します。通常プリセットに `-DJIEPP_SANDBOX=ON` を付けるとキャッシュに値が残るため、使用しないでください。サンドボックス用 `ctest` は `Sandbox` / `RobustnessTest` のみを実行します（通常テストはサンドボックスビルドでは失敗が想定されます）。
 
-信頼できない入力を処理するときは、運用側で上限も指定してください。入力サイズの上限 `--max-input-bytes` の既定値は、サンドボックスビルドでも通常ビルドと同じです（`jiepp --help` を参照）。展開の仕事量の上限（`--max-expansion-steps`）などの展開の上限も、環境に合わせて既定値より小さくできます。
+信頼できない入力を処理するときは、運用側で上限も指定してください。入力サイズには既定では上限が無く、サンドボックスビルドでも同じなので、`--max-input-bytes` で上限を渡してください。展開の仕事量の上限（`--max-expansion-steps`）などの展開の上限も、環境に合わせて既定値より小さくできます。
 
 詳細は [`SPECIFICATION.md` §14](SPECIFICATION.md#14-サンドボックスモード--sandbox-mode) と [SECURITY.md](SECURITY.md) を参照してください。
 
