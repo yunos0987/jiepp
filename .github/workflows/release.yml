@@ -1,0 +1,213 @@
+name: Release binaries
+
+# Attaches the binaries of a version to its GitHub Release:
+#   jiepp-<tag>-windows-x64.zip    (preset windows-clang-ninja-release)
+#   jiepp-<tag>-linux-x64.tar.gz   (preset linux-makefiles-release)
+#   SHA256SUMS.txt
+# The author keeps creating Releases as before; publishing one starts this
+# workflow. Each package is built from the tag, and the whole test suite of
+# its preset must pass before the package is made.
+# workflow_dispatch rebuilds the files of an existing Release.
+# A pull request that changes this file builds the packages of its own commit
+# and keeps them as artifacts of the run; it uploads nothing to a Release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the Release to rebuild (for example v1.10.0)
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+env:
+  # The tag of the Release; empty for a pull request.
+  TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  # The two build jobs have read-only permissions and use no cache, so that
+  # nothing a pull request has written can reach a published binary.
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      PRESET: windows-clang-ninja-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # refs/tags/ makes sure that a branch with the same name is not used.
+          ref: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', github.event_name == 'release' && github.event.release.tag_name || inputs.tag) }}
+          submodules: recursive
+
+      # The tag is read from the environment, not written into the script,
+      # so that a crafted tag name cannot inject a command.
+      - name: Check the tag against VERSION
+        id: label
+        shell: bash
+        run: |
+          version="$(tr -d '\r\n' < VERSION)"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag '$TAG' is not v$version (the content of VERSION)."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=jiepp-v$version-windows-x64" >> "$GITHUB_OUTPUT"
+
+      - name: Install LLVM/Clang
+        # upgrade, not install: see the same step of ci.yml.
+        run: |
+          choco upgrade llvm --yes --no-progress
+          clang++ --version
+
+      - name: Install Ninja
+        run: choco install ninja --yes --no-progress
+
+      - name: Install Flex/Bison
+        run: choco install winflexbison3 --yes --no-progress
+
+      - name: Bootstrap vcpkg
+        run: .\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+
+      - name: Configure
+        run: cmake --preset $env:PRESET
+
+      - name: Build
+        run: cmake --build --preset $env:PRESET
+
+      - name: Test
+        run: ctest --preset $env:PRESET
+
+      - name: Make the package
+        shell: bash
+        env:
+          NAME: ${{ steps.label.outputs.name }}
+          VERSION: ${{ steps.label.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "dist/$NAME"
+          cp "build/$PRESET/jiepp.exe" LICENSE README.md "dist/$NAME/"
+          actual="$("dist/$NAME/jiepp.exe" --version | tr -d '\r')"
+          if [ "$actual" != "jiepp $VERSION" ]; then
+            echo "::error::jiepp.exe --version printed '$actual', expected 'jiepp $VERSION'."
+            exit 1
+          fi
+          # For the log: the DLLs the executable needs at run time.
+          llvm-objdump -p "dist/$NAME/jiepp.exe" | grep "DLL Name" || true
+          cd dist
+          7z a -tzip "$NAME.zip" "$NAME"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  linux:
+    # ubuntu-22.04, not ubuntu-latest: the executable is linked dynamically,
+    # so it needs the glibc of the build machine or a newer one. The packages
+    # up to v1.10.0 were built on Ubuntu 22.04 (glibc 2.35).
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      PRESET: linux-makefiles-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', github.event_name == 'release' && github.event.release.tag_name || inputs.tag) }}
+          submodules: recursive
+
+      - name: Check the tag against VERSION
+        id: label
+        run: |
+          version="$(tr -d '\r\n' < VERSION)"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag '$TAG' is not v$version (the content of VERSION)."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "name=jiepp-v$version-linux-x64" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld cmake make flex bison curl zip unzip tar
+          clang++ --version
+          ldd --version | head -n 1
+
+      - name: Bootstrap vcpkg
+        run: ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+
+      - name: Configure
+        run: cmake --preset "$PRESET"
+
+      - name: Build
+        run: cmake --build --preset "$PRESET"
+
+      - name: Test
+        run: ctest --preset "$PRESET"
+
+      - name: Make the package
+        env:
+          NAME: ${{ steps.label.outputs.name }}
+          VERSION: ${{ steps.label.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "dist/$NAME"
+          cp "build/$PRESET/jiepp" LICENSE README.md "dist/$NAME/"
+          chmod 755 "dist/$NAME/jiepp"
+          chmod 644 "dist/$NAME/LICENSE" "dist/$NAME/README.md"
+          actual="$("dist/$NAME/jiepp" --version)"
+          if [ "$actual" != "jiepp $VERSION" ]; then
+            echo "::error::jiepp --version printed '$actual', expected 'jiepp $VERSION'."
+            exit 1
+          fi
+          # For the log: the shared libraries the executable needs at run time.
+          ldd "dist/$NAME/jiepp"
+          tar -C dist --owner=root --group=root -czf "dist/$NAME.tar.gz" "$NAME"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  # Attaches the packages to the Release; the only job that can write.
+  upload:
+    if: github.event_name != 'pull_request'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+
+      # The same form as the file of the earlier Releases: "<hash>  <file>",
+      # the Windows package first.
+      - name: Write SHA256SUMS.txt
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          sha256sum "jiepp-$TAG-windows-x64.zip" "jiepp-$TAG-linux-x64.tar.gz" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Attach the packages to the Release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" "jiepp-$TAG-windows-x64.zip" "jiepp-$TAG-linux-x64.tar.gz" SHA256SUMS.txt --clobber
