@@ -2,6 +2,12 @@
 
 1.0.0 以降の変更を記録します。0.8.0 以前は GitHub Releases（https://github.com/yunos0987/jiepp/releases）を参照してください。
 
+## Unreleased
+
+### ビルドと CI / Build and CI
+
+- GitHub Release を公開すると、`.github/workflows/release.yml` が、そのタグから配布物（`jiepp-<タグ>-windows-x64.zip`・`jiepp-<タグ>-linux-x64.tar.gz`・`SHA256SUMS.txt`）を作って Release に添付するようにした。それぞれのプリセット（`windows-clang-ninja-release`・`linux-makefiles-release`）の全テストが通ってから作る。これまでは、手元でビルドして添付していた。Linux 版は、これまでと同じ Ubuntu 22.04（glibc 2.35）でビルドする。
+
 ## 1.10.0 (2026-12-26)
 
 ### 互換性に影響する変更 / Breaking changes
