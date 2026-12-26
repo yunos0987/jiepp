@@ -143,12 +143,17 @@ Get-ChildItem iec_61131-3/samples/*.iec | Where-Object Name -notlike '_*' | ForE
 
 ## リリースの配布物 / Release Packages
 
-GitHub Release に添付する配布物は、CI（`.github/workflows/release.yml`）が作ります。手元でのビルドは要りません。
+GitHub Release に添付する次の 3 つのファイルは、CI（`.github/workflows/release.yml`）が作ります。この 3 つのための手元でのビルドは要りません。`linux-portable-*` の静的バイナリは、このワークフローでは作りません。配布するときは、次の節「静的バイナリの配布」の手順で、手元で作って添付します。
 
-1. `develop` から `main` への Pull Request を出し、CI（`.github/workflows/ci.yml`。Windows・Linux の Debug・Release・サンドボックスの全テスト）が通ってから取り込みます。リリースのために、同じテストを手元でもう一度流す必要はありません。
+- `jiepp-<タグ>-windows-x64.zip`
+- `jiepp-<タグ>-linux-x64.tar.gz`
+- `SHA256SUMS.txt`
+
+1. `develop` から `main` への Pull Request を出し、CI（`.github/workflows/ci.yml`。Windows・Linux の Debug・Release の全テストと、サンドボックス版の Release でのサンドボックス用・堅牢性のテスト）が通ってから取り込みます。リリースのために、同じテストを手元でもう一度流す必要はありません。
 2. `main` のコミットにタグ `v<VERSION の内容>`（例: `v1.10.0`）を付けて push し、そのタグの GitHub Release を公開します。
 3. 公開をきっかけに `release.yml` が動き、タグから `windows-clang-ninja-release` と `linux-makefiles-release`（Ubuntu 22.04）をビルドして、それぞれの全テストが通った後、`jiepp-<タグ>-windows-x64.zip`・`jiepp-<タグ>-linux-x64.tar.gz`・`SHA256SUMS.txt` を Release に添付します。アーカイブの中身は、実行ファイル・`LICENSE`・`README.md` です。タグが `VERSION` と合わないとき、テストが失敗したとき、実行ファイルの `--version` が `VERSION` と違うときは、何も添付せずに失敗します。
-4. 添付をやり直すときは、Actions の「Release binaries」を `workflow_dispatch` でタグを指定して実行します（同じ名前のファイルを置き換えます）。
+4. Actions の「Release binaries」の実行が成功し、Release に 3 つのファイルが付いたことを確かめます。失敗しても Release は公開されたままで、ファイルの無い Release が利用者に見えます。
+5. 添付をやり直すときは、Actions の「Release binaries」を `workflow_dispatch` でタグを指定して実行します（同じ名前のファイルを置き換えます）。
 
 `release.yml` を変える Pull Request では、同じビルドとパッケージ作成がその Pull Request のコミットで動き、できたアーカイブは実行の artifact に残ります（Release には何も添付しません）。
 
