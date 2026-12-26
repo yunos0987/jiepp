@@ -39,6 +39,9 @@ private:
 
 class IssueMessage;
 
+// Issue's state is static data (the location stack, the ignore, enable and
+// -Werror sets, the error count and limit, ...): one per process, shared by
+// every Env, and not thread-safe.
 class Issue {
 public:
     // ---- Severity ----
@@ -46,7 +49,7 @@ public:
 
     // ---- Issue codes ----
     enum class Code : unsigned int {
-#define JIEPP_ISSUE_CODE(name, id, severity, message) name = (id),
+#define JIEPP_ISSUE_CODE(name, id, severity, message, description) name = (id),
 #include "issue_codes.def"
 #undef JIEPP_ISSUE_CODE
     };
@@ -94,7 +97,7 @@ public:
     // non-empty loc_stack_ (initialize()'s own dummy bottom entry). A no-op
     // whenever loc_stack_ already has an entry -- in particular, right after
     // main()'s own initialize() call, and on every setup() call after the
-    // first -- so it never resets ignorings_/blockings_/werror_/etc. the way
+    // first -- so it never resets ignorings_/werror_/etc. the way
     // initialize() does, and never discards a LineGuard the caller may
     // already have pushed.
     static void ensure_location_stack();
@@ -113,26 +116,38 @@ public:
     static std::string filepath() { return top().second; }
     static LineNo lineno() { return top().first; }
 
-    // ---- Ignore / block lists ----
+    // ---- Ignore list ----
     // Suppression has no effect for SEVERE codes and PP10-PP14 (SPEC 10).
     static void add_ignoring(Code code);
     static bool is_ignored(Code code);
-    static void add_blocking(Code code);
-    static void remove_blocking(Code code);
-    static bool is_blocked(Code code);
+
+    // ---- Abort set ----
+    // The codes for which happen() throws Issue::Exception after printing
+    // the diagnostic: every SEVERE code, PP10-PP14 (File/IO), PP60-PP61
+    // (expansion depth, conditional nesting) and PP70-PP76 (CLI/Option).
+    // Every other ERROR -- including a WARNING promoted by -Werror, judged
+    // by its own code -- is counted in error_count_ and processing goes on.
+    // The set itself is fixed: no API adds or removes a code. But happen()
+    // asks is_ignored() before aborts(), so an ignored code does nothing at
+    // all -- no output, no count, and no abort either. Of the set, PP60/PP61
+    // can be ignored ({#ignore}, add_ignoring()) and PP70-PP76 through
+    // add_ignoring(); SEVERE and PP10-PP14 cannot, so they always abort.
+    static bool aborts(Code code);
 
     // ---- Off-by-default codes ----
     // A default-off code (today only UNDEFINED_IDENTIFIER, PP54, -Wundef)
     // is dropped by happen() -- no output, no count, no throw -- until
-    // enable() is called. initialize() clears the enabled set.
+    // enable() is called. initialize() clears the enabled set. is_enabled()
+    // asks whether happen() reports the code.
     static bool is_default_off(Code c) { return c == Code::UNDEFINED_IDENTIFIER; }
     static void enable(Code c) { enabled_.insert(c); }
     static bool is_enabled(Code c) { return !is_default_off(c) || enabled_.count(c) != 0; }
 
     // ---- Per-code promotion (-Werror=<name>) ----
     // Like -Werror, but only for this code: happen() reports it as an ERROR
-    // (counted; thrown in library mode unless ContinueMode is active). Also
-    // enables the code, so a default-off code needs no separate enable().
+    // (counted, and processing goes on; see aborts()). Also
+    // enables the code, so a default-off code needs no separate enable(),
+    // and takes it out of the -Wno-error= exemptions.
     // initialize() clears the set.
     static void add_werror(Code c) { werror_codes_.insert(c); werror_exempt_.erase(c); enabled_.insert(c); }
     // ---- Per-code demotion (-Wno-error=<name>) ----
@@ -148,7 +163,6 @@ public:
     static std::ostream* stream_;
     static std::vector<Issue::LocationEntry> loc_stack_;
     static std::set<Code> ignorings_;
-    static std::set<Code> blockings_;
     static std::set<Code> enabled_;  // default-off codes switched on by enable()
     static std::set<Code> werror_codes_;  // codes promoted to ERROR by add_werror()
     static std::set<Code> werror_exempt_;  // codes kept as WARNING under werror_ by remove_werror()
@@ -180,7 +194,9 @@ public:
     // frame's serial (0 when there is none) differs from that of the last
     // diagnostic it printed with a source location (clang's LastIncludeLoc);
     // a diagnostic printed as "jiepp:" leaves it as it is. Nothing here
-    // builds text until a diagnostic is printed. show_include_stack_
+    // builds text until a diagnostic is printed: the comparison is one integer
+    // compare, and a run with no diagnostics only pushes and pops one frame
+    // per inclusion. show_include_stack_
     // (default true, --no-include-stack) turns the lines off; initialize()
     // resets all of it.
     struct IncludeFrame {
@@ -206,16 +222,20 @@ public:
     };
     // The text shown for a command-line include point (an -include file).
     static constexpr const char* COMMAND_LINE_LOCATION = "<command line>";
-    // ---- E0: continue-after-error mode (set only by jiepp_command, via
-    // ContinueMode below; the library's own default -- every ERROR/SEVERE
-    // throws -- is unaffected when this is false) ----
-    static bool continue_mode_;
+    // ---- Error count ----
+    // The ERRORs counted (see aborts()) since initialize(), across every Env;
+    // the jiepp command reads it for its exit code. Counted regardless of
+    // --silent. initialize() resets it to 0.
     static int error_count_;
-    // --error-limit (PP65): 0 = unlimited. Like the rest of the continue-mode
-    // state it acts only while continue_mode_ is true; a library caller that
-    // sets it without ContinueMode gets no effect. initialize() resets it to 0.
+    // Where happen() also adds each counted ERROR, besides error_count_:
+    // nullptr (none) or the counter of the Env being processed, installed
+    // by CountInto below. One counter at a time, so an ERROR is added to it
+    // once however deeply the entry points nest.
+    static int* error_sink_;
+    // --error-limit (PP65): 0 = unlimited. Once error_limit_ ERRORs have been
+    // counted, the next one is PP65 (SEVERE) instead. initialize() resets it
+    // to 0.
     static int error_limit_;
-    static std::set<Code> continue_abort_codes_;
     static IssueMessage& message_;
 
     // ---- Exception ----
@@ -244,13 +264,6 @@ public:
         f();
     }
 
-    struct Blocking {
-        Blocking(std::set<Code> codes);
-        ~Blocking();
-    private:
-        std::set<Code> original_;
-    };
-
     // Suppression has no effect for SEVERE codes and PP10-PP14 (SPEC 10).
     struct Ignoring {
         Ignoring(std::set<Code> codes);
@@ -272,28 +285,17 @@ public:
         bool original_;
     };
 
-    // E0: RAII guard enabling continue-after-error mode for the duration of
-    // its scope, with `abort_codes` as the set of codes that still stop
-    // processing (SEVERE codes are always added, mirroring Blocking). While
-    // active, happen() throws only for codes in this set; every other
-    // ERROR-severity code (including a -Werror-promoted WARNING, judged by
-    // its own original code, not by the fact that it was promoted) is
-    // instead counted via error_count_ and swallowed so the caller can keep
-    // going. continue_mode_ == false (the default, unaffected by this guard
-    // ever having run before) reproduces today's library behavior exactly:
-    // every ERROR/SEVERE throws, and a -Werror-promoted WARNING always
-    // throws too (see happen()) -- this is what keeps the existing
-    // EXPECT_THROW tests and WerrorPromotion passing unchanged.
-    // error_count_ itself is deliberately NOT touched by this guard: it is
-    // reset only by initialize(), so a caller can read it after the guarded
-    // scope has already ended (jiepp_command does exactly this to decide
-    // between the E3 destination table and the ordinary success path).
-    struct ContinueMode {
-        ContinueMode(std::set<Code> abort_codes);
-        ~ContinueMode();
+    // RAII guard installing `counter` as error_sink_ for the duration of its
+    // scope (the library entry points use it for Env's error count), and
+    // restoring the previous sink on exit, also when an exception leaves the
+    // scope. Guards nest: the innermost one receives the counts.
+    struct CountInto {
+        explicit CountInto(int& counter);
+        ~CountInto();
+        CountInto(const CountInto&) = delete;
+        CountInto& operator=(const CountInto&) = delete;
     private:
-        bool original_continue_;
-        std::set<Code> original_abort_;
+        int* previous_;
     };
 };
 

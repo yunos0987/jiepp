@@ -70,7 +70,6 @@ TEST_F(HasBuiltinTest, UndefMakesZero) {
     ASSERT_EQ(1u, msgs.size());
     EXPECT_THAT(msgs[0], HasSubstr("__assert: undefining built-in macro"));
     EXPECT_EQ("n", yn("__has_builtin(__assert)", env2));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, RedefineMakesZero) {
@@ -108,7 +107,6 @@ TEST_F(HasBuiltinTest, CannotBeFaked) {
 
     // Outside a condition the user definition applies.
     EXPECT_EQ("1", pp("__has_builtin(q)", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, UndefHasBuiltinKeepsOperator) {
@@ -119,7 +117,6 @@ TEST_F(HasBuiltinTest, UndefHasBuiltinKeepsOperator) {
     EXPECT_THAT(msgs[0], HasSubstr("PP35"));
     EXPECT_THAT(msgs[0], HasSubstr("__has_builtin: undefining built-in macro"));
     EXPECT_EQ("y", yn("__has_builtin(__LINE__)", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, FeatureTest) {
@@ -127,7 +124,6 @@ TEST_F(HasBuiltinTest, FeatureTest) {
     EXPECT_EQ("y", yn("defined(__has_builtin)"));
     EXPECT_EQ("y", yn("defined __has_builtin"));
     EXPECT_EQ("n", pp("{#ifndef __has_builtin}a{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, OperandNotExpanded) {
@@ -136,11 +132,9 @@ TEST_F(HasBuiltinTest, OperandNotExpanded) {
     EXPECT_EQ("n", yn("__has_builtin(N)", env));
     EXPECT_EQ("y", yn("__has_builtin(__LINE__)", env));
     EXPECT_EQ("y", yn("__has_builtin(__assert)", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, OperandErrors) {
-    Issue::ContinueMode guard({});
     struct Case { const char* cond; const char* code; const char* text; };
     const Case cases[] = {
         {"__has_builtin", "PP52", "missing '(' after '__has_builtin'"},
@@ -165,11 +159,9 @@ TEST_F(HasBuiltinTest, OperandErrors) {
 
 TEST_F(HasBuiltinTest, CommentsInOperand) {
     EXPECT_EQ("y", yn("__has_builtin( (* c *) __LINE__ /* d */ )"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, InAssertAndCounterSet) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("", pp("__assert(__has_builtin(__counter), m)", env));
     EXPECT_TRUE(empty());
@@ -181,13 +173,11 @@ TEST_F(HasBuiltinTest, InAssertAndCounterSet) {
     EXPECT_THAT(msgs[0], HasSubstr("'m'"));
 
     EXPECT_EQ("5", pp("__counter_set(c, __has_builtin(__LINE__) + 4)__counter_peek(c)", env));
-    EXPECT_TRUE(empty());
 }
 
 // An operand error is an evaluation failure: the assertion reports only that
 // diagnostic, unless it was ignored (then PP91 stands in for it).
 TEST_F(HasBuiltinTest, OperandErrorIsAssertFailure) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     pp("__assert(__has_builtin(1), m)", env);
     auto msgs = messages();
@@ -205,7 +195,6 @@ TEST_F(HasBuiltinTest, OperandErrorIsAssertFailure) {
 // Like 'defined': recognised when a macro expansion produces it; an operand
 // that comes through a macro parameter was pre-expanded first.
 TEST_F(HasBuiltinTest, MacroProducedOperator) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("y", pp("{#define HB(x) __has_builtin(x)}{#if HB(__assert)}y{#endif}", env));
     EXPECT_TRUE(empty());
@@ -219,11 +208,9 @@ TEST_F(HasBuiltinTest, MacroProducedOperator) {
 // Outside the places where 'defined' works it is an ordinary identifier.
 TEST_F(HasBuiltinTest, PlainTextOutsideConditions) {
     EXPECT_EQ("a __has_builtin(q) b", pp("a __has_builtin(q) b"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasBuiltinTest, SuspendedInMessage) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("a", pp("{#if __error(__has_builtin(x)) 1}a{#endif}", env));
     auto msgs = messages();
@@ -235,7 +222,6 @@ TEST_F(HasBuiltinTest, SuspendedInMessage) {
 // When the operand error is itself PP39, '{#ignore PP39}' also hides the
 // stand-in PP39 of __counter_set, so the counter silently stays unchanged.
 TEST_F(HasBuiltinTest, CounterSetOperandErrorPP39IgnoredIsSilent) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("5", pp("__counter_set(c, 5)__counter_peek(c)", env));
     EXPECT_TRUE(empty());
@@ -255,7 +241,6 @@ TEST_F(HasBuiltinTest, CounterSetOperandErrorPP39IgnoredIsSilent) {
 
 // The operator spans lines; line numbers after it stay correct.
 TEST_F(HasBuiltinTest, MultiLineOperandKeepsLineNumbers) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("\n\ny\n4\n", pp("{#if __has_builtin(\n__LINE__\n)}y{#endif}\n__LINE__\n", env));
     EXPECT_TRUE(empty());
@@ -270,7 +255,6 @@ TEST_F(HasBuiltinTest, MultiLineOperandKeepsLineNumbers) {
 
 // The pattern that motivated the operator: detect a disabled __assert.
 TEST_F(HasBuiltinTest, RungiecGuardPattern) {
-    Issue::ContinueMode guard({});
     Env env = setup({{"__assert", ""}});
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());

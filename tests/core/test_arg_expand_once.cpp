@@ -16,51 +16,43 @@ class ArgExpandOnceTest : public JieppTest {};
 
 TEST_F(ArgExpandOnceTest, T1_SimpleDoubleUse) {
     EXPECT_EQ("0 0", pp("{#define F(a) a a}F(__COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T2_ActualIsObjectMacro) {
     EXPECT_EQ("0 0", pp("{#define F(a) a a}{#define G __COUNTER__}F(G)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T3_NestedFunctionMacroSharesOuterExpansion) {
     EXPECT_EQ("0 0 0 0",
               pp("{#define F(a) a a}{#define G2(b) F(b) F(b)}G2(__COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T4_DeeplyNestedDoublingChain) {
     EXPECT_EQ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
               pp("{#define D(a) a a}D(D(D(D(__COUNTER__))))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T5_StringizeOperandPlusTwoPlainUses) {
     // @a stringizes the RAW (unexpanded) actual; the two plain uses of a
     // share one expansion.
     EXPECT_EQ("'__COUNTER__' 0 0", pp("{#define S(a) @a a a}S(__COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T6_GlueOperandsPlusTwoPlainUses) {
     // a@@x pastes the RAW actual; the two plain uses of a share one
     // expansion.
     EXPECT_EQ("__COUNTER__x 0 0", pp("{#define Q(a) a@@x a a}Q(__COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T7_GlueBothSidesPlusOnePlainUse_Guard) {
     // Guard: both @@ operands use the raw actual (never expanded); only
     // the last, non-glue-adjacent "a" expands -- already correct pre-fix.
     EXPECT_EQ("__COUNTER____COUNTER__ 0", pp("{#define T(a) a@@a a}T(__COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T8_TwoIndependentDoubleUseParameters) {
     EXPECT_EQ("0 1 0 1",
               pp("{#define H(a, b) a b a b}H(__COUNTER__, __COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- T9-T14: variadic parameters, __VA_OPT__, __VA_ARGC__ ----
@@ -68,19 +60,16 @@ TEST_F(ArgExpandOnceTest, T8_TwoIndependentDoubleUseParameters) {
 TEST_F(ArgExpandOnceTest, T9_VariadicDoubleUse) {
     EXPECT_EQ("0, 1 | 0, 1",
               pp("{#define V(...) __VA_ARGS__ | __VA_ARGS__}V(__COUNTER__, __COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T10_VaOptContentSharesPlainUse) {
     EXPECT_EQ("0 | 0",
               pp("{#define W(...) __VA_OPT__(__VA_ARGS__) | __VA_ARGS__}W(__COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T11_StringizedVaOptContentSharesPlainUse) {
     EXPECT_EQ("'0' | 0",
               pp("{#define X(...) @__VA_OPT__(__VA_ARGS__) | __VA_ARGS__}X(__COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T12_SharedVariadicSpellingKeepsR6Spacing_Guard) {
@@ -94,20 +83,17 @@ TEST_F(ArgExpandOnceTest, T12_SharedVariadicSpellingKeepsR6Spacing_Guard) {
     // Same-whitespace input: both consumers agree.
     EXPECT_EQ("'a , b' | a , b",
               pp("{#define X(...) @__VA_OPT__(__VA_ARGS__) | __VA_ARGS__}X(a , b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T13_NamedVariadicDoubleUsePlusArgc) {
     EXPECT_EQ("0, 1 | 2 | 0, 1",
               pp("{#define NV(args...) args | __VA_ARGC__ | args}"
                  "NV(__COUNTER__, __COUNTER__)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T14_RegularParamUsedInVaOptAndPlain) {
     EXPECT_EQ("0 | 0",
               pp("{#define N(a, ...) __VA_OPT__(a) | a}N(__COUNTER__, 1)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- T15-T16: unused / stringize-only / VA_OPT-false parameters never expand ----
@@ -117,20 +103,17 @@ TEST_F(ArgExpandOnceTest, T15_VaOptFalseNeverExpandsItsArgument_Guard) {
     // substitutes a at all, so the malformed P(2,3) argument is never
     // expanded and never diagnosed (clang: lazy).
     EXPECT_EQ("", pp("{#define P(x) x+1}{#define O(a, ...) __VA_OPT__(a)}O(P(2,3))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T16_UnusedAndStringizeOnlyParametersNeverExpand_Guard) {
     EXPECT_EQ("1", pp("{#define P(x) x+1}{#define U(a) 1}U(P(2,3))"));
     EXPECT_TRUE(empty());
     EXPECT_EQ("'P(2,3)'", pp("{#define P(x) x+1}{#define Z(a) @a}Z(P(2,3))"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- T17-T18: a diagnostic raised while expanding an actual fires once ----
 
 TEST_F(ArgExpandOnceTest, T17_DiagnosticFiresOnceForDoubleUseParameter) {
-    Issue::ContinueMode guard({});
     pp("{#define P(x) x+1}{#define F(a) a a}F(P(2,3))");
     auto cs = codes();
     ASSERT_EQ(1u, cs.size());
@@ -138,7 +121,6 @@ TEST_F(ArgExpandOnceTest, T17_DiagnosticFiresOnceForDoubleUseParameter) {
 }
 
 TEST_F(ArgExpandOnceTest, T18_DiagnosticFiresOnceAcrossVaOptAndPlainUse) {
-    Issue::ContinueMode guard({});
     pp("{#define P(x) x+1}"
        "{#define X(...) @__VA_OPT__(__VA_ARGS__) | __VA_ARGS__}X(P(2,3))");
     auto cs = codes();
@@ -150,7 +132,6 @@ TEST_F(ArgExpandOnceTest, T18_DiagnosticFiresOnceAcrossVaOptAndPlainUse) {
 
 TEST_F(ArgExpandOnceTest, T19_SelfReferentialHideSet_Guard) {
     EXPECT_EQ("B B", pp("{#define A(x) x x}{#define B A(B)}B"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T20_ReinvocationAcrossMacroBoundary_Guard) {
@@ -162,17 +143,14 @@ TEST_F(ArgExpandOnceTest, T20_ReinvocationAcrossMacroBoundary_Guard) {
     EXPECT_TRUE(empty());
     EXPECT_EQ("1*g 1*g",
               pp("{#define F(a) a a}{#define f(a) a*g}{#define g(a) f(a)}F(f(1))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T21_DirectiveInArgumentExecutedOnce_Guard) {
     EXPECT_EQ("1 1", pp("{#define F(a) a a}F({#define XX 1}XX)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgExpandOnceTest, T22_BracketedArgumentNotSplitOnComma_Guard) {
     EXPECT_EQ("a[x,y] a[x,y]", pp("{#define F(a) a a}F(a[x,y])"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- T23: line-number fidelity for a double-use parameter ----
@@ -196,7 +174,6 @@ TEST_F(ArgExpandOnceTest, T24_PlacemarkerPathUntouched_Guard) {
     // the glue and the second (empty) "a"; unrelated to this fix (D1/D2
     // never touch the placemarker path) and unchanged from 5382fab.
     EXPECT_EQ("x ", pp("{#define E(a) x@@a a}E()"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- T25: expansion-depth guard semantics unaffected ----
@@ -211,6 +188,7 @@ TEST_F(ArgExpandOnceTest, T25_ExpansionDepthGuardStillThrowsAndRestores_Guard) {
     EXPECT_THROW(
         pp("{#define I(a) (a)}{#define J(a) a a}J(I(I(I(0))))", env),
         Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_EXPANSION_DEPTH_EXCEEDED, code());
     EXPECT_EQ(0, env.expansion_depth());
 }
 
@@ -220,5 +198,4 @@ TEST_F(ArgExpandOnceTest, T25_ExpansionDepthGuardStillThrowsAndRestores_Guard) {
 
 TEST_F(ArgExpandOnceTest, T26_IdenticalRedefinitionStaysSilent_Guard) {
     EXPECT_EQ("", pp("{#define F(a) a a}{#define F(a)  a  a}"));
-    EXPECT_TRUE(empty());
 }

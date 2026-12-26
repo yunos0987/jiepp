@@ -296,7 +296,6 @@ TEST_F(LinenoTest, FmacroLineInBody) {
     // LinenoTest.Fmacro, spot-checked again here alongside (a)/(b)).
     EXPECT_EQ(";a\n\n;3;",
               pp("{#define F(x) x};F(\n  a\n);__LINE__;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, FmacroInvalidPragma) {
@@ -312,16 +311,19 @@ TEST_F(LinenoTest, FmacroInvalidPragma) {
 }
 )",
         "",
-        {"<unknown location>:4.0: error: PP22: Invalid syntax for pragma; '{'"},
+        // Processing goes on after the first PP22; both diagnostics point at
+        // line 4 (the first {my_pragma}): the second is the unclosed '{my_pragma'.
+        {"<unknown location>:4.0: error: PP22: Invalid syntax for pragma; '{'",
+         "<unknown location>:4.0: error: PP22: Invalid syntax for pragma; '{my_pragma'"},
         true,
     };
     SCOPED_TRACE(test_case.name);
-    EXPECT_THROW(pp(test_case.input), Issue::Exception);
+    (void)pp(test_case.input);
     auto actual = messages();
     auto expected = test_case.expected_diags;
     EXPECT_EQ(expected, actual);
     if (test_case.verify_plain_newline_equivalence) {
-        EXPECT_THROW(pp(replace_dollar_newline(test_case.input)), Issue::Exception);
+        (void)pp(replace_dollar_newline(test_case.input));
         auto actual = messages();
         auto expected = test_case.expected_diags;
         EXPECT_EQ(expected, actual);
@@ -379,7 +381,6 @@ TEST_F(LinenoTest, FmacroLineInArgumentIsItsOwnLine) {
     // A pasted __LINE__ is made in the body: the ')' line, 3 and 6.
     EXPECT_EQ("3|6",
               nonblank_lines(pp("{#define C(a,b) a@@b}\nC(__LI,\nNE__)\nC(\n__LI,NE__\n)\n")));
-    EXPECT_TRUE(empty());
 }
 
 // SPEC 12.1: a __LINE__ on a later line of a multi-line directive operand is
@@ -401,7 +402,6 @@ TEST_F(LinenoTest, LineInMultiLineDirectiveOperand) {
     EXPECT_EQ("T", nonblank_lines(pp("{#define B() __LINE__}\n{#if 1 &&\n B(\n ) = 4}T{#endif}\n")));
     // In a message: B() on line 6 is 6, then B() and L on line 7 are 7.
     {
-        Issue::ContinueMode guard({});
         pp("{#define B() __LINE__}\n{#define L __LINE__}\n\n\n\n{#info B()\n B() L}\n");
         EXPECT_EQ(std::vector<std::string>({"<unknown location>:6.0: info: PP93: '6  7 7'"}),
                   messages());
@@ -410,5 +410,4 @@ TEST_F(LinenoTest, LineInMultiLineDirectiveOperand) {
     EXPECT_EQ("(*{attra2b}*)|4", nonblank_lines(pp("{attr a\n __LINE__$\n b}\n__LINE__\n")));
     EXPECT_EQ("(*{attr33}*)",
               nonblank_lines(pp("{#define B() __LINE__}\n{attr B(\n) __LINE__}\n")));
-    EXPECT_TRUE(empty());
 }

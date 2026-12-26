@@ -57,18 +57,15 @@ protected:
 
 TEST_F(PragmaOnceIdentityTest, RootBySamePathStopsSelfInclude) {
     EXPECT_EQ(1u, count(run_root(dir_ / "x.iec"), "X;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaOnceIdentityTest, RootThroughDotDotSpelling) {
     EXPECT_EQ(1u, count(run_root(dir_ / "sub" / ".." / "x.iec"), "X;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaOnceIdentityTest, IncludedThroughDotDotSpelling) {
     write_file(dir_ / "m.iec", "{#include 'h.iec'}\n{#include 'sub/../h.iec'}\n{#include './h.iec'}\n");
     EXPECT_EQ(1u, count(pp_file(dir_ / "m.iec"), "H;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaOnceIdentityTest, RootThroughHardLink) {
@@ -77,7 +74,6 @@ TEST_F(PragmaOnceIdentityTest, RootThroughHardLink) {
     if (ec)
         GTEST_SKIP() << "hard links are not available: " << ec.message();
     EXPECT_EQ(1u, count(run_root(dir_ / "link.iec"), "X;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaOnceIdentityTest, IncludedThroughHardLink) {
@@ -87,7 +83,6 @@ TEST_F(PragmaOnceIdentityTest, IncludedThroughHardLink) {
         GTEST_SKIP() << "hard links are not available: " << ec.message();
     write_file(dir_ / "m.iec", "{#include 'h.iec'}\n{#include 'hlink.iec'}\n");
     EXPECT_EQ(1u, count(pp_file(dir_ / "m.iec"), "H;"));
-    EXPECT_TRUE(empty());
 }
 
 #ifdef _WIN32
@@ -95,7 +90,6 @@ TEST_F(PragmaOnceIdentityTest, IncludedThroughHardLink) {
 TEST_F(PragmaOnceIdentityTest, RootWithDifferentLetterCase) {
     // NTFS is case-insensitive: X.IEC and x.iec are one file.
     EXPECT_EQ(1u, count(run_root(dir_ / "X.IEC"), "X;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaOnceIdentityTest, RootThroughShortName) {
@@ -112,7 +106,6 @@ TEST_F(PragmaOnceIdentityTest, RootThroughShortName) {
     if (a == b)
         GTEST_SKIP() << "8.3 names are disabled on this volume";
     EXPECT_EQ(1u, count(run_root(shortp), "X;"));
-    EXPECT_TRUE(empty());
 }
 
 #else
@@ -123,7 +116,6 @@ TEST_F(PragmaOnceIdentityTest, RootThroughSymlink) {
     if (ec)
         GTEST_SKIP() << "symlinks are not available: " << ec.message();
     EXPECT_EQ(1u, count(run_root(dir_ / "sym.iec"), "X;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaOnceIdentityTest, IncludedThroughSymlink) {
@@ -133,7 +125,6 @@ TEST_F(PragmaOnceIdentityTest, IncludedThroughSymlink) {
         GTEST_SKIP() << "symlinks are not available: " << ec.message();
     write_file(dir_ / "m.iec", "{#include 'h.iec'}\n{#include 'hsym.iec'}\n");
     EXPECT_EQ(1u, count(pp_file(dir_ / "m.iec"), "H;"));
-    EXPECT_TRUE(empty());
 }
 
 #endif

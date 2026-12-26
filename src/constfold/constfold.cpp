@@ -56,8 +56,9 @@ cf::EvalResult evaluate(const std::string& expr) {
     cf::EvalResult r;
     cf_failure_code = Issue::Code::SUCCESS;
     cf_zero_divisor = false;
-    // A parse aborted by an exception (PP50, a throwing diagnostic) never
-    // runs the action that lowers the depth; start every evaluation at 0.
+    // A parse aborted by an exception (CfTypeError after PP50, or an
+    // Issue::Exception of an abort-set code) never runs the action that
+    // lowers the depth; start every evaluation at 0.
     cf_unevaluated_depth = 0;
     bool all_ws = true;
     for (char ch : expr) {

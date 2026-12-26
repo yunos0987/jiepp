@@ -121,7 +121,7 @@ endif()
 find_package(FLEX REQUIRED)
 find_package(BISON REQUIRED)
 
-# ---- Python3 (for the perf test harness under bench/) ----
+# ---- Python3 (for the perf test harness under bench/ and doc_codes_check) ----
 find_package(Python3 COMPONENTS Interpreter QUIET)
 
 BISON_TARGET(CfParser
@@ -269,10 +269,25 @@ if(GTest_FOUND OR TARGET GTest::gtest)
             set_tests_properties(perftest_smoke PROPERTIES LABELS "perf")
         endif()
     endif()
+
+    # Checks that every top-level *.md points at diagnostics by a PPnn that
+    # issue_codes.def defines (and never by the bare internal name), and that
+    # every .def entry has a description. It reads only the source tree, so
+    # it does not depend on jiepp_test or the build type.
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME doc_codes_check
+            COMMAND ${Python3_EXECUTABLE}
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_doc_codes.py"
+                --root "${CMAKE_CURRENT_SOURCE_DIR}"
+        )
+        set_tests_properties(doc_codes_check PROPERTIES LABELS "docs")
+    else()
+        message(WARNING "Python 3 not found: doc_codes_check (issue codes in the *.md files vs. issue_codes.def) is not registered.")
+    endif()
 else()
     # find_package(GTest ... QUIET) above: say why there are no tests instead
     # of leaving ctest to report "No tests were found".
-    message(WARNING "GoogleTest not found: jiepp_test and all tests (including perftest_smoke) are disabled. Configure with a preset so vcpkg provides it.")
+    message(WARNING "GoogleTest not found: jiepp_test and all tests (including perftest_smoke and doc_codes_check) are disabled. Configure with a preset so vcpkg provides it.")
 endif()
 
 # ---- Benchmark (perf tests ported from jiecc, see bench/) ----

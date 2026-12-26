@@ -41,28 +41,24 @@ TEST_F(HasIncludeTest, ExistingQuoted) {
     auto r = pp_hi("{#if __has_include(\"existing.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, NonExistingQuoted) {
     auto r = pp_hi("{#if __has_include(\"nonexistent.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, ExistingAngle) {
     auto r = pp_hi("{#if __has_include(<existing.iec>)}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, NonExistingAngle) {
     auto r = pp_hi("{#if __has_include(<nonexistent.iec>)}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Combination with other operators ----
@@ -72,14 +68,12 @@ TEST_F(HasIncludeTest, WithAnd) {
         "{#define FLAG 1}"
         "{#if __has_include(\"existing.iec\") \\and\\ defined(FLAG)}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, WithNot) {
     auto r = pp_hi(
         "{#if \\not\\ __has_include(\"existing.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- elif ----
@@ -92,7 +86,6 @@ TEST_F(HasIncludeTest, InElif) {
     EXPECT_NE(std::string::npos, r.find("B"));
     EXPECT_EQ(std::string::npos, r.find("A"));
     EXPECT_EQ(std::string::npos, r.find("C"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Whitespace tolerance ----
@@ -100,7 +93,6 @@ TEST_F(HasIncludeTest, InElif) {
 TEST_F(HasIncludeTest, WhitespaceInside) {
     auto r = pp_hi("{#if __has_include( \"existing.iec\" )}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Multiple occurrences in one expression ----
@@ -109,7 +101,6 @@ TEST_F(HasIncludeTest, Multiple) {
     auto r = pp_hi(
         "{#if __has_include(\"existing.iec\") \\and\\ __has_include(\"existing.iec\")}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- IEC single-quote form ----
@@ -118,14 +109,12 @@ TEST_F(HasIncludeTest, ExistingSingleQuote) {
     auto r = pp_hi("{#if __has_include('existing.iec')}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(HasIncludeTest, NonExistingSingleQuote) {
     auto r = pp_hi("{#if __has_include('nonexistent.iec')}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Word-boundary requirement ----
@@ -139,7 +128,6 @@ TEST_F(HasIncludeTest, KeywordRequiresLeftWordBoundary) {
         "{#if weird__has_include('foo') = 99}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Directory target ----
@@ -152,7 +140,6 @@ TEST_F(HasIncludeTest, DirectoryIsNotAFile) {
     auto r = pp_hi("{#if __has_include('existing_dir')}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("NO"));
     EXPECT_EQ(std::string::npos, r.find("YES"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- R4 follow-up Q5: __has_include counts as defined (not in sandbox) ----
@@ -186,7 +173,6 @@ TEST_F(HasIncludeTest, CountsAsDefinedForIfdefIfndefAndDefined) {
 TEST_F(HasIncludeTest, IfdefGuardsActualUse) {
     auto r = pp_hi("{#ifdef __has_include}{#if __has_include('existing.iec')}Y{#endif}{#endif}");
     EXPECT_NE(std::string::npos, r.find("Y"));
-    EXPECT_TRUE(empty());
 }
 
 // H3
@@ -207,7 +193,6 @@ TEST_F(HasIncludeTest, StaysDefinedAfterUndef) {
 // {#if} (before macro expansion): a missing file fires, an existing one is
 // silent.
 TEST_F(HasIncludeTest, HasIncludeInsideAssert) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ(";", pp_hi("__assert(__has_include(\"existing.iec\"), present);"));
     EXPECT_EQ(";", pp_hi("__assert(__has_include(<existing.iec>) \\and\\ 1, present);"));
     EXPECT_TRUE(empty());
@@ -221,7 +206,6 @@ TEST_F(HasIncludeTest, HasIncludeInsideAssert) {
 // condition as the text of the malformed call, unexpanded: the PP52 text
 // shows M, not its value, and the nested call is not read on its own.
 TEST_F(HasIncludeTest, MacroOperandWithoutCloseParenConsumesTheRest) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("n", pp_hi("{#define M 'existing.iec'}{#if __has_include(M __has_include(M 1}y{#else}n{#endif}"));
     auto ms = messages();
     ASSERT_EQ(1u, ms.size());
@@ -297,7 +281,6 @@ struct HiPin {
 
 TEST_F(HasIncludeTest, TokenPathResolutionEdgeCases) {
     std::ofstream(tmp_dir_ / "it's.iec") << "ITS;\n";
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out;
         try {
@@ -427,7 +410,6 @@ TEST_F(HasIncludeTest, TokenPathResolutionEdgeCases) {
 }
 
 TEST_F(HasIncludeTest, TextPathAngleEdgeCases) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -483,7 +465,6 @@ std::string hi_nested_invalid(int depth, char first = 'a') {
 } // namespace
 
 TEST_F(HasIncludeTest, NestedInvalidEscapeReportedOnce) {
-    Issue::ContinueMode guard({});
     const std::string nest5 = hi_nested_invalid(5);
     // Expression context (__assert, __counter_set) and {#if} context.
     pp_hi("__assert(" + nest5 + ", m);");
@@ -495,7 +476,6 @@ TEST_F(HasIncludeTest, NestedInvalidEscapeReportedOnce) {
 }
 
 TEST_F(HasIncludeTest, InvalidEscapeSiblingsAndDuplicateTextEachReported) {
-    Issue::ContinueMode guard({});
     // The same literal text at two positions: two reports.
     const std::string flat = "__has_include('s$q') + __has_include('s$q')";
     pp_hi("__assert(" + flat + ", m);");
@@ -517,7 +497,6 @@ TEST_F(HasIncludeTest, InvalidEscapeSiblingsAndDuplicateTextEachReported) {
 // Operation count, not time: with n nested literals the number of reports
 // is n (it was n(n+1)/2). A timing limit would be flaky under load.
 TEST_F(HasIncludeTest, DeepNestedInvalidEscapeCountScalesLinearly) {
-    Issue::ContinueMode guard({});
     constexpr int kDepth = 2000;
     std::string open, close;
     for (int i = 0; i < kDepth; ++i) {
@@ -549,7 +528,6 @@ const char* const HI_PP91_BRACKETS =
 } // namespace
 
 TEST_F(HasIncludeTest, NestedBuiltinMessageKeepsHasIncludeText) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -566,7 +544,6 @@ TEST_F(HasIncludeTest, NestedBuiltinMessageKeepsHasIncludeText) {
 }
 
 TEST_F(HasIncludeTest, NestedCounterNameIsNotRewritten) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -588,7 +565,6 @@ TEST_F(HasIncludeTest, NestedCounterNameIsNotRewritten) {
 // guard: the expression of a nested call is evaluated by that call, which
 // resolves its own __has_include.
 TEST_F(HasIncludeTest, NestedBuiltinExpressionStillResolves) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -605,7 +581,6 @@ TEST_F(HasIncludeTest, NestedBuiltinExpressionStillResolves) {
 // guard: calls that are not one of the five built-ins, or that no longer are,
 // keep their arguments in the expression, where __has_include is resolved.
 TEST_F(HasIncludeTest, NestedNonBuiltinCallsStillResolve) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -632,7 +607,6 @@ TEST_F(HasIncludeTest, NestedNonBuiltinCallsStillResolve) {
 // A call whose ')' is missing extends to the end of the operand; nothing in
 // it is resolved by the outer expression, and the call reports PP34 itself.
 TEST_F(HasIncludeTest, UnclosedNestedBuiltinCall) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -653,7 +627,6 @@ TEST_F(HasIncludeTest, UnclosedNestedBuiltinCall) {
 // resolves (guard); when it does not, the scan goes on at the next token and
 // skips the nested call, whose message then keeps its text.
 TEST_F(HasIncludeTest, BuiltinInsideHasIncludeCall) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -678,7 +651,6 @@ TEST_F(HasIncludeTest, BuiltinInsideHasIncludeCall) {
 // made by a macro takes the name after it, and the operator in the
 // parenthesized expression that follows is resolved.
 TEST_F(HasIncludeTest, MacroProducedBuiltinCallFollowsTheExpansion) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -693,7 +665,6 @@ TEST_F(HasIncludeTest, MacroProducedBuiltinCallFollowsTheExpansion) {
 // nested built-in call is not an expression, so a __has_include in it keeps
 // its text.
 TEST_F(HasIncludeTest, IfConditionNestedBuiltinMessageKeepsItsText) {
-    Issue::ContinueMode guard({});
     auto run = [this](const std::string& src) {
         std::string out = pp_hi(src);
         return hi_result(out, messages());
@@ -779,7 +750,6 @@ TEST_F(HasIncludeTest, NestedMalformedCalls_TimingGuard) {
         {"nest_angle", 16000, "__has_include(<a> q ", ")"},
         {"nest_angle_tail", 4000, "__has_include(<a ", "> q)"},
     };
-    Issue::ContinueMode guard({});
     for (const auto& s : shapes) {
         const std::string src =
             "__assert(" + hi_repeat(s.open, s.n) + "1" + hi_repeat(s.close, s.n) + ", m);";
@@ -803,7 +773,6 @@ TEST_F(HasIncludeTest, MacroOperandWithoutCloseParen_TimingGuard) {
     constexpr int kN = 20000;
     const std::string src =
         "{#define M 'existing.iec'}{#if " + hi_repeat("__has_include(M ", kN) + "1}y{#else}n{#endif}";
-    Issue::ContinueMode guard({});
     auto t0 = std::chrono::steady_clock::now();
     std::string out = pp_hi(src);
     double secs = hi_seconds(t0);
@@ -824,7 +793,6 @@ TEST_F(HasIncludeTest, TextPathAngleOperands_TimingGuard) {
         {"if_angle_tail", "{#if " + hi_repeat("__has_include(<a ", 128000) + "1" +
                               hi_repeat("> q)", 128000) + "}y{#else}n{#endif}"},
     };
-    Issue::ContinueMode guard({});
     for (const auto& [name, src] : cases) {
         auto t0 = std::chrono::steady_clock::now();
         std::string out = pp_hi(src);
@@ -853,7 +821,6 @@ TEST_F(HasIncludeTest, MacroMadeAngledPathHasNoEdgeSpaces) {
     EXPECT_NE(std::string::npos, pp_hi(defs + "{#include INC3}").find("one_two"));
     EXPECT_NE(std::string::npos, pp_hi(defs + "{#sinclude INC4}").find("ab_file"));
     EXPECT_EQ("YES", pp_hi(defs + "{#if __has_include(INC3) && __has_include(INC4)}YES{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 #endif  // !JIEPP_SANDBOX

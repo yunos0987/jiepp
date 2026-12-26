@@ -19,7 +19,6 @@ TEST_F(PragmaStyleTest, Annotated) {
         "(*{#:1}*)\n"
         "program (*{id Main}*) end\n";
     EXPECT_EQ(expected, pp(input));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaStyleTest, Standard) {
@@ -35,7 +34,6 @@ TEST_F(PragmaStyleTest, Standard) {
         "{#:1}\n"
         "program {id Main} end\n";
     EXPECT_EQ(expected, pp(input));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaStyleTest, UnknownValue) {
@@ -86,7 +84,6 @@ TEST_F(PragmaStyleTest, TrailingCommentAccepted) {
         "{#:1}\n"
         "program {id Main} end\n";
     EXPECT_EQ(expected, pp(input));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(PragmaStyleTest, TrailingGarbageRejected) {
@@ -149,6 +146,5 @@ TEST_F(PragmaStyleTest, Switch) {
         "(*{#:4}*)\n"
         "program (*{id Main3}*) end\n";
     EXPECT_EQ(expected, pp(input));
-    EXPECT_TRUE(empty());
 }
 

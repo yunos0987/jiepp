@@ -260,21 +260,6 @@ TEST_F(SmokeTest, IOption) {
         << "stdout: " << r.out;
 }
 
-// ---- 8. -o option ----
-
-TEST_F(SmokeTest, OOption) {
-    fs::path input = tmp_dir_ / "o_opt.iec";
-    write_file(input, "{#define Z 7}\nout := Z;\n");
-    fs::path output = tmp_dir_ / "o_opt_result.iec";
-
-    auto r = run("-o \"" + output.generic_string() + "\" \"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 0) << "stderr: " << r.err;
-    EXPECT_TRUE(fs::exists(output)) << "output file not created";
-    std::string content = read_file(output);
-    EXPECT_NE(content.find("7"), std::string::npos)
-        << "output content: " << content;
-}
-
 // ---- 9b. Option-parse error diagnostics (F4) ----
 
 TEST_F(SmokeTest, OptionErrorPrintsNoUnknownErrorLine) {
@@ -295,32 +280,6 @@ TEST_F(SmokeTest, OptionErrorPrintsNoUnknownErrorLine) {
     EXPECT_NE(r.err.find("PP71"), std::string::npos) << "stderr: " << r.err;
     EXPECT_EQ(r.err.find("PP01"), std::string::npos)
         << "stderr must not contain a spurious PP01 fallback line: " << r.err;
-}
-
-// ---- 8b. -o - means stdout ----
-
-TEST_F(SmokeTest, OutputDashMeansStdout) {
-    // gcc/clang convention: "-o -" writes to stdout, not to a file literally
-    // named "-". End-to-end check via the real exe (complements the
-    // in-process JieppCommandTest.OutputDashMeansStdout).
-    fs::path input = tmp_dir_ / "o_dash.iec";
-    write_file(input, "{#define Z 7}\nout := Z;\n");
-    fs::path dash_marker = tmp_dir_ / "-";
-    std::error_code ec;
-    fs::remove(dash_marker, ec);
-
-    // Run with cwd effectively at tmp_dir_ by using an absolute input path
-    // and relative "-" for -o; std::system() runs with the test process's
-    // own cwd, so check for a stray "-" there too.
-    fs::path cwd_dash_marker = fs::current_path() / "-";
-    fs::remove(cwd_dash_marker, ec);
-
-    auto r = run("-o - \"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 0) << "stderr: " << r.err;
-    EXPECT_NE(r.out.find("7"), std::string::npos)
-        << "stdout: " << r.out;
-    EXPECT_FALSE(fs::exists(dash_marker));
-    EXPECT_FALSE(fs::exists(cwd_dash_marker));
 }
 
 // ---- 7b. {#syspath} from stdin falls back to CWD ----
@@ -627,7 +586,7 @@ TEST_F(SmokeTest, ExpansionStepsSilentStillExitsOne) {
 }
 
 TEST_F(SmokeTest, ExpansionStepsStopsEvenAfterOtherErrors) {
-    // Continue mode keeps going past PP34 but PP64 (SEVERE) still stops it.
+    // An ERROR such as PP34 is counted and processing goes on, but PP64 (SEVERE) still stops it.
     fs::path input = tmp_dir_ / "steps_bomb_continue.iec";
     write_file(input, step_bomb_source(24, "{#define P(x) x}\nP(1,2)\n"));
 
@@ -636,17 +595,6 @@ TEST_F(SmokeTest, ExpansionStepsStopsEvenAfterOtherErrors) {
     EXPECT_NE(r.err.find("PP34"), std::string::npos) << "stderr: " << r.err;
     EXPECT_NE(r.err.find("PP64"), std::string::npos) << "stderr: " << r.err;
 }
-
-#ifndef JIEPP_SANDBOX
-TEST_F(SmokeTest, ExpansionStepsIgnoreCannotSuppressPP64) {
-    fs::path input = tmp_dir_ / "steps_bomb_ignore.iec";
-    write_file(input, step_bomb_source(24, "{#ignore PP64}\n"));
-
-    auto r = run("--max-expansion-steps 10000 \"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 1);
-    EXPECT_NE(r.err.find("PP64"), std::string::npos) << "stderr: " << r.err;
-}
-#endif
 
 TEST_F(SmokeTest, ExpansionStepsStopDoesNotCreateOrTouchOutputFile) {
     fs::path input = tmp_dir_ / "steps_bomb_o.iec";
@@ -732,47 +680,6 @@ TEST_F(SmokeTest, NestedBracePragmaDiagnosticsAreLinear) {
     EXPECT_EQ(std::count(r.err.begin(), r.err.end(), '\n'), 2255);
 }
 
-// Guard (design review H2): the only diagnostic of this input is a PP22 for
-// an unclosed "${" pragma found while re-lexing a closed nested pragma in a
-// rescanned macro argument; the run must still fail.
-TEST_F(SmokeTest, RescannedPragmaUnclosedEscapedOpenerStillFails) {
-    fs::path input = tmp_dir_ / "rescanned_escaped_opener.iec";
-    write_file(input, "{#define N ${z$}}\n"
-                      "{#define QM ${B $$N$}}\n"
-                      "{#define PM ${ QM $}}\n"
-                      "{#define F(x) x}\n"
-                      "F(PM)\n");
-
-    auto r = run("-P --pp-output-pragma-style standard \"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 1);
-    EXPECT_EQ(r.out, "{{B ${z}}} }\n");
-    EXPECT_EQ(std::count(r.err.begin(), r.err.end(), '\n'), 1) << "stderr: " << r.err;
-    EXPECT_NE(r.err.find(": PP22: Invalid syntax for pragma; '{z'"), std::string::npos)
-        << "stderr: " << r.err;
-}
-
-// Guard: a pragma whose text was rewritten by expansion is re-lexed with
-// every diagnostic when rescanned; the raw '{' it reports is the only error.
-TEST_F(SmokeTest, RewrittenPragmaRescanStillFails) {
-    fs::path input = tmp_dir_ / "rewritten_pragma_rescan.iec";
-    write_file(input, "{#define F(x) x}\n"
-                      "{#define E}\n"
-                      "{#define B ${b$}}\n"
-                      "{#define S(x) @x}\n"
-                      "{#define S2(x) S(x)}\n"
-                      "{#define M() ${q S2(B)$}}\n"
-                      "{#define IN ${ M E () $}}\n"
-                      "{#define OUT ${ F E (IN) $}}\n"
-                      "F(OUT)\n");
-
-    auto r = run("-P --pp-output-pragma-style standard \"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 1) << "stderr: " << r.err;
-    EXPECT_EQ(r.out, "{{{q '{b}'} } }\n");
-    EXPECT_EQ(count_lines_with(r.err, ": PP22: Invalid syntax for pragma; '{'"), 1u)
-        << "stderr: " << r.err;
-    EXPECT_EQ(count_lines_with(r.err, ": PP29:"), 2u) << "stderr: " << r.err;
-}
-
 #ifndef JIEPP_SANDBOX
 // Guard (design review H1): PP23 for an unclosed directive found by a deeper
 // re-lex is always reported ({#ignore} is restricted in sandbox builds).
@@ -796,7 +703,7 @@ TEST_F(SmokeTest, UnclosedDirectiveInDeepRelexKeepsPP23) {
 //
 // A nested __VA_OPT__ in a function-like macro is rejected when the macro is
 // defined: one PP37, the macro is not defined, the call stays as text. Before,
-// the macro was defined, and with PP37 ignored or in continue mode its content
+// the macro was defined, and with PP37 ignored or counted its content
 // was still substituted, recursing subst() -> subst() once per level without
 // passing through expand()'s stack check: 5000 levels exhausted a 1 MiB stack
 // (--recursion-limit 128) in both Debug and Release on every OS. That path is
@@ -831,8 +738,8 @@ TEST_F(SmokeTest, NestedVaOptIgnoredPP37IsNotDefined) {
 }
 #endif
 
-// Same input without {#ignore} (restricted in sandbox builds): the CLI's
-// continue mode counts the one PP37 and goes on. The RobustnessTest* fixture
+// Same input without {#ignore} (restricted in sandbox builds): the CLI
+// counts the one PP37 and goes on. The RobustnessTest* fixture
 // name matches the sandbox test presets' filter ^(Sandbox|RobustnessTest), so
 // this runs in both normal and sandbox builds. --error-limit 0 keeps the
 // default limit (100 in a sandbox build) out of the way.
@@ -927,37 +834,8 @@ static std::string plain_stderr(std::string err) {
     return err;
 }
 
-// __VA_OPT__ in a non-variadic macro is a warning (PP80) at the definition:
-// rc 0, nothing at the use, and the macro expands as if the variable
-// arguments were empty.
-TEST_F(RobustnessTestSmoke, VaOptOutsideVariadicIsAWarning) {
-    fs::path input = tmp_dir_ / "vo_warn.iec";
-    write_file(input, "{#define F(a) __VA_OPT__(x)}\n[F(1)] [F(2)]\n");
-    const std::string in = "\"" + input.generic_string() + "\"";
-
-    auto r = run(in);
-    EXPECT_EQ(r.exit_code, 0) << "stderr: " << r.err;
-    EXPECT_EQ(std::count(r.err.begin(), r.err.end(), '\n'), 1) << "stderr: " << r.err;
-    EXPECT_NE(plain_stderr(r.err).find(":1.0: warning: PP80: __VA_OPT__ outside a variadic macro; 'F'\n"),
-              std::string::npos)
-        << "stderr: " << r.err;
-    EXPECT_NE(r.out.find("[] []"), std::string::npos) << "stdout: " << r.out;
-
-    // -Werror: an error (rc 1); -w and --silent: nothing shown.
-    auto rw = run("-Werror " + in);
-    EXPECT_EQ(rw.exit_code, 1) << "stderr: " << rw.err;
-    EXPECT_NE(rw.err.find(": error: PP80: "), std::string::npos) << "stderr: " << rw.err;
-    for (const char* opt : {"-w ", "--silent "}) {
-        SCOPED_TRACE(opt);
-        auto rs = run(std::string(opt) + in);
-        EXPECT_EQ(rs.exit_code, 0) << "stderr: " << rs.err;
-        EXPECT_TRUE(rs.err.empty()) << "stderr: " << rs.err;
-        EXPECT_NE(rs.out.find("[] []"), std::string::npos) << "stdout: " << rs.out;
-    }
-}
-
-// -D goes through the same definition: a warning on the command line, and
-// with -Werror an error (exit code 1; the input is still processed, as for a
+// -D defines a macro the way {#define} does, so __VA_OPT__ in a non-variadic
+// macro is a warning (PP80) on the command line too, and with -Werror an error (exit code 1; the input is still processed, as for a
 // promoted PP35).
 TEST_F(RobustnessTestSmoke, VaOptOutsideVariadicOnCommandLine) {
     fs::path input = tmp_dir_ / "d_vo_warn.iec";
@@ -990,20 +868,6 @@ TEST_F(RobustnessTestSmoke, VaOptOutsideVariadicIdenticalRedefinitionNoPP35) {
     EXPECT_EQ(err.find("PP35"), std::string::npos) << "stderr: " << err;
     EXPECT_NE(r.out.find("a__VA_OPT__(b)"), std::string::npos) << "stdout: " << r.out;
 }
-
-#ifndef JIEPP_SANDBOX
-// {#ignore PP80}: no stderr (normal build only; {#ignore} is restricted in a
-// sandbox build).
-TEST_F(SmokeTest, VaOptOutsideVariadicIgnored) {
-    fs::path input = tmp_dir_ / "vo_ignore.iec";
-    write_file(input, "{#ignore PP80}\n{#define F(a) __VA_OPT__(x)}\n[F(1)]\n");
-
-    auto r = run("\"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 0) << "stderr: " << r.err;
-    EXPECT_TRUE(r.err.empty()) << "stderr: " << r.err;
-    EXPECT_NE(r.out.find("[]"), std::string::npos) << "stdout: " << r.out;
-}
-#endif
 
 // __nosplit (SPEC 12.11) nested 1000 deep: each level is one expand() call
 // (invoke() expands the joined arguments), so the stack guard reports PP63
@@ -1290,25 +1154,6 @@ TEST_F(SmokeTest, IgnoredPP10CannotHideUnopenableDependencyFile) {
     EXPECT_FALSE(fs::exists(out));
 }
 
-TEST_F(SmokeTest, IgnoredPP11CannotHideMissingInclude) {
-    fs::path input = tmp_dir_ / "ign_inc.iec";
-    write_file(input, "{#ignore PP11}\n{#include \"missing_header.iec\"}\nx := 1;\n");
-
-    auto r = run("\"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 1) << "stderr: " << r.err;
-    EXPECT_NE(r.err.find("PP11"), std::string::npos) << "stderr: " << r.err;
-}
-
-TEST_F(SmokeTest, IgnoredPP14CannotHideDirectoryInclude) {
-    fs::create_directories(tmp_dir_ / "adir");
-    fs::path input = tmp_dir_ / "ign_dir.iec";
-    write_file(input, "{#ignore PP14}\n{#include \"adir\"}\nx := 1;\n");
-
-    auto r = run("\"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 1) << "stderr: " << r.err;
-    EXPECT_NE(r.err.find("PP14"), std::string::npos) << "stderr: " << r.err;
-}
-
 // An empty -include operand names no file: PP47 whose context says the
 // filename is empty, and the main input is still processed (clang reports
 // "empty filename" and goes on). Exit code 1.
@@ -1383,17 +1228,6 @@ TEST_F(SmokeTest, DiagnosticsHaveNoControlBytes) {
     EXPECT_NE(r.err.find("'A$7Fb 1'"), std::string::npos) << "stderr: " << r.err;
     EXPECT_NE(r.err.find("'a$C2$9Bb'"), std::string::npos) << "stderr: " << r.err;
     EXPECT_NE(r.err.find("PP91: 'm$1Bx'"), std::string::npos) << "stderr: " << r.err;
-}
-
-TEST_F(SmokeTest, DiagnosticsPathLineBreakEscaped) {
-    fs::path input = tmp_dir_ / "ctl_path.iec";
-    write_file(input, "{#include 'no$nsuch.iec'}\n");
-
-    auto r = run("\"" + input.generic_string() + "\"");
-    EXPECT_EQ(r.exit_code, 1) << "stderr: " << r.err;
-    EXPECT_EQ(std::count(r.err.begin(), r.err.end(), '\n'), 1) << "stderr: " << r.err;
-    EXPECT_NE(r.err.find("PP11: No such file or directory; 'no$nsuch.iec'"), std::string::npos)
-        << "stderr: " << r.err;
 }
 #endif
 

@@ -1,4 +1,16 @@
-// JIEPP_ISSUE_CODE(enum_name, id, severity, message_str)
+// JIEPP_ISSUE_CODE(enum_name, id, severity, message_str, description)
+//
+// One line per code. Fields:
+//   enum_name    Issue::Code enumerator (the public API name).
+//   id           The number shown to users: code PPnn has id nn ("PP" + 2 digits).
+//   severity     Issue::Severity enumerator: SEVERE, ERROR, WARNING or INFO.
+//   message_str  The diagnostic message text (compiled into the binary).
+//   description  What the code means, in Japanese, for the documentation only.
+//                SPECIFICATION.md section 16 points readers here instead of
+//                keeping its own table. Every expansion of this macro ignores
+//                it, so it never reaches the binary. It must not be empty
+//                (tools/check_doc_codes.py checks this).
+// A retired number is kept as a "// NN: retired ..." comment and never reused.
 //
 // ID ranges (2-digit, PP prefix):
 //   01-09  System/Fatal
@@ -12,91 +24,91 @@
 //   80-89  Macro and macro pragmas (continued; 30-39 is full)
 //   90-99  Message passthrough
 
-JIEPP_ISSUE_CODE(SUCCESS,                      0, INFO,    "Operation completed successfully")
+JIEPP_ISSUE_CODE(SUCCESS,                      0, INFO,    "Operation completed successfully", "失敗なし。内部で「失敗していない」ことを表す値で、診断としては出さない")
 
 // --- System/Fatal (01-09) ---
-JIEPP_ISSUE_CODE(FATAL,                        1, SEVERE,  "A fatal error occurred.")
-JIEPP_ISSUE_CODE(OPERATION_NOT_ALLOWED,        2, SEVERE,  "Operation not allowed")
+JIEPP_ISSUE_CODE(FATAL,                        1, SEVERE,  "A fatal error occurred.", "内部致命的エラー")
+JIEPP_ISSUE_CODE(OPERATION_NOT_ALLOWED,        2, SEVERE,  "Operation not allowed", "禁止された操作（マクロ引数の中の制御・出力ディレクティブなど。`defined` の `{#define}`・`{#undef}` は `PP30`）")
 // 03: retired (was RECURSION_LIMIT_EXCEEDED, never raised). Do not reuse this number.
-JIEPP_ISSUE_CODE(PARAMETER_VALUE_OVERFLOW,     4, SEVERE,  "Parameter value exceeds maximum (2^24)")
+JIEPP_ISSUE_CODE(PARAMETER_VALUE_OVERFLOW,     4, SEVERE,  "Parameter value exceeds maximum (2^24)", "パラメータ値が上限（2^24）を超過（深度系の制限値のディレクティブ形式（`{#max_include_depth}` 等）とライブラリの `Env` の設定が対象。コマンドラインのオプションでは `PP71`。`--max-expansion-steps` は仕事量の個数なので対象外）")
 
 // --- File/IO (10-19) ---
-JIEPP_ISSUE_CODE(FILE_ERROR,                  10, ERROR,   "An error occurred with the file")
-JIEPP_ISSUE_CODE(FILE_NOT_FOUND,              11, ERROR,   "No such file or directory")
-JIEPP_ISSUE_CODE(MAX_INCLUDE_DEPTH_EXCEEDED,  12, ERROR,   "Maximum include depth exceeded")
-JIEPP_ISSUE_CODE(INVALID_COMMAND,             13, ERROR,   "Invalid command")
-JIEPP_ISSUE_CODE(INCLUDE_TARGET_IS_DIRECTORY, 14, ERROR,   "Include target is a directory")
+JIEPP_ISSUE_CODE(FILE_ERROR,                  10, ERROR,   "An error occurred with the file", "ファイル操作エラー（開けない、または読み取り・書き込み・クローズの失敗。標準入力の読み取りと標準出力への書き込みの失敗を含む）")
+JIEPP_ISSUE_CODE(FILE_NOT_FOUND,              11, ERROR,   "No such file or directory", "ファイルが見つからない")
+JIEPP_ISSUE_CODE(MAX_INCLUDE_DEPTH_EXCEEDED,  12, ERROR,   "Maximum include depth exceeded", "インクルード深度上限超過")
+JIEPP_ISSUE_CODE(INVALID_COMMAND,             13, ERROR,   "Invalid command", "無効なコマンド")
+JIEPP_ISSUE_CODE(INCLUDE_TARGET_IS_DIRECTORY, 14, ERROR,   "Include target is a directory", "インクルード対象がディレクトリ")
 
 // --- Lexical/Syntax (20-29) ---
-JIEPP_ISSUE_CODE(UNCLOSED_COMMENT,            20, ERROR,   "Unclosed comment")
-JIEPP_ISSUE_CODE(INVALID_ESCAPE_SEQUENCE,     21, ERROR,   "Invalid escape sequence")
-JIEPP_ISSUE_CODE(INVALID_PRAGMA_SYNTAX,       22, ERROR,   "Invalid syntax for pragma")
-JIEPP_ISSUE_CODE(INVALID_PP_SYNTAX,           23, ERROR,   "Invalid preprocessor syntax")
-JIEPP_ISSUE_CODE(UNTERMINATED_CONDITIONAL,    24, ERROR,   "Unterminated conditional directive")
-JIEPP_ISSUE_CODE(ELIF_ERROR,                  25, ERROR,   "Unexpected elif directive")
-JIEPP_ISSUE_CODE(ELSE_ERROR,                  26, ERROR,   "Unexpected else directive")
-JIEPP_ISSUE_CODE(ENDIF_ERROR,                 27, ERROR,   "Unexpected endif directive")
-JIEPP_ISSUE_CODE(WHITESPACE_BEFORE_DIRECTIVE, 28, WARNING, "Whitespace between '{' and '#'; treated as an ordinary pragma")
-JIEPP_ISSUE_CODE(UNTERMINATED_STRING_LITERAL, 29, WARNING, "Missing terminating quote character")
+JIEPP_ISSUE_CODE(UNCLOSED_COMMENT,            20, ERROR,   "Unclosed comment", "コメントが閉じられていない")
+JIEPP_ISSUE_CODE(INVALID_ESCAPE_SEQUENCE,     21, ERROR,   "Invalid escape sequence", "不正なエスケープシーケンス")
+JIEPP_ISSUE_CODE(INVALID_PRAGMA_SYNTAX,       22, ERROR,   "Invalid syntax for pragma", "プラグマの構文エラー（§2「通常のプラグマの正規化」。プラグマ本体の中の入れ子のプラグマ（`{`）による構文エラーは、外側の字句解析と、そのプラグマ本体の最初の再字句解析でだけ報告し、さらに内側の再字句解析では同じ文字について重複して報告しない。閉じていないプラグマと閉じ記号の不一致はどの段でも報告し、マクロ引数の再走査では展開のたびに報告する。終了コードは変わらない。）")
+JIEPP_ISSUE_CODE(INVALID_PP_SYNTAX,           23, ERROR,   "Invalid preprocessor syntax", "プリプロセッサの構文エラー（汎用）。閉じていないディレクティブのほか、再字句解析したテキスト（`$` をデコードしたオペランド・マクロの置換リスト・プラグマ本体・`-D` の値）の中のディレクティブを捨てるときも出す。補足情報はそのディレクティブのテキスト（§2「デコードしたディレクティブ」）")
+JIEPP_ISSUE_CODE(UNTERMINATED_CONDITIONAL,    24, ERROR,   "Unterminated conditional directive", "`{#if}` が閉じられていない（開いているグループごとに、内側から、その `{#if}` の行に出す。§5.1）")
+JIEPP_ISSUE_CODE(ELIF_ERROR,                  25, ERROR,   "Unexpected elif directive", "`{#elif}` / `{#elifdef}` / `{#elifndef}` の位置エラー（補足情報はどれも `elif without matching if` / `elif after else`）")
+JIEPP_ISSUE_CODE(ELSE_ERROR,                  26, ERROR,   "Unexpected else directive", "`{#else}` の位置エラー")
+JIEPP_ISSUE_CODE(ENDIF_ERROR,                 27, ERROR,   "Unexpected endif directive", "`{#endif}` の位置エラー")
+JIEPP_ISSUE_CODE(WHITESPACE_BEFORE_DIRECTIVE, 28, WARNING, "Whitespace between '{' and '#'; treated as an ordinary pragma", "`{` と `#` の間に空白があり、通常のプラグマとして扱われた（§2。コメントを挟んだ場合はこの警告は出ない）")
+JIEPP_ISSUE_CODE(UNTERMINATED_STRING_LITERAL, 29, WARNING, "Missing terminating quote character", "文字列リテラルが閉じる引用符の前に改行か入力の終わりに達した（§2「閉じていない文字列リテラル」。出力は変わらない。無効なグループと `{#error}` などのメッセージでは出さない）")
 
 // --- Macro (30-39) ---
-JIEPP_ISSUE_CODE(INVALID_DEFINE_SYNTAX,       30, ERROR,   "Invalid define syntax")
-JIEPP_ISSUE_CODE(INVALID_STRINGIZING,         31, ERROR,   "Invalid stringizing (@)")
-JIEPP_ISSUE_CODE(INVALID_TOKEN_PASTING,       32, ERROR,   "Invalid token pasting (@@)")
-JIEPP_ISSUE_CODE(INVALID_VARIADIC_PLACEMENT,  33, ERROR,   "'...' must be the last parameter")
-JIEPP_ISSUE_CODE(ARGUMENT_COUNT_MISMATCH,     34, ERROR,   "Argument count mismatch")
-JIEPP_ISSUE_CODE(MACRO_REDEFINED,             35, WARNING, "Macro redefined")
-JIEPP_ISSUE_CODE(DUPLICATE_MACRO_PARAMETER,   36, ERROR,   "Duplicate macro parameter name")
-JIEPP_ISSUE_CODE(INVALID_VA_OPT,              37, ERROR,   "Invalid __VA_OPT__")
-JIEPP_ISSUE_CODE(MISSING_WHITESPACE_AFTER_MACRO_NAME, 38, WARNING, "Missing whitespace after the macro name")
-JIEPP_ISSUE_CODE(INVALID_BUILTIN_OPERAND,     39, ERROR,   "Invalid operand for built-in macro")
+JIEPP_ISSUE_CODE(INVALID_DEFINE_SYNTAX,       30, ERROR,   "Invalid define syntax", "`{#define}` / `{#undef}` / `-D` / `-U` の構文エラー（マクロ名がない、識別子でない、`defined`、パラメータリストが不正など。§3）")
+JIEPP_ISSUE_CODE(INVALID_STRINGIZING,         31, ERROR,   "Invalid stringizing (@)", "不正な文字列化演算子")
+JIEPP_ISSUE_CODE(INVALID_TOKEN_PASTING,       32, ERROR,   "Invalid token pasting (@@)", "不正なトークン連結演算子（連結の結果が 1 個のトークンにならない。両辺を別々のトークンとして残す）、または `@@` がマクロ本体の先頭・末尾にある（§4.3）")
+JIEPP_ISSUE_CODE(INVALID_VARIADIC_PLACEMENT,  33, ERROR,   "'...' must be the last parameter", "可変長引数（`...` または `args...`）が最後のパラメータでない")
+JIEPP_ISSUE_CODE(ARGUMENT_COUNT_MISMATCH,     34, ERROR,   "Argument count mismatch", "関数マクロ（ビルトイン関数マクロを含む）の引数数不一致。補足情報は `NAME: expected N[-M], got K` または `NAME: missing closing parenthesis`")
+JIEPP_ISSUE_CODE(MACRO_REDEFINED,             35, WARNING, "Macro redefined", "マクロの再定義警告。ビルトインマクロの解除・再定義でも出す（補足情報 `NAME: undefining built-in macro` / `NAME: redefining built-in macro`、§3.5・§3.6）")
+JIEPP_ISSUE_CODE(DUPLICATE_MACRO_PARAMETER,   36, ERROR,   "Duplicate macro parameter name", "マクロパラメータ名の重複。最初の重複で 1 回だけ報告し、その `{#define}` は無視する（§3.2）")
+JIEPP_ISSUE_CODE(INVALID_VA_OPT,              37, ERROR,   "Invalid __VA_OPT__", "`__VA_OPT__` の不正な使用。関数形式マクロの入れ子・`(` がない・閉じ括弧がないもので、定義時に報告して定義しない（§3.4）。オブジェクト形式マクロの `__VA_OPT__` は調べない（警告 `PP80` だけ）")
+JIEPP_ISSUE_CODE(MISSING_WHITESPACE_AFTER_MACRO_NAME, 38, WARNING, "Missing whitespace after the macro name", "オブジェクトマクロの名前の直後に空白がない（`{#define A.B 1}` など。定義は行う。§3.1）")
+JIEPP_ISSUE_CODE(INVALID_BUILTIN_OPERAND,     39, ERROR,   "Invalid operand for built-in macro", "名前付きカウンタの名前がない・識別子でない、`__has_builtin` の被演算子がない・識別子でない（§5.2）、または `__counter_set` の値が 0〜2147483647 の外。値の評価に失敗した診断を `{#ignore}` で抑制した場合にも出す（§12.10）")
 
 // --- Directive/Operand (40-49) ---
-JIEPP_ISSUE_CODE(INVALID_DEFINED_OPERAND,     40, ERROR,   "Invalid operand for 'defined'")
-JIEPP_ISSUE_CODE(INVALID_SETLINE_OPERAND,     41, ERROR,   "Invalid operand for 'set_line'")
-JIEPP_ISSUE_CODE(INVALID_IGNORE_OPERAND,      42, ERROR,   "Invalid operand for 'ignore'")
-JIEPP_ISSUE_CODE(INVALID_LIMIT_OPERAND,       43, ERROR,   "Invalid operand for limit directive")
-JIEPP_ISSUE_CODE(INVALID_PARAMETER_VALUE,     44, ERROR,   "Invalid parameter value")
-JIEPP_ISSUE_CODE(UNKNOWN_DIRECTIVE,           45, ERROR,   "Unknown directive")
-JIEPP_ISSUE_CODE(INVALID_DIRECTIVE_NAME,      46, ERROR,   "Invalid directive name")
-JIEPP_ISSUE_CODE(INVALID_PATH,                47, ERROR,   "Invalid path")
-JIEPP_ISSUE_CODE(INVALID_PRAGMA_STYLE_OPERAND, 48, WARNING, "Invalid operand for pragma style directive")
-JIEPP_ISSUE_CODE(EXTRA_TOKENS_AT_END_OF_DIRECTIVE, 49, WARNING, "Extra tokens at end of directive")
+JIEPP_ISSUE_CODE(INVALID_DEFINED_OPERAND,     40, ERROR,   "Invalid operand for 'defined'", "`defined` / `{#ifdef}` / `{#ifndef}` / `{#elifdef}` / `{#elifndef}` の不正なオペランド（マクロ名がない、または識別子でない。§5）")
+JIEPP_ISSUE_CODE(INVALID_SETLINE_OPERAND,     41, ERROR,   "Invalid operand for 'set_line'", "`{#set_line}` の不正なオペランド")
+JIEPP_ISSUE_CODE(INVALID_IGNORE_OPERAND,      42, ERROR,   "Invalid operand for 'ignore'", "`{#ignore}` の不正なオペランド")
+JIEPP_ISSUE_CODE(INVALID_LIMIT_OPERAND,       43, ERROR,   "Invalid operand for limit directive", "制限ディレクティブの不正なオペランド")
+JIEPP_ISSUE_CODE(INVALID_PARAMETER_VALUE,     44, ERROR,   "Invalid parameter value", "パラメータ値が不正（0以下等）")
+JIEPP_ISSUE_CODE(UNKNOWN_DIRECTIVE,           45, ERROR,   "Unknown directive", "未知のディレクティブ（gcc/clang の \"invalid preprocessing directive\" と同等）。有効な範囲（`{#if 0}` の中でない）でだけ発行される")
+JIEPP_ISSUE_CODE(INVALID_DIRECTIVE_NAME,      46, ERROR,   "Invalid directive name", "英字または `_` で始まるが、識別子として使えない文字を含む名前（例: `{#foo.bar}`）。先頭が数字など識別子として始まれない名前は `PP45` になる")
+JIEPP_ISSUE_CODE(INVALID_PATH,                47, ERROR,   "Invalid path", "不正なパス（`{#include}`・`{#syspath}` のオペランドの誤り、NUL を含むパス、空のインクルードパス（補足情報 `empty filename`））")
+JIEPP_ISSUE_CODE(INVALID_PRAGMA_STYLE_OPERAND, 48, WARNING, "Invalid operand for pragma style directive", "`{#pp_output_pragma_style}` の不正なオペランド")
+JIEPP_ISSUE_CODE(EXTRA_TOKENS_AT_END_OF_DIRECTIVE, 49, WARNING, "Extra tokens at end of directive", "`{#undef}` / `{#ifdef}` / `{#ifndef}` / `{#elifdef}` / `{#elifndef}` / `-U` でマクロ名の後、`{#pragma once}` の `once` の後、`{#else}` / `{#endif}` の後、`{#include}` / `{#sinclude}` / `{#syspath}` のパスの後、`{#line}` のファイルパスの後に余分なトークンがある（§3.5、§5.1、§7、§7.6、§9）")
 
 // --- Expression (50-59) ---
-JIEPP_ISSUE_CODE(EXPR_TYPE_ERROR,             50, ERROR,   "Type error in expression")
-JIEPP_ISSUE_CODE(MISSING_EXPRESSION,          51, ERROR,   "Missing expression")
-JIEPP_ISSUE_CODE(INVALID_EXPRESSION,          52, ERROR,   "Invalid expression")
-JIEPP_ISSUE_CODE(COUNTER_OVERFLOW,            53, ERROR,   "Counter value exceeds 2147483647")
-JIEPP_ISSUE_CODE(UNDEFINED_IDENTIFIER,        54, WARNING, "Identifier is not defined, evaluates to 0")
-JIEPP_ISSUE_CODE(INTEGER_OVERFLOW,            55, WARNING, "Integer overflow in preprocessor expression")
+JIEPP_ISSUE_CODE(EXPR_TYPE_ERROR,             50, ERROR,   "Type error in expression", "式中の型エラー（Bool・Float・Bitstring・Int の許されない組み合わせ、Bitstring の幅の不一致、Float への演算、シフト量の型など。§6.3。ゼロ除算は `PP52`）")
+JIEPP_ISSUE_CODE(MISSING_EXPRESSION,          51, ERROR,   "Missing expression", "`{#if}` に式がない、または被演算子が足りない（演算子・`(` の後か式の先頭で、被演算子の代わりに別の字句か式の終わりが来た。`1 +`・`(1) +`・`()`。gcc/clang と同じ分け方）")
+JIEPP_ISSUE_CODE(INVALID_EXPRESSION,          52, ERROR,   "Invalid expression", "不正な式（完結した被演算子の後に、演算子・`)`・式の終わり以外が続く `1 x`・`(1 x)`、閉じていない `(1`、リテラルの誤り、0 による除算など。§6）")
+JIEPP_ISSUE_CODE(COUNTER_OVERFLOW,            53, ERROR,   "Counter value exceeds 2147483647", "`__COUNTER__` または名前付きカウンタ（§12.10）の値が上限を超過（2147483647 で止まる）。補足情報はカウンタ（`__COUNTER__`・`__counter(NAME)`・`__counter_peek(NAME)`）")
+JIEPP_ISSUE_CODE(UNDEFINED_IDENTIFIER,        54, WARNING, "Identifier is not defined, evaluates to 0", "条件式（`{#if}`・`{#elif}`・`__assert` の条件式・`__counter_set` の値）で、識別子が未定義のため `0` に評価された（§5.3）。**既定で無効**（`-Wundef`）。出力は clang と同じ文面で、補足情報の識別子を先頭に置く（`'FOO' is not defined, evaluates to 0`）。`&&` / `||` の評価されない被演算子の中では出さない（§6.4）")
+JIEPP_ISSUE_CODE(INTEGER_OVERFLOW,            55, WARNING, "Integer overflow in preprocessor expression", "条件式（`{#if}`・`{#elif}`・`__assert` の条件式・`__counter_set` の値）の Int の演算の数学的な結果が Int に収まらない（`+`・`-`・`*`・単項 `-`・最小値 ÷ `-1`）、または Int のシフトの量が範囲外か、`<<` でビットがはみ出す（§6.3）。値は折り返した値のまま。補足情報は式。演算ごとに 1 件。評価されない被演算子の中と、0 による除算・剰余の後では出さない（§6.4）。ビット列の演算では出さない")
 
 // --- Runtime/Limit (60-69) ---
-JIEPP_ISSUE_CODE(MAX_EXPANSION_DEPTH_EXCEEDED, 60, ERROR,  "Maximum expansion depth exceeded")
-JIEPP_ISSUE_CODE(MAX_IF_NESTING_EXCEEDED,      61, ERROR,   "Maximum conditional nesting depth exceeded")
-JIEPP_ISSUE_CODE(SANDBOX_RESTRICTED_DIRECTIVE, 62, ERROR,   "Directive is restricted in sandbox mode")
-JIEPP_ISSUE_CODE(STACK_EXHAUSTED,              63, SEVERE,  "Stack nearly exhausted")
-JIEPP_ISSUE_CODE(MAX_EXPANSION_STEPS_EXCEEDED, 64, SEVERE,  "Maximum expansion steps exceeded")
-JIEPP_ISSUE_CODE(TOO_MANY_ERRORS,              65, SEVERE,  "Too many errors emitted, stopping now")
-JIEPP_ISSUE_CODE(MAX_INCLUDE_COUNT_EXCEEDED,   66, SEVERE,  "Maximum include count exceeded")
-JIEPP_ISSUE_CODE(MAX_INPUT_BYTES_EXCEEDED,     67, SEVERE,  "Maximum input size exceeded")
+JIEPP_ISSUE_CODE(MAX_EXPANSION_DEPTH_EXCEEDED, 60, ERROR,  "Maximum expansion depth exceeded", "マクロ展開深度上限超過")
+JIEPP_ISSUE_CODE(MAX_IF_NESTING_EXCEEDED,      61, ERROR,   "Maximum conditional nesting depth exceeded", "条件分岐ネスト深度上限超過")
+JIEPP_ISSUE_CODE(SANDBOX_RESTRICTED_DIRECTIVE, 62, ERROR,   "Directive is restricted in sandbox mode", "サンドボックスモードで禁止されたディレクティブ")
+JIEPP_ISSUE_CODE(STACK_EXHAUSTED,              63, SEVERE,  "Stack nearly exhausted", "マクロ展開の入れ子が深く、スタックの残りが 256 KiB を下回った。処理を中断する（クラッシュはしない）。`--recursion-limit` でスタックを大きくできる（§11・§13）。jiepp コマンドだけが発行する")
+JIEPP_ISSUE_CODE(MAX_EXPANSION_STEPS_EXCEEDED, 64, SEVERE,  "Maximum expansion steps exceeded", "マクロ展開の仕事量（ステップ数）が上限を超えた。処理を中断する。`--max-expansion-steps N` で上限を変えられる（`0` で無制限、§11・§13）")
+JIEPP_ISSUE_CODE(TOO_MANY_ERRORS,              65, SEVERE,  "Too many errors emitted, stopping now", "エラー件数が `--error-limit N` を超えた。上限に達した後の次のエラーの位置で、そのエラーは出さずに処理を中断する（既定値は `jiepp --help` を参照。サンドボックスビルドの既定値は通常より小さい。`0` で無制限。§13・§16）")
+JIEPP_ISSUE_CODE(MAX_INCLUDE_COUNT_EXCEEDED,   66, SEVERE,  "Maximum include count exceeded", "実行した `{#include}` / `{#sinclude}` の回数が上限を超えた。処理を中断する。`--max-include-count N` で上限を変えられる（既定値は `jiepp --help` を参照、`0` で無制限、§7.10・§13）")
+JIEPP_ISSUE_CODE(MAX_INPUT_BYTES_EXCEEDED,     67, SEVERE,  "Maximum input size exceeded", "読み込んだ入力の合計バイト数が上限を超えた。処理を中断する。`--max-input-bytes N` で上限を設ける（既定値は `jiepp --help` を参照、`0` で無制限、§11・§13）")
 
 // --- CLI/Option (70-79) ---
-JIEPP_ISSUE_CODE(UNKNOWN_OPTION,               70, ERROR,   "Unknown command-line option")
-JIEPP_ISSUE_CODE(INVALID_OPTION_VALUE,         71, ERROR,   "Invalid option value")
-JIEPP_ISSUE_CODE(MISSING_OPTION_VALUE,         72, ERROR,   "Option requires a value")
-JIEPP_ISSUE_CODE(INVALID_MACRO_DEF,            73, ERROR,   "Invalid macro definition")
-JIEPP_ISSUE_CODE(RECURSION_LIMIT_RANGE,        74, ERROR,   "Recursion limit value out of range")
-JIEPP_ISSUE_CODE(THREAD_CREATE_FAILED,         75, ERROR,   "Failed to create worker thread")
-JIEPP_ISSUE_CODE(STACK_LIMIT_FAILED,           76, ERROR,   "Failed to set stack limit")
+JIEPP_ISSUE_CODE(UNKNOWN_OPTION,               70, ERROR,   "Unknown command-line option", "未知のコマンドラインオプション")
+JIEPP_ISSUE_CODE(INVALID_OPTION_VALUE,         71, ERROR,   "Invalid option value", "オプション値が不正（正の整数でない、深度系の上限 2^24 を超える、`-o`・`-MF` の値が空、等）")
+JIEPP_ISSUE_CODE(MISSING_OPTION_VALUE,         72, ERROR,   "Option requires a value", "オプションに値が指定されていない")
+JIEPP_ISSUE_CODE(INVALID_MACRO_DEF,            73, ERROR,   "Invalid macro definition", "マクロ定義が不正（`-D` の引数が空等）")
+JIEPP_ISSUE_CODE(RECURSION_LIMIT_RANGE,        74, ERROR,   "Recursion limit value out of range", "`--recursion-limit` 値が上限を超過")
+JIEPP_ISSUE_CODE(THREAD_CREATE_FAILED,         75, ERROR,   "Failed to create worker thread", "ワーカースレッドの作成失敗（Windows）")
+JIEPP_ISSUE_CODE(STACK_LIMIT_FAILED,           76, ERROR,   "Failed to set stack limit", "スタックサイズの設定失敗（POSIX）")
 
 // --- Macro, continued (80-89) ---
-JIEPP_ISSUE_CODE(VA_OPT_OUTSIDE_VARIADIC_MACRO, 80, WARNING, "__VA_OPT__ outside a variadic macro")
-JIEPP_ISSUE_CODE(ARG_SEPARATOR_MISSING,        81, ERROR,   "No ':=' or '=>' in the argument of a built-in macro")
-JIEPP_ISSUE_CODE(INVALID_PUSH_POP_MACRO,       82, ERROR,   "Invalid push_macro or pop_macro pragma")
+JIEPP_ISSUE_CODE(VA_OPT_OUTSIDE_VARIADIC_MACRO, 80, WARNING, "__VA_OPT__ outside a variadic macro", "可変長引数でない関数形式マクロとオブジェクト形式マクロの本体の `__VA_OPT__`（定義時に 1 個につき 1 件。補足情報はマクロ名。§3.4）。定義が別の理由で拒否されるときも clang と同じ位置に出す")
+JIEPP_ISSUE_CODE(ARG_SEPARATOR_MISSING,        81, ERROR,   "No ':=' or '=>' in the argument of a built-in macro", "`__arg_lhs` / `__arg_rhs` / `__arg_dir` の引数の最上位（`( )` と `[ ]` の外）に `:=` も `=>` もない。空の引数も含む。補足情報は `__arg_lhs: no ':=' or '=>' at the top level`（名前は呼んだマクロ）。何も出力しない（§12.13）")
+JIEPP_ISSUE_CODE(INVALID_PUSH_POP_MACRO,       82, ERROR,   "Invalid push_macro or pop_macro pragma", "`{#pragma push_macro}` / `{#pragma pop_macro}` の引数が `('NAME')` の形でない（引数・括弧がない、文字列でない、文字列が 2 個以上、`)` がない）。補足情報はプラグマ全体（`{#pragma push_macro(X)}`）。プラグマは無視する（§3.8）")
 
 // --- Message passthrough (90-99) ---
-JIEPP_ISSUE_CODE(SEVERE_MESSAGE,               90, SEVERE,  "#severe")
-JIEPP_ISSUE_CODE(ERROR_MESSAGE,                91, ERROR,   "#error")
-JIEPP_ISSUE_CODE(WARNING_MESSAGE,              92, WARNING, "#warning")
-JIEPP_ISSUE_CODE(INFO_MESSAGE,                 93, INFO,    "#info")
+JIEPP_ISSUE_CODE(SEVERE_MESSAGE,               90, SEVERE,  "#severe", "`{#severe}` ディレクティブによる致命的エラー")
+JIEPP_ISSUE_CODE(ERROR_MESSAGE,                91, ERROR,   "#error", "`{#error}` ディレクティブ、または `__error` / `__assert`（§12.9）によるエラー")
+JIEPP_ISSUE_CODE(WARNING_MESSAGE,              92, WARNING, "#warning", "`{#warning}` ディレクティブによる警告")
+JIEPP_ISSUE_CODE(INFO_MESSAGE,                 93, INFO,    "#info", "`{#info}` ディレクティブによる情報")

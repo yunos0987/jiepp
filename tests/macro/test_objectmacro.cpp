@@ -27,7 +27,6 @@ TEST_F(ObjectMacroTest, BasedLiteralLeadingUnderscoreNotExpanded) {
     // B: Ed.3's "16#_ff" is one literal token (the '_' directly after '#'),
     // not "16#" followed by a macro-expandable identifier "_ff".
     EXPECT_EQ("x := 16#_ff;", pp("{#define _ff 0}x := 16#_ff;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ObjectMacroTest, RedefineWarning) {
@@ -46,13 +45,11 @@ TEST_F(ObjectMacroTest, At2) {
     EXPECT_EQ(";abc;", pp("{#define N a@@b@@c};N;"));
     EXPECT_EQ(";abcd;", pp("{#define N a@@b@@c@@d};N;"));
     EXPECT_EQ(";abcd efg hi;", pp("{#define N a@@b@@c@@d e@@f@@g h@@i};N;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ObjectMacroTest, Nobody) {
     EXPECT_EQ(";", pp("{#define N};N"));
     EXPECT_EQ(";", pp("{#define ABC };ABC"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ObjectMacroTest, Recursive) {
@@ -61,7 +58,6 @@ TEST_F(ObjectMacroTest, Recursive) {
     EXPECT_EQ(";;A,A,B;A,B,B;", pp("{#define A A,B};{#define B A,B};A;B;"));
     EXPECT_EQ(";;;\nC,C,B,A,A,C,B,A,B,A,A;\nC,B,C,B,A,B,C,B,A,B,A;\nC,C,B,C,B,A,C,C,B,A,A;",
               pp("{#define A C,B,A};{#define B C,B,A};{#define C C,B,A};\nA;\nB;\nC;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ObjectMacroTest, Whitespace) {
@@ -73,13 +69,11 @@ TEST_F(ObjectMacroTest, Whitespace) {
     EXPECT_EQ(";/*~*/  2/*~*/;", pp("{#define N /*~*/  2/*~*/   };N;"));
     EXPECT_EQ("\n\n\n2", pp("{#define N $\n$\n2}\nN"));
     EXPECT_EQ("\n\n\n2", pp("{#define N \n\n2}\nN"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ObjectMacroTest, Pragma) {
     EXPECT_EQ(";(*{line 1}*)", pp("{#define P line}{#define L __LINE__};{P L}"));
     EXPECT_EQ("(*{0 1}*);", pp("{__COUNTER__ __COUNTER__};"));
-    EXPECT_TRUE(empty());
 }
 
 // E1-3: __COUNTER__ saturates at INT32_MAX like clang (err_counter_overflow),
@@ -87,11 +81,8 @@ TEST_F(ObjectMacroTest, Pragma) {
 // constructor is a test-only seam so this does not need ~2^31 real calls.
 TEST_F(ObjectMacroTest, CounterOverflowSaturatesAndDiagnoses) {
     Env env = setup();
-    // COUNTER_OVERFLOW is ERROR, which the library blocks (throws) by
-    // default; unblock it here to observe the "reports and continues"
-    // behavior itself, like the CLI's continue mode does for this code
-    // (it is not one of the abort codes listed in SPECIFICATION.md §16).
-    Issue::remove_blocking(Issue::Code::COUNTER_OVERFLOW);
+    // COUNTER_OVERFLOW is ERROR, not in the abort set (Issue::aborts()):
+    // it is reported and counted, and the macro goes on.
     CounterMacro counter(2147483646u);
 
     auto next = [&](CounterMacro& c) {
@@ -114,7 +105,6 @@ TEST_F(ObjectMacroTest, CounterOverflowSaturatesAndDiagnoses) {
 // longer names __COUNTER__; the context does.
 TEST_F(ObjectMacroTest, CounterOverflowMessageNamesCounter) {
     Env env = setup();
-    Issue::ContinueMode guard({});
     CounterMacro counter(2147483648u);
     auto toks = counter.replacement(env);
     ASSERT_EQ(1u, toks.size());
@@ -138,13 +128,23 @@ TEST_F(ObjectMacroTest, Redefine) {
     EXPECT_NO_THROW(pp("{#define N X};N;{#define X 2};{#define N X};N"));
     EXPECT_TRUE(empty());
 
-    // blocking warning parity with Python Die.Blocking
-    Issue::add_blocking(Issue::Code::MACRO_REDEFINED);
-    EXPECT_THROW({ pp("{#define N 2}{#define N 3}"); }, Issue::Exception);
-    EXPECT_EQ(Issue::Code::MACRO_REDEFINED, code());
-    Issue::add_blocking(Issue::Code::MACRO_REDEFINED);
-    EXPECT_THROW({ pp("{#define X 2}{#define Y 2}{#define N X}{#define N Y}"); }, Issue::Exception);
-    EXPECT_EQ(Issue::Code::MACRO_REDEFINED, code());
+    // -Werror=PP35 (add_werror): the warning becomes a counted ERROR
+    // (it used to be made to throw, for parity with Python Die.Blocking)
+    Issue::add_werror(Issue::Code::MACRO_REDEFINED);
+    (void)pp("{#define N 2}{#define N 3}");
+    {
+        auto ms = messages();
+        ASSERT_EQ(1u, ms.size());
+        EXPECT_THAT(ms[0], ::testing::HasSubstr("error: PP35"));
+    }
+    EXPECT_EQ(1, Issue::error_count_);
+    (void)pp("{#define X 2}{#define Y 2}{#define N X}{#define N Y}");
+    {
+        auto ms = messages();
+        ASSERT_EQ(1u, ms.size());
+        EXPECT_THAT(ms[0], ::testing::HasSubstr("error: PP35"));
+    }
+    EXPECT_EQ(2, Issue::error_count_);
 }
 
 

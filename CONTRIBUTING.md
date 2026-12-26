@@ -39,7 +39,11 @@ CMake Tools 拡張を使用している場合、CMakePresets.json が自動検�
 3. Ensure all tests pass:
    - Windows: `ctest --preset windows-clang-ninja-debug`
    - Linux: `ctest --preset linux-makefiles-debug`
-4. If your change could affect preprocessing behavior, also run a Release ctest at least once (`ctest --preset windows-clang-ninja-release` or `ctest --preset linux-makefiles-release`) — `BoostPreprocessorIntegration` is `#ifdef NDEBUG`-gated and does not run under a `-debug` preset (see [AGENTS.md](AGENTS.md#test)).
+
+   The run includes `doc_codes_check` (label `docs`, needs Python 3). Rules for the documents: SPECIFICATION.md describes behavior. Every top-level `*.md` points at a diagnostic by its code (`PPnn`), not by its internal name (the `Issue::Code` enumerator name; the codes and their descriptions are in `src/env/issue_codes.def`). SPECIFICATION.md, README.md and SECURITY.md do not write the default value of an option as a number (`jiepp --help` and the code are the source of truth). `doc_codes_check` (`tools/check_doc_codes.py`) checks the code part, in every top-level `*.md` (CHANGELOG.md only up to its first release heading, i.e. Unreleased): every `PPnn` is in the .def, every .def entry has a description, and no internal name of a code is written bare in backticks outside a fenced code block. It does not check default values.
+
+   ARCHITECTURE.md does not repeat what the comments next to the code say. It describes the overall picture, the reasons, and how the modules relate to each other; a function-level explanation goes in the comment on that function's declaration or definition.
+4. If your change could affect preprocessing behavior, also run a Release ctest at least once (`ctest --preset windows-clang-ninja-release` or `ctest --preset linux-makefiles-release`) — the `*_TimingGuard` tests and a few others are registered only in a Release build (see [AGENTS.md](AGENTS.md#test)).
 5. Open a pull request with a description of your changes.
 
 ## Code Style
@@ -51,6 +55,8 @@ CMake Tools 拡張を使用している場合、CMakePresets.json が自動検�
 ## Adding Tests
 
 Tests live in `tests/` and use Google Test. Group related tests in the appropriate subdirectory (`constfold/`, `core/`, `env/`, `jiepp/`, `loader/`, `macro/`, `util/`). The shared assertion helpers live directly at `tests/test_helper.hpp` (not in its own subdirectory); the e2e helper `run_e2e()` is in `tests/jiepp/test_jiepp_command.cpp`. Helpers for one module live in that subdirectory's `*_test_helper.hpp`; add a helper there (or to `tests/test_helper.hpp`) instead of copying it into a second test file.
+
+In a fixture derived from `JieppTest` (`tests/test_helper.hpp`), check the diagnostics a test reports with `code()`, `codes()`, `codename()`, `codenames()`, `message()`, `messages()` or `diags()`. Each of these consumes every diagnostic collected so far: call one right after each step that reports a diagnostic, or check them all at the end by comparing `codes()` / `messages()` with the full list in order. A diagnostic left unchecked fails the test in `JieppTest::TearDown()` (the failure message lists it; `pending()` shows it without consuming it; after a fatal failure the check is skipped). A test that expects no diagnostic needs no trailing `EXPECT_TRUE(empty())`. Tests that start `jiepp` as a child process (fixtures derived from `CliRunnerTest`, which derives from `JieppTest`) are in effect outside this check: the child writes its diagnostics to its own standard error, not to the fixture, so check that output yourself.
 
 ## Boost.Preprocessor テスト入力の更新 / Updating the Boost Test Corpus
 
@@ -64,7 +70,7 @@ python tools/convert_boost_pp.py --check <dir>/include/boost/preprocessor tests/
 
 演算子は 1 個ずつ置き換えるので、C と jiepp で結合の仕方が異なる式（括弧のない `&`・`|`・`^` と比較や `+`・`<<` などの混在、比較の左辺の `!x`。SPECIFICATION.md §6.2）は意味が黙って変わります。スクリプトはそうした `#if`・`#elif`・`#define` を `precedence:` の行で標準エラーに出し、終了コード 1 を返します（ファイルは書き出します）。出た場合は変換結果を確かめ、必要なら変換規則を足してください。
 
-更新後は Release の ctest で `BoostPreprocessorIntegration` を実行し、出力が変わった場合は「テスト期待値（ゴールデン）の更新」の手順で `tests/jiepp/output/boost.*` を更新します。
+更新後は ctest で `BoostPreprocessorIntegration` を実行し、出力が変わった場合は「テスト期待値（ゴールデン）の更新」の手順で `tests/jiepp/output/boost.*` を更新します。
 
 ## アイコンの更新 / Updating the Icon
 
@@ -79,41 +85,45 @@ python tools/make_icon.py --check  # 生成結果と違えば終了コード 1
 
 `iec_61131-3/samples/` 配下の `.iec` ファイルを変更した場合、`.piec` ファイルを再生成する必要があります。また、ドキュメント内でのサンプル引用と `.piec` 出力が一致することを確認してください。
 
-**推奨手順（スクリプト一括再生成）:**
-
-`tools/pp_iec61131-3_samples.ps1` がサンプル再生成の公式手順です。`iec_61131-3/samples/*.iec` を自動列挙し（`_` 始まりのファイルは除外）、`build/windows-clang-ninja-debug/jiepp.exe`（無ければ release ビルド）を使って各サンプルを `.piec` へ再生成します。`{#syspath}` はディレクティブを含むファイル自身のディレクトリを基準に解決されるため、`{#syspath 'lib'}` を使う `include` / `syspath` サンプルでも `-I` は不要です。
+リポジトリのルートから `jiepp` を直接実行して再生成します。`.piec` の行マーカーには渡した入力パスがそのまま入るので、入力はルートからの相対パスで渡してください。
 
 ```powershell
-# 全サンプルを再生成
-powershell .\tools\pp_iec61131-3_samples.ps1
+# 1 件
+.\build\windows-clang-ninja-release\jiepp.exe iec_61131-3/samples/define.iec -o iec_61131-3/samples/define.piec
 
-# 特定のサンプルのみ再生成
-powershell .\tools\pp_iec61131-3_samples.ps1 define
+# 全件（`_` で始まるファイルはインクルード用の断片なので除く）
+Get-ChildItem iec_61131-3/samples/*.iec | Where-Object Name -notlike '_*' | ForEach-Object {
+    .\build\windows-clang-ninja-release\jiepp.exe "iec_61131-3/samples/$($_.Name)" -o "iec_61131-3/samples/$($_.BaseName).piec"
+}
 ```
 
-**手動での個別再生成:**
-
-リポジトリルートから jiepp を直接実行することもできます：
-
-```powershell
-.\build\windows-clang-ninja-debug\jiepp.exe iec_61131-3/samples/define.iec -o iec_61131-3/samples/define.piec
-```
-
-`{#syspath 'lib'}` はディレクティブを含むファイル自身のディレクトリ（この場合 `iec_61131-3/samples`）を基準に解決されるため、`{#syspath}` や `{#sinclude}` を使うサンプルでも追加のフラグは不要です。
+`{#syspath 'lib'}` はディレクティブを含むファイル自身のディレクトリ（この場合 `iec_61131-3/samples`）を基準に解決されるため、`{#syspath}` や `{#sinclude}` を使うサンプルでも追加のフラグは不要です。`jiepp` は成功したときだけ `-o` のファイルを書くので、失敗した入力の `.piec` は元のまま残ります。
 
 再生成後は、テストスイートが pass することを確認し、ドキュメント（SPECIFICATION.md 等）での参照が正確であることを確認してください。
 
-サンプルを追加するときは、`_` で始まらない名前の `.iec` を置いて再生成するだけで、テストや CMake の変更は要りません（スクリプトと `SamplesRegenerateIdentically` が自動で列挙します）。サンプルは警告や情報を出してもかまいませんが、エラーを出してはいけません。`SamplesRegenerateIdentically` は終了コード 0 を求め、スクリプトも 0 以外を失敗として扱います。エラーになる使い方（`__assert` の条件が偽になる場合など）は、コメントで説明してください。
+サンプルを追加するときは、`_` で始まらない名前の `.iec` を置いて再生成するだけで、テストや CMake の変更は要りません（`SamplesRegenerateIdentically` が自動で列挙します）。サンプルは警告や情報を出してもかまいませんが、エラーを出してはいけません。`SamplesRegenerateIdentically` は終了コード 0 を求めます。エラーになる使い方（`__assert` の条件が偽になる場合など）は、コメントで説明してください。
+
+## テストの層 / Test Layers
+
+テストは次の 3 層に分けて書きます。1 つのテストは 1 つの層のことだけを確かめます。同じ入力と同じ確認を、複数の層や同じ層の複数のテストに書きません（複数の層のことが混ざったテストは、分けてから層を決めます）。
+
+- **ライブラリ層**（`tests/core/`・`macro/`・`constfold/`・`loader/`・`env/`・`util/`。`preprocess()` などを直接呼ぶ）: 入力テキストに対する出力と診断という挙動は、ここで確かめます。
+- **CLI 層**（`tests/jiepp/` のうち `jiepp_command()` を呼ぶテストと `test_option.cpp`）: オプションから挙動への対応（既定値の適用、上限オプションの受け渡しを含む）、終了コード、出力先（`-o`・依存ファイル・標準出力のどれに何を書くか。出力先がデバイスやシンボリックリンクでも同じ）、`-D`/`-U`/`-include` の適用順を確かめます。argv の綴りは `test_option.cpp` で確かめます。作業ディレクトリを基準にしたパスの解決は `CwdGuard` で、標準入力の内容による挙動は `std::cin` の差し替えで、この層に書きます。
+- **プロセス層**（`CliRunnerTest` で `jiepp.exe` を子プロセスとして起動するテスト。`tests/jiepp/test_smoke.cpp` ほか）: プロセスでしか起きないことだけを確かめます。標準入出力の実際のバイト（改行の変換、バイナリモード、fd の状態）、スタックの深さ・スレッド・再帰制限、時間制限、子プロセスの作業ディレクトリそのもの、argv から終了コードまでの通し（代表 1 本）です。深い入力は「落ちない」ことだけをここで見て、出力の内容はライブラリ層で見ます。
+
+テストを移す・改名するときは、名前と前処理の条件で決まる実行のされ方を保ちます。テスト名の接頭辞（サンドボックスの ctest は `^(Sandbox|RobustnessTest)` だけを実行する）、`*_TimingGuard` と `CMakeLists.txt` が名前で `RUN_SERIAL` にしているテスト、`NDEBUG`・`JIEPP_SANDBOX`・OS の `#if` です（詳細は [AGENTS.md](AGENTS.md) の Test の節）。
 
 ## テスト期待値（ゴールデン）の更新 / Updating Test Goldens
 
-上記のサンプル `.piec` とは別に、`tests/jiepp/` の E2E テスト（`run_e2e()`、`tests/jiepp/test_jiepp_command.cpp`）は独自のゴールデンファイル一式を持ちます。意図的な仕様変更でこれらの期待値を更新する必要がある場合は、以下の手順に従ってください。
+上記のサンプル `.piec` とは別に、`tests/jiepp/` の E2E テスト（`run_e2e()`、`tests/jiepp/test_jiepp_command.cpp`）は `tests/jiepp/output/<testid>.piec` / `.log` / `.d` をゴールデンとして持ち、実際の出力を `build/<preset>/e2e-actual/<TestName>/<testid>.*`（`<TestName>` は gtest のテスト名）に書いて比べます。意図的な仕様変更で期待値を更新するとき、または新しいテストのゴールデンを作るときは、次のようにします。
 
-1. `run_e2e()` は実行のたびに実際の出力を `build/<preset>/e2e-actual/<TestName>/<testid>.piec` / `.log` / `.d`（`<TestName>` は実行中の gtest テスト名。同じ `<testid>` を複数のテストが使うため、`ctest -j` でも衝突しないようテストごとのサブディレクトリに分けています。ビルドツリー配下。`/build` が `.gitignore` 対象で追跡外）へ書き込み、`tests/jiepp/output/<testid>.piec` / `.log` / `.d` の期待値と比較します（`.log` / `.d` は期待値ファイルが存在する場合のみ比較されます）。
-2. **必ず Release プリセットでビルドしたバイナリでテストを実行してください**（例: `ctest --preset windows-clang-ninja-release --gtest_filter` 相当のフィルタ、または `jiepp_test.exe --gtest_filter=JieppCommandTest.<TestName>` を Release ビルドで直接実行）。Debug ビルドではメッセージ末尾に `@<ソースファイル>:<行番号>`（ローカルの絶対パスを含む）が付与されます（`src/env/issue_message.cpp` の `#ifndef NDEBUG` 分岐）。テスト内の比較自体はこの付与部分を両辺で除去してから行うため Debug でもテストは通りますが、ここで生成した `build/<preset>/e2e-actual/<TestName>/<testid>.log` をそのままコミット用ゴールデンにコピーすると、ビルド環境のローカル絶対パスがリポジトリに残ってしまいます。既存のゴールデンは全て Release ビルドで生成されています。
-3. 対象テストを実行後、`build/windows-clang-ninja-release/e2e-actual/<TestName>/<testid>.piec`（変更があれば `.log` / `.d` も）を `tests/jiepp/output/<testid>.piec` 等と diff し、意図した変更のみであることを確認します。
-4. 問題なければ、`build/windows-clang-ninja-release/e2e-actual/<TestName>/<testid>.*` を対応する `tests/jiepp/output/<testid>.*` へ上書きコピーします。
-5. 再度テストを実行し、pass することを確認します。
+1. 環境変数 `JIEPP_UPDATE_GOLDEN=1` を付けて対象のテストを実行します。`run_e2e()` は実際の出力をゴールデンに書き（内容が同じファイルは書かない）、書いたパスを `updated golden: <path>` と標準出力に出します。ゴールデンを書いたテストは、更新したことを伝えて**失敗**します（書かなかったテストは通常どおり比べて合格します）。下の `--output-on-failure` で、失敗したテストの出力としてパスが見えます。Debug・Release のどちらのビルドでもかまいません（`.log` は Debug ビルドが付ける `@<ソースファイル>:<行番号>` を除いてから書きます）。終了コードが期待と違うテストは、ゴールデンを書かずに失敗します。環境変数 `CI` が空でないときは、更新せずに失敗します。
+   ```bash
+   JIEPP_UPDATE_GOLDEN=1 ctest --preset windows-clang-ninja-debug -R JieppCommandTest --output-on-failure
+   ```
+   PowerShell では変数を残さないよう、実行後に消します: `$env:JIEPP_UPDATE_GOLDEN='1'; ctest --preset windows-clang-ninja-debug -R JieppCommandTest --output-on-failure; Remove-Item Env:JIEPP_UPDATE_GOLDEN`
+2. `git diff tests/jiepp/output` で、意図した変更だけであることを確かめます。
+3. `JIEPP_UPDATE_GOLDEN` を付けずにもう一度実行し、合格することを確かめます。
 
 ## 性能測定 / Benchmark
 
@@ -128,7 +138,7 @@ powershell .\tools\pp_iec61131-3_samples.ps1 define
 - 設定用キャッシュ変数: `JIEPP_PERF_REPEAT`（既定 10）、`JIEPP_PERF_MODE`（`all`|`greedy`|`greedy2`、既定 `all`）、`JIEPP_PERF_RESULTS_DIR`（既定 `<build>/perftest/results`）、`JIEPP_PERF_CASES`（セミコロン区切りのケース名リストで対象を絞り込み、既定は空 = 全ケース。存在しないケース名を含むとエラー終了）。
 - TSV 形式: `build/<preset>/perftest/results/stats.<YYYYmmdd_HHMMSS>.tsv`。ヘッダは `case name`, `time_1 [ms]` … `time_N [ms]`, `min [ms]`, `median [ms]`, `mean [ms]`, `stdev [ms]`（小数点以下 3 桁）。
 - **実際の使い方に近いケース**: `boost_*` は Boost.Preprocessor のテスト入力を `{#syspath}` で読み込みます（`boost_library_load`: ライブラリ全体の読み込みと再インクルード、`boost_repeat`: `BOOST_PP_REPEAT` の入れ子、`boost_arithmetic`: `BOOST_PP_WHILE` を使う算術、`boost_seq_list`: 長いシーケンスとリスト、`boost_variadic_tuple`: 引数の多い可変長マクロ、`boost_local_iterate`: `{#if}` の連鎖による反復）。`skipped_directive_groups` はスキップされるグループ内の長いディレクティブ、`include_guard_repeat` はガード付きヘッダの繰り返しインクルードです。ボトルネックを探すときは、実行時間より再現性の高い命令数（Linux の `valgrind --tool=callgrind`）が便利です。
-- **ケースの追加**: `bench/cases/<name>/<name>.py` に `ns`（サイズのタプル）と `file(o, n)`（または `generate(testid, dirpath)`）を書きます。同じディレクトリにあるほかのファイル（`samefile.dat` など）は入力と一緒にコピーされ、直接は実行されません（拡張子 `.gxxx`・`.gtxt`・`.txt` のファイルは入力として実行されるので、付けないでください）。`perftest.py run` は jiepp の終了コードが 0 以外だと失敗します。固定で渡すのは展開の深さなどの上限だけで、`--max-include-count`（既定 10000）と `--error-limit`（既定 1000）は既定値のままです。インクルードの回数を上限より少なくし、エラーを出さない入力にしてください（抑制できるコードなら `{#ignore}` を使えます）。`perftest_smoke` は 2 ケースだけの自己診断なので、ケースを足しても変更は要りません。
+- **ケースの追加**: `bench/cases/<name>/<name>.py` に `ns`（サイズのタプル）と `file(o, n)`（または `generate(testid, dirpath)`）を書きます。同じディレクトリにあるほかのファイル（`samefile.dat` など）は入力と一緒にコピーされ、直接は実行されません（拡張子 `.gxxx`・`.gtxt`・`.txt` のファイルは入力として実行されるので、付けないでください）。`perftest.py run` は jiepp の終了コードが 0 以外だと失敗します。固定で渡すのは展開の深さなどの上限だけで、`--max-include-count` と `--error-limit` は既定値のままです。インクルードの回数を上限より少なくし、エラーを出さない入力にしてください（抑制できるコードなら `{#ignore}` を使えます）。`perftest_smoke` は 2 ケースだけの自己診断なので、ケースを足しても変更は要りません。
 - 計測値は必ず Release プリセットで取得してください。Debug ビルドでも動作しますが `WARNING` が出力され、数値は代表値になりません。
 
 ## 静的バイナリの配布

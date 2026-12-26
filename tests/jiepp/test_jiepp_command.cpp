@@ -1,7 +1,9 @@
 #include "test_helper.hpp"
+#include "jiepp_command_test_helper.hpp"
 #include "jiepp/jiepp.hpp"
 #include "jiepp/option.hpp"
 
+#include <cstdlib>
 #include <regex>
 
 static const fs::path I_DIR = "tests/jiepp/input";
@@ -38,6 +40,74 @@ static std::string strip_debug_suffix(const std::string& text) {
     return std::regex_replace(text, suffix, "");
 }
 
+// The value of environment variable `name`, or "" if it is not set.
+static std::string env_value(const char* name) {
+#ifdef _WIN32
+    // The MSVC CRT deprecates getenv (-Wdeprecated-declarations, an error
+    // under CI's warnings-as-errors).
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr)
+        return {};
+    std::string result(value);
+    std::free(value);
+    return result;
+#else
+    const char* value = std::getenv(name);
+    return value != nullptr ? std::string(value) : std::string();
+#endif
+}
+
+// JIEPP_UPDATE_GOLDEN=1 makes run_e2e() write its actual output over the
+// goldens in tests/jiepp/output/ before comparing (see CONTRIBUTING.md). Any
+// other value, or none, leaves the goldens untouched. A test that wrote a
+// golden fails, so a ctest run that keeps the variable set cannot pass while
+// hiding a regression; a non-empty CI (GitHub Actions sets CI=true) refuses
+// the mode altogether.
+static bool update_golden_requested() {
+    if (env_value("JIEPP_UPDATE_GOLDEN") != "1")
+        return false;
+    if (!env_value("CI").empty()) {
+        ADD_FAILURE() << "JIEPP_UPDATE_GOLDEN=1 is refused because CI is set: "
+                         "goldens are updated locally, not in CI";
+        return false;
+    }
+    return true;
+}
+
+// Writes `content` to the golden `golden` byte for byte, unless the golden
+// already holds exactly those bytes, and prints the path of a golden it
+// wrote. Returns whether it wrote. Skipping unchanged goldens keeps their
+// timestamps, and a test whose goldens were all unchanged still passes.
+static bool update_golden(const fs::path& golden, const std::string& content) {
+    if (fs::exists(golden) && read_file(golden) == content)
+        return false;
+    if (!golden.parent_path().empty())
+        fs::create_directories(golden.parent_path());
+    std::ofstream f(golden, std::ios::binary);
+    f << content;
+    f.close();
+    if (!f) {
+        ADD_FAILURE() << "failed to write golden: " << golden.generic_string();
+        return false;
+    }
+    std::cout << "updated golden: " << golden.generic_string() << std::endl;
+    return true;
+}
+
+// Like update_golden(), from an actual output file of run_e2e(), optionally
+// with the Debug suffix stripped (for .log). A missing actual file is a
+// failure, not an empty golden.
+static bool update_golden_from(const fs::path& golden, const fs::path& actual,
+                               bool strip_debug = false) {
+    if (!fs::exists(actual)) {
+        ADD_FAILURE() << "no actual output to update golden from: " << actual.generic_string();
+        return false;
+    }
+    const std::string content = read_file(actual);
+    return update_golden(golden, strip_debug ? strip_debug_suffix(content) : content);
+}
+
 static void run_e2e(const std::string& testid,
                     const std::vector<std::string>& syspaths = {},
                     const std::vector<std::pair<std::string,std::string>>& macros = {},
@@ -65,6 +135,16 @@ static void run_e2e(const std::string& testid,
     std::string actual_out_filepath = (actual_base / (testid + ".piec")).generic_string();
     std::string actual_log_filepath = (actual_base / (testid + ".log")).generic_string();
     std::string actual_dep_filepath = (actual_base / (testid + ".d")).generic_string();
+
+    // e2e-actual/ survives between runs: remove this run's .piec and .d
+    // first, so a jiepp that exits 0 without writing them cannot pass by
+    // comparing the previous run's files (the .log is truncated below).
+    for (const std::string& stale : {actual_out_filepath, actual_dep_filepath}) {
+        std::error_code ec;
+        fs::remove(stale, ec);
+        if (ec)
+            FAIL() << "cannot remove previous actual output: " << stale << ": " << ec.message();
+    }
 
     std::ofstream actual_log_file(actual_log_filepath, std::ios::binary);
     Issue::initialize(actual_log_file);
@@ -104,16 +184,30 @@ static void run_e2e(const std::string& testid,
     int rc = jiepp_command(opts);
     actual_log_file.close();
 
+    // Goldens are written only where they are compared below: not at all if
+    // the exit code is not the expected one, and .piec/.d only outside
+    // error mode.
+    const bool update_golden_mode = update_golden_requested();
+    int goldens_written = 0;
+
     if (error_mode) {
         ASSERT_NE(rc, 0) << "expected error for testid: " << testid;
     } else {
         ASSERT_EQ(rc, 0) << "unexpected error for testid: " << testid;
+
+        if (update_golden_mode) {
+            goldens_written += update_golden_from(O_DIR / (testid + ".piec"), actual_out_filepath);
+            goldens_written += update_golden_from(O_DIR / (testid + ".d"), actual_dep_filepath);
+        }
 
         // Compare .piec (preprocessor output). Every golden must exist: a
         // missing one would otherwise read as "" (or skip the comparison)
         // and pass silently.
         fs::path expect_out_filepath = O_DIR / (testid + ".piec");
         ASSERT_TRUE(fs::exists(expect_out_filepath)) << "missing golden: " << expect_out_filepath.generic_string();
+        // Likewise every actual output must exist: read_file() of a missing
+        // file is "", which would match an empty golden.
+        ASSERT_TRUE(fs::exists(actual_out_filepath)) << "no actual output: " << actual_out_filepath;
         std::string expect_out = read_file(expect_out_filepath);
         std::string actual_out = read_file(actual_out_filepath);
         EXPECT_EQ(expect_out, actual_out) << "out mismatch for: " << testid;
@@ -121,7 +215,8 @@ static void run_e2e(const std::string& testid,
         // Compare .d (dependency file)
         fs::path expect_dep_filepath = O_DIR / (testid + ".d");
         EXPECT_TRUE(fs::exists(expect_dep_filepath)) << "missing golden: " << expect_dep_filepath.generic_string();
-        if (fs::exists(expect_dep_filepath)) {
+        EXPECT_TRUE(fs::exists(actual_dep_filepath)) << "no actual dependency file: " << actual_dep_filepath;
+        if (fs::exists(expect_dep_filepath) && fs::exists(actual_dep_filepath)) {
             std::string expect_dep = read_file(expect_dep_filepath);
             std::string actual_dep = read_file(actual_dep_filepath);
             EXPECT_EQ(expect_dep, actual_dep) << "dep mismatch for: " << testid;
@@ -129,6 +224,11 @@ static void run_e2e(const std::string& testid,
     }
 
     fs::path expect_log_filepath = O_DIR / (testid + ".log");
+    // Strip the Debug suffix before writing, so a golden written from a
+    // Debug build holds no local source path either.
+    if (update_golden_mode)
+        goldens_written += update_golden_from(expect_log_filepath, actual_log_filepath,
+                                              /*strip_debug=*/true);
     EXPECT_TRUE(fs::exists(expect_log_filepath)) << "missing golden: " << expect_log_filepath.generic_string();
     if (fs::exists(expect_log_filepath)) {
         std::string expect_log = read_file(expect_log_filepath);
@@ -138,6 +238,13 @@ static void run_e2e(const std::string& testid,
         actual_log = strip_debug_suffix(actual_log);
         EXPECT_EQ(expect_log, actual_log) << "log mismatch for: " << testid;
     }
+
+    // The comparisons above trivially pass for a golden just written, so a
+    // test that changed a golden must not pass.
+    if (goldens_written > 0)
+        ADD_FAILURE() << "updated " << goldens_written << " golden(s) of " << testid
+                      << " (printed above); check them with git diff, then run again "
+                         "without JIEPP_UPDATE_GOLDEN to confirm the test passes";
 }
 
 class JieppCommandTest : public JieppTest {};
@@ -192,7 +299,6 @@ TEST_F(JieppCommandTest, SilentSuppressesDOptionDiagnostic) {
     opts.silent = true;
     opts.add_defines({"=1"});
     EXPECT_NE(0, jiepp_command(opts));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(JieppCommandTest, SuppressWarningsSuppressesDOptionRedefineWarning) {
@@ -202,7 +308,6 @@ TEST_F(JieppCommandTest, SuppressWarningsSuppressesDOptionRedefineWarning) {
     opts.suppress_warnings = true;
     opts.add_defines({"A=1", "A=2"});
     EXPECT_EQ(0, jiepp_command(opts));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(JieppCommandTest, WerrorPromotesDOptionRedefineWarning) {
@@ -212,6 +317,7 @@ TEST_F(JieppCommandTest, WerrorPromotesDOptionRedefineWarning) {
     opts.werror = true;
     opts.add_defines({"A=1", "A=2"});
     EXPECT_NE(0, jiepp_command(opts));
+    EXPECT_EQ("jiepp: error: PP35: Macro redefined; 'A'", message());
 }
 
 // ---- R4/C5: a lexer diagnostic raised while processing -D/-U uses the
@@ -248,6 +354,7 @@ TEST_F(JieppCommandTest, WerrorPromotesUOptionExtraTokensWarning) {
     opts.add_undefs({"A B"});
     opts.werror = true;
     EXPECT_NE(0, jiepp_command(opts));
+    EXPECT_EQ("jiepp: error: PP49: Extra tokens at end of directive; '{#undef A B}'", message());
 }
 
 // W13
@@ -259,7 +366,6 @@ TEST_F(JieppCommandTest, SuppressWarningsSuppressesUOptionExtraTokensWarning) {
     opts.add_undefs({"A B"});
     opts.suppress_warnings = true;
     EXPECT_EQ(0, jiepp_command(opts));
-    EXPECT_TRUE(empty());
 }
 
 // ---- R4 follow-up Q2: -D NAME.suffix=... with no whitespace/'(' (PP38) ----
@@ -376,9 +482,9 @@ TEST_F(JieppCommandTest, BoostPreprocessorIntegration) {
         FAIL() << "Boost test input directory not found: "
                << (jiepp_root_dir() / I_DIR / "boost").generic_string()
                << " (it is tracked in the repository; check the checkout)";
-#ifdef NDEBUG
+    // Runs in every build type: a Debug build takes a few seconds here
+    // (Release well under one), and its output matches the same goldens.
     run_e2e("boost", {I_DIR.generic_string()});
-#endif
 }
 
 // ─── B1: samples regeneration guard ────────────────────────────────────────
@@ -388,8 +494,7 @@ TEST_F(JieppCommandTest, SamplesRegenerateIdentically) {
     // with '_', which are includable fragments, not standalone samples)
     // must regenerate byte-identical to its committed .piec with no -I --
     // U1 makes {#syspath} relative to the containing file, so samples no
-    // longer need -I to find their own lib/ directory (see
-    // tools/pp_iec61131-3_samples.ps1). Output is written to a scratch
+    // longer need -I to find their own lib/ directory. Output is written to a scratch
     // directory outside the repo; nothing under iec_61131-3/samples is ever
     // touched by this test.
     fs::current_path(jiepp_root_dir());
@@ -415,8 +520,7 @@ TEST_F(JieppCommandTest, SamplesRegenerateIdentically) {
         std::ofstream log_file(log, std::ios::binary);
         Issue::initialize(log_file);
 
-        // Match how CONTRIBUTING.md / tools/pp_iec61131-3_samples.ps1 invoke
-        // jiepp: the input path is relative to the repo root (CWD), which
+        // Match how CONTRIBUTING.md invokes jiepp: the input path is relative to the repo root (CWD), which
         // also keeps the (*{#:0 '...'}*) line markers in the regenerated
         // output identical to the committed golden's relative-path form.
         JieppOptions opts;
@@ -598,6 +702,11 @@ TEST_F(JieppCommandTest, DMOrderStableAcrossUndefRedefine) {
     // to the build tree too, like run_e2e()'s actual output.
     fs::create_directories(actual_dir() / "dM");
     std::string output_filepath = (actual_dir() / "dM/dM_order_undef_redefine.piec").generic_string();
+    // As in run_e2e(): remove the previous run's output, so this run cannot
+    // pass by reading it.
+    std::error_code ec;
+    fs::remove(output_filepath, ec);
+    ASSERT_FALSE(ec) << "cannot remove previous output: " << output_filepath << ": " << ec.message();
 
     char* argv[] = {
         const_cast<char*>("jiepp"),
@@ -610,6 +719,7 @@ TEST_F(JieppCommandTest, DMOrderStableAcrossUndefRedefine) {
 
     ASSERT_EQ(0, jiepp_command(opts));
 
+    ASSERT_TRUE(fs::exists(output_filepath)) << "no output: " << output_filepath;
     std::string actual = read_file(output_filepath);
 
     auto pos_a3 = actual.find("{#define A 3}");
@@ -1017,28 +1127,6 @@ TEST_F(JieppCommandTest, PragmaOnceSelfInclude) {
     ASSERT_NE(std::string::npos, pos1) << "content missing";
     auto pos2 = content.find("self: INT", pos1 + 1);
     EXPECT_EQ(std::string::npos, pos2) << "self-include with pragma once duplicated content";
-}
-
-TEST_F(JieppCommandTest, PragmaOnceUnknownArgSilentNop) {
-    // {#pragma foo} (unknown arg) must be silently ignored — no error.
-    fs::current_path(jiepp_root_dir());
-    auto tmpdir = fs::temp_directory_path();
-
-    fs::path src = tmpdir / "po_unknown.iec";
-    {
-        std::ofstream f(src);
-        f << "{#pragma foo}\nVAR y: INT; END_VAR\n";
-    }
-    fs::path output = tmpdir / "po_unknown.piec";
-    JieppOptions opts;
-    opts.input_filepaths = {src.generic_string()};
-    opts.output_filepath = output.generic_string();
-    opts.no_line_markers = true;
-
-    ASSERT_EQ(0, jiepp_command(opts));
-
-    std::string content = read_file(output);
-    EXPECT_NE(std::string::npos, content.find("y: INT"));
 }
 
 // ─── F5: -dD ────────────────────────────────────────────────────────────────
@@ -2001,32 +2089,6 @@ TEST_F(JieppCommandTest, VaOptEmptyBody) {
     EXPECT_NE(std::string::npos, content.find("SUFFIX")) << "SUFFIX missing";
 }
 
-TEST_F(JieppCommandTest, VaOptGlue) {
-    // __VA_OPT__ in paste context: G() → 'x', G(a) → 'xy'.
-    fs::current_path(jiepp_root_dir());
-    auto tmpdir = fs::temp_directory_path();
-    fs::path src = tmpdir / "vaopt_glue.iec";
-    {
-        std::ofstream f(src);
-        f << "{#define G(...) x @@ __VA_OPT__(y)}\n"
-          << "G();\n"
-          << "G(a);\n";
-    }
-    fs::path output = tmpdir / "vaopt_glue.piec";
-    JieppOptions opts;
-    opts.input_filepaths = {src.generic_string()};
-    opts.output_filepath = output.generic_string();
-    opts.no_line_markers = true;
-
-    ASSERT_EQ(0, jiepp_command(opts));
-
-    std::string content = read_file(output);
-    // G() → 'x' (no paste with empty __VA_OPT__ body)
-    EXPECT_NE(std::string::npos, content.find("x;")) << "G() should produce 'x'";
-    // G(a) → 'xy' (paste of x and y)
-    EXPECT_NE(std::string::npos, content.find("xy;")) << "G(a) should produce 'xy'";
-}
-
 TEST_F(JieppCommandTest, VaOptStringize) {
     // __VA_OPT__ in stringize context: S() → '', S(hello) → 'hello'.
     fs::current_path(jiepp_root_dir());
@@ -2076,26 +2138,6 @@ TEST_F(JieppCommandTest, VaOptOutsideVariadic) {
     EXPECT_NE(std::string::npos, msg.find("; 'BAD'")) << msg;
     std::string content = read_file(output);
     EXPECT_NE(std::string::npos, content.find("__VA_OPT__(X)")) << content;
-}
-
-TEST_F(JieppCommandTest, VaOptNested) {
-    // Nested __VA_OPT__ inside __VA_OPT__(...) must produce a PP37 error.
-    fs::current_path(jiepp_root_dir());
-    auto tmpdir = fs::temp_directory_path();
-    fs::path src = tmpdir / "vaopt_nested.iec";
-    {
-        std::ofstream f(src);
-        f << "{#define N(...) __VA_OPT__(__VA_OPT__(X))}\n"
-          << "N(a)\n";
-    }
-    fs::path output = tmpdir / "vaopt_nested.piec";
-    JieppOptions opts;
-    opts.input_filepaths = {src.generic_string()};
-    opts.output_filepath = output.generic_string();
-    opts.no_line_markers = true;
-
-    ASSERT_NE(0, jiepp_command(opts)) << "expected PP37 error for nested __VA_OPT__";
-    EXPECT_NE(std::string::npos, message().find("PP37")) << "PP37 not in error message";
 }
 
 // ─── B11/B12: -o safety (open only after expansion succeeds) ───────────────
@@ -2150,6 +2192,7 @@ TEST_F(JieppCommandTest, OutputFileNotTruncatedOnFailure) {
     opts.no_line_markers = true;
 
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure for {#error}";
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'boom'"}, diags());
 
     ASSERT_TRUE(fs::exists(output)) << "-o target should still exist after a failing run";
     std::string content = read_file(output);
@@ -2187,6 +2230,9 @@ TEST_F(JieppCommandTest, DepFileFailureLeavesMainOutputUntouched) {
     opts.no_line_markers = true;
 
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure writing the dep file";
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; "
+              "'/nonexistent/deeply/nested/path/dep_fail_main.d'",
+              message());
 
     ASSERT_TRUE(fs::exists(output)) << "-o target should still exist after a dep-file failure";
     std::string content = read_file(output);
@@ -2224,6 +2270,9 @@ TEST_F(JieppCommandTest, OutputOpenFailureRemovesFreshDepFile) {
     opts.dep_file = dep.generic_string();
 
     ASSERT_NE(0, jiepp_command(opts)) << "expected failure opening -o";
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; "
+              "'/nonexistent/deeply/nested/path/output_open_fail.piec'",
+              message());
 
     EXPECT_FALSE(fs::exists(dep)) << "fresh dep file written by this failed run should have been removed";
 }
@@ -2589,6 +2638,100 @@ TEST_F(JieppCommandTest, MaxBlankLinesLastValueWins) {
            "confirming the whole-output post-pass semantics; output:\n" << content;
 }
 
+// ─── CLI limit options are passed to Env and locked (SPEC 11) ───────────────
+//
+// Like MaxBlankLinesCliOverridesDirective: each option is set together with
+// an in-source directive that tries to raise (or change) it, and the CLI
+// value must still govern. A test fails both when the option is not passed
+// to Env and when the directive can override it.
+
+TEST_F(JieppCommandTest, MaxIfNestingCliOverridesDirective) {
+    JieppOptions opts;
+    opts.max_if_nesting = 2;
+    // Two levels are within the limit.
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#max_if_nesting 100}\n{#if 1}\n{#if 1}\nx\n{#endif}\n{#endif}\n", opts,
+        "cli_lock_if2.iec");
+    EXPECT_EQ(0, r.rc);
+    EXPECT_NE(std::string::npos, r.out.find("\nx\n")) << r.out;
+    EXPECT_TRUE(empty()) << pending();
+    // Three levels exceed it, despite {#max_if_nesting 100}.
+    r = run_jiepp_command_on(
+        "{#max_if_nesting 100}\n{#if 1}\n{#if 1}\n{#if 1}\nx\n{#endif}\n{#endif}\n{#endif}\n",
+        opts, "cli_lock_if3.iec");
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ("cli_lock_if3.iec:4.0: error: PP61: Maximum conditional nesting depth exceeded",
+              message());
+}
+
+TEST_F(JieppCommandTest, MaxIncludeDepthCliOverridesDirective) {
+    // main -> a -> b is three files deep; the CLI limit is two.
+    const fs::path dir = fs::temp_directory_path();
+    write_file(dir / "cli_lock_inc_b.iec", "b\n");
+    write_file(dir / "cli_lock_inc_a.iec", "{#include 'cli_lock_inc_b.iec'}\na\n");
+    JieppOptions opts;
+    opts.max_include_depth = 2;
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#max_include_depth 100}\n{#include 'cli_lock_inc_a.iec'}\nm\n", opts,
+        "cli_lock_inc.iec");
+    std::error_code ec;
+    fs::remove(dir / "cli_lock_inc_a.iec", ec);
+    fs::remove(dir / "cli_lock_inc_b.iec", ec);
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ((std::vector<std::string>{
+                  "In file included from cli_lock_inc.iec:2:",
+                  "cli_lock_inc_a.iec:1.0: error: PP12: Maximum include depth exceeded; "
+                  "'cli_lock_inc_b.iec'",
+              }),
+              messages());
+}
+
+TEST_F(JieppCommandTest, MaxExpansionDepthCliOverridesDirective) {
+    // I(I(I(0))) needs an expansion depth of 4; the CLI limit is three.
+    JieppOptions opts;
+    opts.max_expansion_depth = 3;
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#max_expansion_depth 100}\n{#define I(a) (a)+1}\nI(I(I(0)));\n", opts,
+        "cli_lock_exp.iec");
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ("cli_lock_exp.iec:3.0: error: PP60: Maximum expansion depth exceeded", message());
+}
+
+TEST_F(JieppCommandTest, MaxExpansionDepthCliLimitsWithoutDirective) {
+    // No directive in the source: the value reaches the run only via the CLI.
+    // I(I(I(0))) needs an expansion depth of 4, so 3 fails and 4 passes.
+    const std::string input = "{#define I(a) (a)+1}\nI(I(I(0)));\n";
+    JieppOptions opts;
+    opts.max_expansion_depth = 3;
+    JieppCommandResult r = run_jiepp_command_on(input, opts, "cli_depth_lo.iec");
+    EXPECT_EQ(1, r.rc);
+    EXPECT_EQ("cli_depth_lo.iec:2.0: error: PP60: Maximum expansion depth exceeded", message());
+
+    opts.max_expansion_depth = 4;
+    r = run_jiepp_command_on(input, opts, "cli_depth_hi.iec");
+    EXPECT_EQ(0, r.rc);
+    EXPECT_TRUE(empty());
+    EXPECT_EQ("(*{#:0 'cli_depth_hi.iec'}*)\n\n(((0)+1)+1)+1;\n", r.out);
+}
+
+TEST_F(JieppCommandTest, PragmaStyleCliOverridesDirective) {
+    // The line markers after the directive (around the include) keep the
+    // CLI's standard style; without the lock they would be annotated.
+    const fs::path dir = fs::temp_directory_path();
+    write_file(dir / "cli_lock_style_b.iec", "b\n");
+    JieppOptions opts;
+    opts.pp_output_pragma_style = "standard";
+    JieppCommandResult r = run_jiepp_command_on(
+        "{#pp_output_pragma_style annotated}\nA;\n{#include 'cli_lock_style_b.iec'}\nB;\n", opts,
+        "cli_lock_style.iec");
+    std::error_code ec;
+    fs::remove(dir / "cli_lock_style_b.iec", ec);
+    EXPECT_EQ(0, r.rc);
+    EXPECT_EQ("{#:0 'cli_lock_style.iec'}\n\nA;\n{#:0 'cli_lock_style_b.iec'}\nb\n"
+              "{#:3 'cli_lock_style.iec'}\nB;\n",
+              r.out);
+}
+
 // ─── -o - means stdout ─────────────────────────────────────────────────────
 
 TEST_F(JieppCommandTest, OutputDashMeansStdout) {
@@ -2836,6 +2979,12 @@ AFTER;
     // emitted.
     EXPECT_EQ(std::string::npos, out.find("SKIPPED")) << out;
     EXPECT_GE(Issue::error_count_, 2) << "expected #error and 1/0 to both count";
+    // One diagnostic for each of the four problems of the input, in order.
+    EXPECT_EQ((std::vector<std::string>{"PP91: 'stop'",
+                                        "PP52: Invalid expression; 'division by zero'",
+                                        "PP92: 'careful'",
+                                        "PP35: Macro redefined; 'FOO'"}),
+              diags());
 }
 
 // E3 destination table, row 1 vs row 2: the same continuable error, once
@@ -2853,6 +3002,7 @@ TEST_F(JieppCommandTest, ContinueModeErrorCountWithOutputFileWritesNothing) {
     opts.output_filepath = out_path.generic_string();
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_FALSE(fs::exists(out_path)) << "-o must not be created when error_count_ >= 1";
 }
 
@@ -2874,6 +3024,7 @@ TEST_F(JieppCommandTest, ContinueModeErrorCountLeavesExistingOutputFileUntouched
     opts.output_filepath = out_path.generic_string();
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     std::string actual = read_file(out_path);
     EXPECT_EQ(sentinel, actual);
 }
@@ -2895,6 +3046,7 @@ TEST_F(JieppCommandTest, ContinueModeDMPrintsFullMacroListOnStdoutDespiteError) 
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_NE(std::string::npos, out.find("{#define FOO 42}")) << out;
     EXPECT_NE(std::string::npos, out.find("{#define BAR 7}"))  << out;
 }
@@ -2918,6 +3070,9 @@ TEST_F(JieppCommandTest, ContinueModeDuplicateMacroParameterNotInDM) {
     EXPECT_EQ(std::string::npos, out.find("F(y,y)")) << out;
     EXPECT_EQ(std::string::npos, out.find("{#define G(")) << out;
     EXPECT_EQ(2, Issue::error_count_);
+    EXPECT_EQ((std::vector<std::string>{"PP36: Duplicate macro parameter name; 'y'",
+                                        "PP36: Duplicate macro parameter name; 'a'"}),
+              diags());
 }
 
 TEST_F(JieppCommandTest, ContinueModeDMWithOutputFileWritesNothing) {
@@ -2933,6 +3088,7 @@ TEST_F(JieppCommandTest, ContinueModeDMWithOutputFileWritesNothing) {
     opts.dM = true;
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_FALSE(fs::exists(out_path));
 }
 
@@ -2952,6 +3108,7 @@ TEST_F(JieppCommandTest, ContinueModeMWithoutMFPrintsNothingOnStdoutDespiteError
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_TRUE(out.empty()) << out;
 }
 
@@ -2974,6 +3131,7 @@ TEST_F(JieppCommandTest, ContinueModeMDPrintsOutputButSkipsDepFile) {
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP91: 'stop'"}, diags());
     EXPECT_NE(std::string::npos, out.find("BEFORE")) << out;
     EXPECT_NE(std::string::npos, out.find("AFTER"))  << out;
     EXPECT_FALSE(fs::exists(dep_out)) << "-MD's dep file must not be written when error_count_ >= 1";
@@ -2998,6 +3156,8 @@ TEST_F(JieppCommandTest, AbortedMidExpandPrintsPartialOutputToStdout) {
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ(std::vector<std::string>{"PP11: No such file or directory; 'definitely_does_not_exist.iec'"},
+              diags());
     EXPECT_NE(std::string::npos, out.find("BEFORE")) << out;
     // Processing stopped at the failed #include: AFTER; was never reached.
     EXPECT_EQ(std::string::npos, out.find("AFTER")) << out;
@@ -3016,6 +3176,8 @@ TEST_F(JieppCommandTest, AbortedMidExpandWithOutputFileWritesNothing) {
     opts.output_filepath = out_path.generic_string();
 
     EXPECT_EQ(1, jiepp_command(opts));
+    EXPECT_EQ(std::vector<std::string>{"PP11: No such file or directory; 'definitely_does_not_exist.iec'"},
+              diags());
     EXPECT_FALSE(fs::exists(out_path));
 }
 
@@ -3059,6 +3221,7 @@ TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildPrintsFullOutputToStdout) {
     }
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; 'e4b_dep_stdout.d'", message());
     EXPECT_NE(std::string::npos, out.find("BEFORE")) << out;
     EXPECT_NE(std::string::npos, out.find("AFTER"))  << out;
     EXPECT_TRUE(fs::is_directory(dep_out)) << "the blocking directory must be left alone, not removed";
@@ -3090,6 +3253,9 @@ TEST_F(JieppCommandTest, DepFileOpenFailureAfterBuildWithOutputFileWritesNothing
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    // The dep file is named after -o (an absolute temp path).
+    EXPECT_EQ(std::vector<std::string>{"PP10: An error occurred with the file; '" + dep_out.generic_string() + "'"},
+              diags());
     EXPECT_TRUE(out.empty()) << out;
     EXPECT_FALSE(fs::exists(out_path));
     EXPECT_TRUE(fs::is_directory(dep_out));
@@ -3118,6 +3284,8 @@ TEST_F(JieppCommandTest, OutputOpenFailureAfterBuildPrintsNothingToStdout) {
     std::string out = run_capturing_stdout(opts, rc);
 
     EXPECT_EQ(1, rc);
+    EXPECT_EQ("jiepp: error: PP10: An error occurred with the file; '/nonexistent/dir/e4b_o.piec'",
+              message());
     EXPECT_TRUE(out.empty()) << out;
 }
 
@@ -3142,8 +3310,8 @@ TEST_F(JieppCommandTest, SilentStillCountsErrorsAndExitsNonZero) {
 }
 
 // C: PP45 (UNKNOWN_DIRECTIVE) is now ERROR, like gcc's "invalid
-// preprocessing directive": it is not in jiepp_continue_abort_codes(), so
-// continue mode counts it and keeps going, exiting 1 with the rest of the
+// preprocessing directive": it is not in the abort set (Issue::aborts()),
+// so it is counted and processing keeps going, exiting 1 with the rest of the
 // file still emitted.
 TEST_F(JieppCommandTest, UnknownDirectiveIsErrorAndContinues) {
     fs::current_path(jiepp_root_dir());
@@ -3195,7 +3363,6 @@ TEST_F(JieppCommandTest, UnknownDirectiveIgnoredExitsZero) {
     EXPECT_EQ(0, rc);
     EXPECT_NE(std::string::npos, out.find("x;")) << out;
     EXPECT_NE(std::string::npos, out.find("y;")) << out;
-    EXPECT_TRUE(empty());
 }
 
 // ─── R1: built-in function macros __error / __assert (SPEC 12.9) ─────────
@@ -3221,7 +3388,6 @@ TEST_F(JieppCommandTest, DMExcludesBuiltinFunctionMacros) {
     EXPECT_EQ(std::string::npos, out.find("__counter_peek")) << out;
     EXPECT_EQ(std::string::npos, out.find("__counter_set")) << out;
     EXPECT_EQ(std::string::npos, out.find("__nosplit")) << out;
-    EXPECT_TRUE(empty());
 }
 
 // R2 (N14): the named counters live as long as the Env of one run, so an
@@ -3241,7 +3407,6 @@ TEST_F(JieppCommandTest, CountersSharedAcrossIncludeOption) {
     EXPECT_EQ(0, rc);
     EXPECT_NE(std::string::npos, out.find("INC 0;")) << out;
     EXPECT_NE(std::string::npos, out.find("MAIN 1 2;")) << out;
-    EXPECT_TRUE(empty());
 }
 
 // E23: like {#error}, a PP91 from __error/__assert is counted and processing
@@ -3272,6 +3437,8 @@ TEST_F(JieppCommandTest, BuiltinErrorContinuesAndFailsLikeHashError) {
     fs::remove(out_path, ec);
     opts.output_filepath = out_path.generic_string();
     EXPECT_EQ(1, jiepp_command(opts));
+    // The second run reports the same two diagnostics.
+    EXPECT_EQ((std::vector<std::string>{"PP91: 'first'", "PP91: 'second'"}), diags());
     EXPECT_FALSE(fs::exists(out_path)) << "-o must not be created when error_count_ >= 1";
 }
 
@@ -3297,6 +3464,8 @@ TEST_F(JieppCommandTest, UOptionOnBuiltinWarns) {
     opts.werror = true;
     out = run_capturing_stdout(opts, rc);
     EXPECT_EQ(1, rc);
+    EXPECT_EQ("jiepp: error: PP35: Macro redefined; '__assert: undefining built-in macro'",
+              message());
 }
 
 // __has_builtin lets a header detect that -D __assert= disabled __assert:

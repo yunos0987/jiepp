@@ -46,9 +46,11 @@ public:
 
     // item f: RAII guard for the include stack -- push_file() on
     // construction, pop_file() on destruction, so a file-processing
-    // function's entry is popped even if an exception (e.g. an ERROR
-    // raised somewhere inside that file, in library/throw mode) unwinds
-    // through it. Used by expand()'s file-inclusion wrapper
+    // function's entry is popped even if an exception (e.g. the
+    // Issue::Exception of an abort-set code raised somewhere inside that
+    // file) unwinds through it; with the LineGuard below, both stacks
+    // (this one and Issue::loc_stack_) are then back at their depth before
+    // the call. Used by expand()'s file-inclusion wrapper
     // (core/expand.cpp) and jiepp.cpp's stdin branch, both of which pair
     // it with the matching Issue::LineGuard -- declare the FileScope
     // first, then the LineGuard, so construction/destruction order

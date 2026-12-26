@@ -12,7 +12,6 @@ TEST_F(GlueTest, Regular) {
     // A based number continued by digits stays one number.
     EXPECT_EQ(";16#25;",      pp("{#define F(a,b) a@@b};F(16#2,5);"));
     EXPECT_EQ(";16#abcd;",    pp("{#define F(a,b) a@@b};F(16#ab,cd);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, Type) {
@@ -20,7 +19,6 @@ TEST_F(GlueTest, Type) {
     EXPECT_EQ(";a23;", pp("{#define F(a,b) a@@b};F(a,23);"));
     EXPECT_EQ(";23a;", pp("{#define F(a,b) a@@b};F(23,a);"));
     EXPECT_EQ(";2345;",pp("{#define F(a,b) a@@b};F(23,45);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, Whitespace) {
@@ -32,7 +30,6 @@ TEST_F(GlueTest, Whitespace) {
     EXPECT_EQ(";ab c;", pp("{#define F(a,b) a@@b};F(a,  b c);"));
     EXPECT_EQ(";a b cA B C;", pp("{#define F(a,b) a@@b};F(  a b c  ,    A B C     );"));
     EXPECT_EQ(";aA;",   pp("{#define F(a,b) a@@b};F(  a  ,    A     );"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, WhitespaceOnly) {
@@ -40,36 +37,34 @@ TEST_F(GlueTest, WhitespaceOnly) {
     // placemarkers (C17 6.10.3.3p2), so pasting them yields nothing.
     EXPECT_EQ(";;", pp("{#define F(a,b) a@@b};F(  ,   );"));
     EXPECT_EQ(";;", pp("{#define F(a,b) a@@b};F(,);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, Error) {
     // Pasting identifier or number with special tokens (@, @@, string literal) is invalid.
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(xyz,@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(xyz,@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(xyz,@@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(xyz,@@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(xyz,'');"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(xyz,'');");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@,xyz);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@,xyz);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@@,xyz);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@@,xyz);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F('',xyz);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F('',xyz);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(123,@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(123,@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(123,@@);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(123,@@);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(123,'');"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(123,'');");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@,123);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@,123);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F(@@,123);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F(@@,123);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_THROW(pp("{#define F(a,b) a@@b};F('',123);"), Issue::Exception);
+    (void)pp("{#define F(a,b) a@@b};F('',123);");
     EXPECT_EQ(Issue::Code::INVALID_TOKEN_PASTING, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- @@ (token pasting) in function macro bodies ----
@@ -84,7 +79,6 @@ TEST_F(GlueTest, PasteInFuncMacro) {
               pp("{#define F(a, b) a  @@b;a@@  b;a  @@  b};F(xy,zw);"));
     EXPECT_EQ(";a#b;", pp("{#define F(a, b) a@@b};F(a#, b);"));
     EXPECT_EQ(";a#b;", pp("{#define F(a, b) a@@b};F(a, #b);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, PasteInFuncMacroNoArgs) {
@@ -93,7 +87,6 @@ TEST_F(GlueTest, PasteInFuncMacroNoArgs) {
     EXPECT_EQ(";abcd;",     pp("{#define F() a@@b@@c@@d};F();"));
     EXPECT_EQ(";abcd efg hi;",
               pp("{#define F() a@@b@@c@@d e@@f@@g h@@i};F();"));
-    EXPECT_TRUE(empty());
 }
 
 // NOTE: C17 6.10.3.3p2 placemarker rule: an empty macro argument adjacent to
@@ -105,7 +98,6 @@ TEST_F(GlueTest, PasteEmptyArgs) {
     EXPECT_EQ(";;", pp("{#define F(a,b) a@@b};F(  ,);"));
     EXPECT_EQ(";;", pp("{#define F(a,b) a@@b};F(,  );"));
     EXPECT_EQ(";;", pp("{#define F(a,b) a@@b};F(  ,  );"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, PlacemarkerRightOperand) {
@@ -146,14 +138,12 @@ TEST_F(GlueTest, CommaPasteOmittedVaArgsDeletesComma) {
     EXPECT_EQ(";g(x);", pp("{#define L(f, ...) g(f , @@ __VA_ARGS__)};L(x);"));
     // Tokens after the arguments stay.
     EXPECT_EQ(";g(x z);", pp("{#define T(f, ...) g(f, @@ __VA_ARGS__ z)};T(x);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, CommaPastePresentEmptyVaArgsKeepsComma) {
     // An empty but present variable argument (`LOG(x,)`) is not omitted:
     // gcc/clang keep the comma.
     EXPECT_EQ(";g(x,);", pp("{#define LOG(fmt, ...) g(fmt, @@ __VA_ARGS__)};LOG(x,);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, CommaPasteNonEmptyVaArgsIsNotPasted) {
@@ -169,7 +159,6 @@ TEST_F(GlueTest, CommaPasteNonEmptyVaArgsIsNotPasted) {
     // The arguments are rescanned: an argument that expands to nothing
     // leaves the comma and the space.
     EXPECT_EQ(";g(x, );", pp("{#define E()}{#define LOG(fmt, ...) g(fmt, @@ __VA_ARGS__)};LOG(x, E());"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, CommaPasteOnlyForCommaAndVariadicParameter) {
@@ -177,7 +166,6 @@ TEST_F(GlueTest, CommaPasteOnlyForCommaAndVariadicParameter) {
     EXPECT_EQ(";x,;", pp("{#define P(a, b) a, @@ b};P(x,);"));
     // A left operand other than ',' keeps the ordinary paste rule.
     EXPECT_EQ(";g(x);", pp("{#define Q(f, ...) g(f) @@ __VA_ARGS__};Q(x);"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, PasteVaArgc) {
@@ -188,7 +176,6 @@ TEST_F(GlueTest, PasteVaArgc) {
     // path used by the stringize test below).
     EXPECT_EQ(";X2;", pp("{#define T(...) X @@ __VA_ARGC__};T(a,b);"));
     EXPECT_EQ(";X0;", pp("{#define T(...) X @@ __VA_ARGC__};T();"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, StringizeVaArgc) {
@@ -196,17 +183,15 @@ TEST_F(GlueTest, StringizeVaArgc) {
     // the count, not the stringized raw __VA_ARGS__ text.
     EXPECT_EQ(";'2';", pp("{#define T(...) @__VA_ARGC__};T(a,b);"));
     EXPECT_EQ(";'0';", pp("{#define T(...) @__VA_ARGC__};T();"));
-    EXPECT_TRUE(empty());
 }
 
 // NOTE: C++ impl: bracket token arguments cause ARGUMENT_COUNT_MISMATCH, not
 // INVALID_TOKEN_PASTING, when token pasting would form invalid results.
 TEST_F(GlueTest, PasteErrors) {
-    EXPECT_THROW(pp("{#define F(a,b) b@@a};F(],[);"), Issue::Exception);
+    (void)pp("{#define F(a,b) b@@a};F(],[);");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
-    EXPECT_THROW(pp("{#define F(a,b) b@@a};F(]]],[[[);"), Issue::Exception);
+    (void)pp("{#define F(a,b) b@@a};F(]]],[[[);");
     EXPECT_EQ(Issue::Code::ARGUMENT_COUNT_MISMATCH, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- @@ with newlines in arguments ----
@@ -215,7 +200,6 @@ TEST_F(GlueTest, PasteLines) {
     // Fact: @@ with newlines in arguments concatenates tokens, newlines are consumed
     EXPECT_EQ(";x yz  w\n\n\n;4;x  yz   w\n\n\n\n\n;9",
               pp("{#define F(a, b) a@@b};F(x\ny,z\n\nw);__LINE__;F(x\n\ny,z\n\n\nw);__LINE__"));
-    EXPECT_TRUE(empty());
 }
 
 
@@ -235,7 +219,6 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsAreLinear) {
         body += " x@@y";
     const std::string def = "{#define A(x,y) " + body + "}\n";
     {
-        Issue::ContinueMode guard({});
         auto env = setup();
         pp(def + "A(" + big + ",'')\n", env);
     }
@@ -265,11 +248,10 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsAreLinear) {
 
 namespace {
 
-// Runs `src` as the jiepp command does (continue mode: PP32 and PP34 are
-// counted, processing goes on) and returns the output; the diagnostics are
+// Runs `src` (PP32 and PP34 are counted, processing goes on, as in the
+// jiepp command) and returns the output; the diagnostics are
 // left for messages().
 std::string pp_continue(const std::string& src) {
-    Issue::ContinueMode guard({});
     auto env = setup();
     return pp(src, env);
 }
@@ -427,7 +409,6 @@ TEST_F(GlueTest, StructuralTokenPastesAreAllPP32) {
 TEST_F(GlueTest, IgnoredPP32StillKeepsBothOperands) {
     // {#ignore PP32}: no diagnostic, and the operands are still not merged.
     EXPECT_EQ("a b y", pp_continue(kPasteDefs + "{#ignore PP32}{#define Q ID(a, b) @@ y}Q"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, ValidPastesAreUnchanged) {
@@ -447,7 +428,6 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsBoundLargeOperands) {
     for (int i = 0; i < 50; ++i)
         body += "@@y";
     {
-        Issue::ContinueMode guard({});
         auto env = setup();
         pp("{#define A(x,y) " + body + "}\nA(a," + big + ")\n", env);
     }
@@ -493,7 +473,6 @@ TEST_F(GlueTest, InvalidPasteDiagnosticsKeepUtf8Valid) {
     l += "a'";
     r += "\"";
     {
-        Issue::ContinueMode guard({});
         auto env = setup();
         pp("{#define A(x,y) @x@@y}\nA(" + l + "," + r + ")\n", env);
     }
@@ -525,7 +504,6 @@ TEST_F(GlueTest, ValidWhenTheResultIsOneToken) {
     EXPECT_EQ("xy 1e 1x x1 12 1.5e3", pp(p + "P(x,y) P(1,e) P(1,x) P(x,1) P(1,2) P(1.5,e3)"));
     // `@` `@` is the `@@` token (clang: `# ## #` is `##`).
     EXPECT_EQ("@@", pp(p + "P(@,@)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(GlueTest, InvalidWhenTheResultIsNotOneToken) {
@@ -551,7 +529,6 @@ TEST_F(GlueTest, InvalidWhenTheResultIsNotOneToken) {
              // the space keeps `1` and `.5` from reading as one number.
              Case{"P(1,.5)", "1 .5", "1 @@ ."},
          }) {
-        Issue::ContinueMode guard({});
         auto env = setup();
         EXPECT_EQ(c.out, pp(p + c.call, env)) << c.call;
         EXPECT_EQ(std::vector<std::string>{paste_diag(c.ctx)}, messages()) << c.call;
@@ -565,5 +542,4 @@ TEST_F(GlueTest, TypedLiteralHashJoinsEitherSide) {
     EXPECT_EQ("16#FF T#1s INT#5 COLOR#RED",
               pp("{#define H(x) 16#@@x}{#define T(u) T#@@u}{#define I(t) t@@#5}"
                  "{#define E(t, v) t@@#@@v}H(FF) T(1s) I(INT) E(COLOR, RED)"));
-    EXPECT_TRUE(empty());
 }

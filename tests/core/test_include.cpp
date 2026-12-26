@@ -35,7 +35,6 @@ a;
 b;
 3;
 )", o);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, RepeatedIncludeOfResolvedFileGivesSameOutput) {
@@ -158,7 +157,6 @@ a;
 b;
 3;
 )", o);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, IncludeDouble) {
@@ -188,7 +186,6 @@ a;
 b;
 3;
 )", o);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, InlineInclude) {
@@ -196,7 +193,6 @@ TEST_F(IncludeTest, InlineInclude) {
     // File not found for unknown file.
     EXPECT_THROW(pp("{#include 'nonexistent_file.iec'}"), Issue::Exception);
     EXPECT_EQ(Issue::Code::FILE_NOT_FOUND, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, IncludeDirectory) {
@@ -206,7 +202,6 @@ TEST_F(IncludeTest, IncludeDirectory) {
     // (from trying to open it as a stream) or FILE_NOT_FOUND.
     EXPECT_THROW(pp("{#include 'tests/core/test_include'}"), Issue::Exception);
     EXPECT_EQ(Issue::Code::INCLUDE_TARGET_IS_DIRECTORY, code());
-    EXPECT_TRUE(empty());
 }
 
 // An empty filename names no file: PP47 with the context 'empty filename',
@@ -214,10 +209,13 @@ TEST_F(IncludeTest, IncludeDirectory) {
 // is an ordinary error, so unlike a missing file (PP11) or a directory (PP14)
 // it does not stop the run in the CLI (see SmokeTest).
 static void expect_include_error(JieppTest& t, const std::string& src,
-                                 const std::string& expected_tail) {
+                                 const std::string& expected_tail, bool aborts = false) {
     Issue::initialize(t.output());
     t.DiagBox::initialize();
-    EXPECT_THROW(pp(src), Issue::Exception) << src;
+    if (aborts)
+        EXPECT_THROW(pp(src), Issue::Exception) << src;
+    else
+        (void)pp(src);
     const std::string m = t.message();
     EXPECT_NE(std::string::npos, m.find(expected_tail)) << src << " -> " << m;
 }
@@ -244,10 +242,9 @@ TEST_F(IncludeTest, EmptyFilenameWithoutSyspathIsPP47) {
         expect_include_error(*this, directive, "error: PP47: Invalid path; 'empty filename'");
 }
 
-// In the CLI's continue mode the run goes on after the empty path.
-TEST_F(IncludeTest, EmptyFilenameContinuesInContinueMode) {
+// The run goes on after the empty path (it is not in the abort set).
+TEST_F(IncludeTest, EmptyFilenameContinues) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     // The text after each rejected directive is still processed (a line
     // marker stands where the include would have returned).
     const std::string out = pp("a{#include ''}b{#include <>}c");
@@ -255,6 +252,9 @@ TEST_F(IncludeTest, EmptyFilenameContinuesInContinueMode) {
     EXPECT_NE(std::string::npos, out.find('b')) << out;
     EXPECT_EQ('c', out.back()) << out;
     EXPECT_EQ(2, Issue::error_count_);
+    // One PP47 for each of the two empty filenames.
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_PATH, Issue::Code::INVALID_PATH}),
+              codes());
 }
 
 // __has_include answers 0 for an empty filename (a directory is not a file), with
@@ -277,7 +277,7 @@ TEST_F(IncludeTest, HasIncludeEmptyFilenameIsZeroWithoutDiagnostic) {
 TEST_F(IncludeTest, DirectoryContextKeepsTheWrittenPath) {
     fs::current_path(jiepp_root_dir());
     expect_include_error(*this, "{#include '.'}",
-                         "error: PP14: Include target is a directory; '.'");
+                         "error: PP14: Include target is a directory; '.'", /*aborts=*/true);
 }
 
 TEST_F(IncludeTest, DirectoryShadowedByLaterSyspath) {
@@ -292,7 +292,6 @@ TEST_F(IncludeTest, DirectoryShadowedByLaterSyspath) {
                "{#include 'shadow_target'}");
     });
     EXPECT_NE(std::string::npos, o.find("SHADOWED;"));
-    EXPECT_TRUE(empty());
 }
 
 #ifdef _WIN32
@@ -310,7 +309,6 @@ TEST_F(IncludeTest, PragmaOnceDifferentCaseSamePath) {
         ++count;
     EXPECT_EQ(1u, count);
     EXPECT_NE(std::string::npos, o.find("after;"));
-    EXPECT_TRUE(empty());
 }
 #endif
 
@@ -327,7 +325,6 @@ TEST_F(IncludeTest, CircularInclude) {
                            (k % 2 == 0 ? "a" : "b") + ".iec:1:");
     expected.push_back("tests/core/test_include/circular_b.iec:1.0: error: PP12: Maximum include depth exceeded; 'circular_a.iec'");
     EXPECT_EQ(expected, messages());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, ExceptionInsideIncludeLeavesStacksBalanced) {
@@ -345,6 +342,7 @@ TEST_F(IncludeTest, ExceptionInsideIncludeLeavesStacksBalanced) {
     const auto file_depth_before = env.num_of_files();
     EXPECT_THROW(pp("{#include '" + (DIR / "circular_a.iec").generic_string() + "'}", env),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_INCLUDE_DEPTH_EXCEEDED, code());
     EXPECT_EQ(loc_depth_before,  Issue::loc_stack_.size());
     EXPECT_EQ(file_depth_before, env.num_of_files());
 }
@@ -366,7 +364,6 @@ TEST_F(IncludeTest, SyspathRelativeToDeclaringFile) {
     }
     EXPECT_NE(std::string::npos, o.find("MAIN_LIB;"));
     EXPECT_EQ(std::string::npos, o.find("DECOY_LIB;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, SyspathInIncludedFileRelativeToThatFile) {
@@ -378,7 +375,6 @@ TEST_F(IncludeTest, SyspathInIncludedFileRelativeToThatFile) {
     EXPECT_NO_THROW({ o = pp_file(DIR / "syspath_base/outer_includes_sub.iec"); });
     EXPECT_NE(std::string::npos, o.find("SUB_LIB;"));
     EXPECT_EQ(std::string::npos, o.find("TOP_LIB_INNER;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, SyspathInSincludedFileRelativeToThatFile) {
@@ -389,7 +385,6 @@ TEST_F(IncludeTest, SyspathInSincludedFileRelativeToThatFile) {
     EXPECT_NO_THROW({ o = pp_file(DIR / "syspath_base/outer_sinclude_sub2.iec"); });
     EXPECT_NE(std::string::npos, o.find("SUB2_LIB;"));
     EXPECT_EQ(std::string::npos, o.find("TOP_LIB_INNER_S;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, SyspathAbsolutePathUnchanged) {
@@ -407,7 +402,6 @@ TEST_F(IncludeTest, SyspathAbsolutePathUnchanged) {
     std::error_code ec;
     fs::remove(tmp_main, ec);
     EXPECT_NE(std::string::npos, o.find("ABS_LIB;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, SyspathWithoutCurrentFileUsesCwd) {
@@ -422,7 +416,6 @@ TEST_F(IncludeTest, SyspathWithoutCurrentFileUsesCwd) {
                "{#sinclude 'sb_target.iec'}");
     });
     EXPECT_NE(std::string::npos, o.find("MAIN_LIB;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, SyspathEmptyPathMeansDeclaringFileDir) {
@@ -431,7 +424,6 @@ TEST_F(IncludeTest, SyspathEmptyPathMeansDeclaringFileDir) {
     std::string o;
     EXPECT_NO_THROW({ o = pp_file(DIR / "syspath_base/main2.iec"); });
     EXPECT_NE(std::string::npos, o.find("EMPTY_SYSPATH_TARGET;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, SyspathUnaffectedByLineDirective) {
@@ -441,7 +433,6 @@ TEST_F(IncludeTest, SyspathUnaffectedByLineDirective) {
     std::string o;
     EXPECT_NO_THROW({ o = pp_file(DIR / "syspath_base/main3.iec"); });
     EXPECT_NE(std::string::npos, o.find("MAIN_LIB;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, SyspathMacroArgumentUsesDirectiveFile) {
@@ -454,7 +445,6 @@ TEST_F(IncludeTest, SyspathMacroArgumentUsesDirectiveFile) {
     EXPECT_NO_THROW({ o = pp_file(DIR / "syspath_base/main4.iec"); });
     EXPECT_NE(std::string::npos, o.find("MAIN_LIB;"));
     EXPECT_EQ(std::string::npos, o.find("MACRODEF_LIB;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, HasIncludeWithComment) {
@@ -463,7 +453,6 @@ TEST_F(IncludeTest, HasIncludeWithComment) {
     // rest of the {#if} expression.
     fs::current_path(jiepp_root_dir());
     EXPECT_EQ("y", pp("{#if __has_include('tests/core/test_include/a.iec') // c}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeTest, CommentsAroundIncludeOperand) {
@@ -542,7 +531,6 @@ TEST_F(IncludeTest, SyspathPragmaReemittedAsWritten) {
         << "expected the operand re-emitted as written; got:\n" << o;
     EXPECT_EQ(std::string::npos, o.find(fs::current_path().generic_string()))
         << "pragma must not be rewritten to an absolute path; got:\n" << o;
-    EXPECT_TRUE(empty());
 }
 
 // The re-emitted pragma writes "{" and "}" of the path as $7B and $7D (and
@@ -559,7 +547,6 @@ TEST_F(IncludeTest, SyspathPragmaEscapesBracesAndRoundTrips) {
     std::string o2;
     EXPECT_NO_THROW({ o2 = pp(o); });
     EXPECT_EQ(o, o2);
-    EXPECT_TRUE(empty());
 }
 
 #ifndef JIEPP_SANDBOX
@@ -569,7 +556,6 @@ TEST_F(IncludeTest, SyspathPragmaEscapesBracesAndRoundTrips) {
 // access directives, hence no sandbox build of these tests).
 TEST_F(IncludeTest, IncludePathWithNulIsPP47) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     // The <...> and {#sinclude} forms search only the syspath list, so a
     // syspath that contains a.iec is put first: without the NUL check the
     // truncated path would be found and included.
@@ -602,7 +588,6 @@ TEST_F(IncludeTest, IncludePathWithNulIsPP47) {
 
 TEST_F(IncludeTest, SyspathWithNulIsPP47) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     std::string o;
     EXPECT_NO_THROW({ o = pp("{#syspath 'tests/core/test_include/shadow_syspath1$00x'}"); });
     EXPECT_EQ(std::string::npos, o.find("syspath")) << o;
@@ -613,7 +598,6 @@ TEST_F(IncludeTest, SyspathWithNulIsPP47) {
 
 TEST_F(IncludeTest, HasIncludeWithNulIsFalse) {
     fs::current_path(jiepp_root_dir());
-    Issue::ContinueMode guard({});
     // Control: the same path without the NUL exists.
     std::string o = pp("{#if __has_include('tests/core/test_include/a.iec')}HAS{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, o.find("HAS")) << o;
@@ -632,7 +616,6 @@ TEST_F(IncludeTest, HasIncludeWithNulIsFalse) {
            "{#if __has_include(<a.iec$00x>)}HAS{#else}NO{#endif}");
     EXPECT_EQ(std::string::npos, o.find("HAS")) << o;
     EXPECT_NE(std::string::npos, o.find("NO")) << o;
-    EXPECT_TRUE(empty());
 }
 
 // ---- --max-include-count (PP66) ----
@@ -716,6 +699,7 @@ TEST_F(IncludeCountTest, SincludeIsCounted) {
     env.set_max_include_count(1);
     const std::string src = "{#sinclude '" + (dir_ / "inc.iec").generic_string() + "'}\n";
     EXPECT_TRUE(raises_pp66(env, repeat(src, 2)));
+    EXPECT_EQ(Issue::Code::MAX_INCLUDE_COUNT_EXCEEDED, code());
 }
 
 TEST_F(IncludeCountTest, PragmaOnceSkipsAreCounted) {
@@ -724,11 +708,13 @@ TEST_F(IncludeCountTest, PragmaOnceSkipsAreCounted) {
         env.set_max_include_count(4);
         const std::string o = pp(repeat(once_, 4), env);
         EXPECT_EQ(1u, count_of(o, "O")) << o;   // 3 of the 4 are skipped
+        EXPECT_TRUE(empty());
     }
     {
         Env env = setup();
         env.set_max_include_count(3);
         EXPECT_TRUE(raises_pp66(env, repeat(once_, 4)));
+        EXPECT_EQ(Issue::Code::MAX_INCLUDE_COUNT_EXCEEDED, code());
     }
 }
 
@@ -737,7 +723,6 @@ TEST_F(IncludeCountTest, ZeroIsUnlimited) {
     env.set_max_include_count(0);
     const std::string o = pp(repeat(inc_, 50), env);
     EXPECT_EQ(50u, count_of(o, "X"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(IncludeCountTest, ResetPerPreprocessCall) {
@@ -745,7 +730,6 @@ TEST_F(IncludeCountTest, ResetPerPreprocessCall) {
     env.set_max_include_count(3);
     EXPECT_EQ(3u, count_of(pp(repeat(inc_, 3), env), "X"));
     EXPECT_EQ(3u, count_of(pp(repeat(inc_, 3), env), "X"));
-    EXPECT_TRUE(empty());
 }
 
 // An include that does not resolve to a syntactically valid path is not an
@@ -753,7 +737,6 @@ TEST_F(IncludeCountTest, ResetPerPreprocessCall) {
 TEST_F(IncludeCountTest, InvalidPathIsNotCounted) {
     Env env = setup();
     env.set_max_include_count(1);
-    Issue::ContinueMode guard({});
     pp(repeat("{#include 'a$00b'}\n", 3), env);
     const auto cs = codes();
     ASSERT_EQ(3u, cs.size());
@@ -766,5 +749,7 @@ TEST_F(IncludeCountTest, IgnorePP66HasNoEffect) {
     Env env = setup();
     env.set_max_include_count(1);
     EXPECT_TRUE(raises_pp66(env, "{#ignore PP66}\n" + repeat(inc_, 2)));
+    // Not hidden either: the PP66 is still printed.
+    EXPECT_EQ(Issue::Code::MAX_INCLUDE_COUNT_EXCEEDED, code());
 }
 #endif

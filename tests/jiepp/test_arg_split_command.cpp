@@ -71,4 +71,7 @@ TEST_F(ArgSplitCommandTest, MissingSeparatorFailsTheRun) {
     opts.no_line_markers = true;
     RunResult r = run_jiepp_on("{ld}__arg_lhs(PT){end}\n", opts);
     EXPECT_EQ(1, r.rc);
+    EXPECT_EQ(std::vector<std::string>{"PP81: No ':=' or '=>' in the argument of a built-in macro; "
+                                       "'__arg_lhs: no ':=' or '=>' at the top level'"},
+              diags());
 }

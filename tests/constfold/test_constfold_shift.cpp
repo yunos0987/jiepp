@@ -12,7 +12,6 @@ TEST_F(ShiftTest, ShlInt) {
     EXPECT_NE(0LL, eval_const_expr("1 << 10 = 1024"));
     EXPECT_NE(0LL, eval_const_expr("0 << 5 = 0"));
     EXPECT_NE(0LL, eval_const_expr("5 << 2 = 20"));
-    EXPECT_TRUE(empty());
 }
 
 // basic right shift
@@ -23,7 +22,6 @@ TEST_F(ShiftTest, ShrInt) {
     EXPECT_NE(0LL, eval_const_expr("8 >> 3 = 1"));
     EXPECT_NE(0LL, eval_const_expr("0 >> 5 = 0"));
     EXPECT_NE(0LL, eval_const_expr("10 >> 2 = 2"));
-    EXPECT_TRUE(empty());
 }
 
 // overflow / edge cases: a count outside 0..63 is PP55 in both directions
@@ -45,21 +43,18 @@ TEST_F(ShiftTest, ShlBitstring) {
     EXPECT_NE(0LL, eval_const_expr("WORD#16#0001 << 8 = WORD#16#0100"));
     // DWORD#16#00000001 << 16 = DWORD#16#00010000
     EXPECT_NE(0LL, eval_const_expr("DWORD#16#00000001 << 16 = DWORD#16#00010000"));
-    EXPECT_TRUE(empty());
 }
 
 // bitstring right shift
 TEST_F(ShiftTest, ShrBitstring) {
     EXPECT_NE(0LL, eval_const_expr("BYTE#16#80 >> 4 = BYTE#16#08"));
     EXPECT_NE(0LL, eval_const_expr("WORD#16#FF00 >> 8 = WORD#16#00FF"));
-    EXPECT_TRUE(empty());
 }
 
 // bitstring mask (shifted value should be masked to the bit-width)
 TEST_F(ShiftTest, BitstringMask) {
     // BYTE#16#FF << 4 should overflow within BYTE range → BYTE#16#F0
     EXPECT_NE(0LL, eval_const_expr("BYTE#16#FF << 4 = BYTE#16#F0"));
-    EXPECT_TRUE(empty());
 }
 
 // precedence: shift is lower than add, higher than cmp
@@ -71,7 +66,6 @@ TEST_F(ShiftTest, Precedence) {
     EXPECT_NE(0LL, eval_const_expr("8 << 1 = 16"));
     // chaining: 1 << 2 << 3 = (1 << 2) << 3 = 4 << 3 = 32
     EXPECT_NE(0LL, eval_const_expr("1 << 2 << 3 = 32"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- D: Int out-of-range shifts follow clang's PPExpressionEvaluator
@@ -123,14 +117,13 @@ TEST_F(ShiftTest, BitstringOutOfRangeGivesZero) {
     EXPECT_NE(0LL, eval_const_expr("BYTE#16#80 >> 64 = BYTE#16#00"));
     EXPECT_NE(0LL, eval_const_expr("BYTE#16#02 << -1 = BYTE#16#00"));
     EXPECT_NE(0LL, eval_const_expr("BYTE#16#ff >> -1 = BYTE#16#00"));
-    EXPECT_TRUE(empty());
 }
 
 // type error: float shift
 TEST_F(ShiftTest, TypeError) {
-    EXPECT_THROW(eval_const_expr("1.0 << 2"), Issue::Exception);
+    (void)eval_const_expr("1.0 << 2");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_THROW(eval_const_expr("1.0 >> 2"), Issue::Exception);
+    (void)eval_const_expr("1.0 >> 2");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
 }
 
@@ -138,7 +131,6 @@ TEST_F(ShiftTest, TypeError) {
 // pattern). A Bool or a Float is a type error (PP50), like everywhere else
 // in the type rules; it used to be converted silently ((1 << 1.9) = 2).
 TEST_F(ShiftTest, ShiftCountBoolAndFloatAreTypeErrors) {
-    Issue::Blocking guard({});
     for (const char* expr : {"1 << TRUE", "1 >> FALSE", "1 << 1.0",
                              "BYTE#1 << 2.5", "1 << 1.0e30",
                              "BYTE#16#80 >> 7.0"}) {
@@ -160,7 +152,6 @@ TEST_F(ShiftTest, ShiftCountIntAndBitstringStillAccepted) {
 // The type error does not depend on the value, so it is also reported in an
 // operand that is not evaluated (SPEC 6.4).
 TEST_F(ShiftTest, ShiftCountTypeErrorInUnevaluatedOperand) {
-    Issue::Blocking guard({});
     eval_const_expr("FALSE \\and\\ (1 << 1.0) = 0");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
 }

@@ -26,7 +26,7 @@ std::string pp_code(Issue::Code code) {
 
 std::string_view message_for(Issue::Code code) {
     switch (code) {
-#define JIEPP_ISSUE_CODE(name, id, severity, message) case Issue::Code::name: return message;
+#define JIEPP_ISSUE_CODE(name, id, severity, message, description) case Issue::Code::name: return message;
 #include "issue_codes.def"
 #undef JIEPP_ISSUE_CODE
     }

@@ -298,7 +298,7 @@ std::optional<BodyError> stray_stringize(const FunctionMacro& m) {
 namespace jiepp::preprocessor_detail {
 
 // Returns true iff a macro was actually (re)defined. Every rejection path
-// (ISSUE + early return in continue mode or under {#ignore}) returns false,
+// (ISSUE + early return: the ERROR is counted, or ignored) returns false,
 // so the caller does not echo a directive that defined nothing (-dD).
 bool handle_define(const std::string& raw_arg, Env& env, std::string* defined_name) {
     // Body comments follow the -nC policy like the rest of the input: kept
@@ -853,9 +853,11 @@ void handle_include(const std::string& raw_arg,
         const std::string& include_path = p->path;
         const bool syspath_only_path = p->angle;
 
-        // PP66: count the executed directive (valid path, about to resolve
-        // and include; a {#pragma once} skip is counted too, since the path
-        // is resolved either way) before any file system work.
+        // PP66: count the executed directive (valid path, read by
+        // read_include_operand() and past the NUL check above, about to
+        // resolve and include; a {#pragma once} skip is counted too, since
+        // the path is resolved either way), once, before any file system
+        // work and before expand() includes the file.
         env.count_include();
 
         Loader::LoadType loadtype = (syspath_only || syspath_only_path) ? Loader::LoadType::SINCLUDE : Loader::LoadType::INCLUDE;

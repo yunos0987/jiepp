@@ -13,7 +13,6 @@ class OutputOnlyLinesTest : public JieppTest {};
 
 TEST_F(OutputOnlyLinesTest, ObjectMacroOnce) {
     EXPECT_EQ("\na\nb;\n(*{#:2}*)\n3;", pp("{#define Z a$nb}\nZ;\n__LINE__;"));          // before: 4
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(OutputOnlyLinesTest, SeveralExpansionsOnOneLine) {
@@ -85,7 +84,6 @@ TEST_F(OutputOnlyLinesTest, DirectiveOperands) {
     EXPECT_EQ("\n\n3;", pp("{#if 1$n+0}\n{#endif}\n__LINE__;"));                // before: 4
     EXPECT_EQ("\n\n\n4;", pp("{#define O 1$n+0}\n{#if O}\n{#endif}\n__LINE__;")); // before: 5
     EXPECT_EQ("\n(*{foo a\nb}*)\n(*{#:2}*)\n3;", pp("{#define Z a$nb}\n{foo Z}\n__LINE__;"));  // before: 4
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(OutputOnlyLinesTest, MessageDirectiveLines) {
@@ -121,7 +119,6 @@ TEST_F(OutputOnlyLinesTest, LineCommentNewlineInMacroArgument) {
     // __LINE__ stays the source line and a marker resyncs the printed lines.
     EXPECT_EQ("\n[a // c\nb]\n(*{#:2}*)\n;\n4;",
               pp("{#define W(x) [x]}\nW(a // c\nb);\n__LINE__;"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(OutputOnlyLinesTest, RegressionWatchpoints) {
@@ -130,5 +127,4 @@ TEST_F(OutputOnlyLinesTest, RegressionWatchpoints) {
     EXPECT_EQ("\n\n\n[a[x,y]];",
               pp("{#define Z a$nb}\n{#define Z a$nb}\n{#define F(x) [x]}\nF(a[x,y]);"));
     EXPECT_EQ("\n", pp("{#define Z a$nb}\n{#define Z a$n$nb}"));
-    EXPECT_TRUE(empty());
 }

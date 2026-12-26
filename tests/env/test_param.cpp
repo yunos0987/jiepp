@@ -29,13 +29,15 @@ TEST_F(ParamTest, FixMaxIncludeDepth) {
 
 TEST_F(ParamTest, SetMaxIncludeDepthRejectsZero) {
     Env env;
-    EXPECT_THROW(env.set_max_include_depth(0), Issue::Exception);
+    EXPECT_FALSE(env.set_max_include_depth(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
 TEST_F(ParamTest, SetMaxIncludeDepthRejectsNegative) {
     Env env;
-    EXPECT_THROW(env.set_max_include_depth(-1), Issue::Exception);
+    EXPECT_FALSE(env.set_max_include_depth(-1));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
@@ -43,12 +45,14 @@ TEST_F(ParamTest, SetMaxIncludeDepthRejectsOverflow) {
     Env env;
     EXPECT_THROW(env.set_max_include_depth(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
 TEST_F(ParamTest, FixMaxIncludeDepthRejectsZero) {
     Env env;
-    EXPECT_THROW(env.fix_max_include_depth(0), Issue::Exception);
+    EXPECT_FALSE(env.fix_max_include_depth(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
@@ -56,6 +60,7 @@ TEST_F(ParamTest, FixMaxIncludeDepthRejectsOverflow) {
     Env env;
     EXPECT_THROW(env.fix_max_include_depth(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
     EXPECT_EQ(DEFAULT_MAX_INCLUDE_DEPTH, env.get_max_include_depth());
 }
 
@@ -63,10 +68,12 @@ TEST_F(ParamTest, SetMaxExpansionDepthValidation) {
     Env env;
     EXPECT_TRUE(env.set_max_expansion_depth(100));
     EXPECT_EQ(100, env.get_max_expansion_depth());
-    EXPECT_THROW(env.set_max_expansion_depth(0), Issue::Exception);
+    EXPECT_FALSE(env.set_max_expansion_depth(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(100, env.get_max_expansion_depth());
     EXPECT_THROW(env.set_max_expansion_depth(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
 }
 
 TEST_F(ParamTest, MaxExpansionStepsDefaultAndZero) {
@@ -89,6 +96,7 @@ TEST_F(ParamTest, ChargeExpansionStepsBoundaryAndReset) {
     EXPECT_EQ(Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED, code());
     // Stays over the limit: a swallowed exception cannot buy free work.
     EXPECT_THROW(env.charge_expansion_steps(0), Issue::Exception);
+    EXPECT_EQ(Issue::Code::MAX_EXPANSION_STEPS_EXCEEDED, code());
     env.reset_expansion_steps();
     EXPECT_EQ(0u, env.expansion_steps());
     EXPECT_NO_THROW(env.charge_expansion_steps(10));
@@ -98,10 +106,12 @@ TEST_F(ParamTest, SetMaxIfNestingValidation) {
     Env env;
     EXPECT_TRUE(env.set_max_if_nesting(128));
     EXPECT_EQ(128, env.get_max_if_nesting());
-    EXPECT_THROW(env.set_max_if_nesting(0), Issue::Exception);
+    EXPECT_FALSE(env.set_max_if_nesting(0));
+    EXPECT_EQ(Issue::Code::INVALID_PARAMETER_VALUE, code());
     EXPECT_EQ(128, env.get_max_if_nesting());
     EXPECT_THROW(env.set_max_if_nesting(MAX_PARAMETER_VALUE + 1),
                  Issue::Exception);
+    EXPECT_EQ(Issue::Code::PARAMETER_VALUE_OVERFLOW, code());
 }
 
 TEST_F(ParamTest, MaxParameterValueBoundary) {
@@ -137,15 +147,6 @@ TEST_F(ParamTest, RemoveComments) {
     EXPECT_FALSE(env.get_remove_comments());
 }
 
-TEST_F(ParamTest, FixRemoveComments) {
-    Env env;
-    env.fix_remove_comments(true);
-    EXPECT_TRUE(env.get_remove_comments());
-    // set_remove_comments is a no-op after fix
-    env.set_remove_comments(false);
-    EXPECT_TRUE(env.get_remove_comments());
-}
-
 TEST_F(ParamTest, Cache) {
     Env env;
     EXPECT_EQ(nullptr, env.get_cache("key"));
@@ -173,5 +174,4 @@ TEST_F(ParamTest, NamedCounterStorage) {
     Env moved(std::move(env));
     EXPECT_EQ(7u, moved.counter_value("a"));
     EXPECT_EQ(2147483648u, moved.counter_value("b"));
-    EXPECT_TRUE(empty());
 }

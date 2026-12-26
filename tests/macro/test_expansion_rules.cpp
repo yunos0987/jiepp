@@ -7,10 +7,9 @@
 
 class ExpansionRulesTest : public JieppTest {
 protected:
-    // Runs `src` as the jiepp command does (continue mode) and returns the
+    // Runs `src` as the jiepp command does (errors counted, processing goes on) and returns the
     // output; the diagnostics are left for diags().
     std::string pp_continue(const std::string& src) {
-        Issue::ContinueMode guard({});
         auto env = setup();
         return pp(src, env);
     }
@@ -63,7 +62,6 @@ TEST_F(ExpansionRulesTest, VaOptOfArgumentsThatExpandToNothing) {
                         "{#define VQ(...) __VA_OPT__(y) @@ z}{#define VE(...) [__VA_OPT__(a) __VA_ARGS__]}"
                         "{#define VN(x,...) [__VA_OPT__(a)]}{#define VA(args...) [__VA_OPT__(a)]}"
                         "VS(EMPTY) VP(EMPTY) VQ(EMPTY) VE(EMPTY) VN(1,EMPTY) VA(EMPTY)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionRulesTest, VaOptExpandsTheArgumentsOnce) {
@@ -81,7 +79,6 @@ TEST_F(ExpansionRulesTest, VaOptExpandsTheArgumentsOnce) {
     EXPECT_EQ("[]", pp("{#define V(...) [__VA_OPT__(x)]}V(__nosplit())"));
     // __VA_ARGC__ still counts the arguments as written.
     EXPECT_EQ("1 0", pp("{#define EMPTY}{#define N(...) __VA_ARGC__}N(EMPTY) N()"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- `@` in a function-like body must name a parameter (SPEC §3.2) ----
@@ -147,7 +144,6 @@ TEST_F(ExpansionRulesTest, ObjectMacroAtIsAnOrdinaryToken) {
     // clang: `# x #x # -#`, `#__VA_ARGS__ ##`, no diagnostic.
     EXPECT_EQ("@ x @x @ -@", pp("{#define H @ x}{#define H2 @x}{#define H3 @}H H2 H3 -H3"));
     EXPECT_EQ("@__VA_ARGS__ @@", pp("{#define O @__VA_ARGS__}{#define P @ @@ @}O P"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- the whitespace around `@` and `@@` in a redefinition (SPEC §3.6) ----
@@ -172,7 +168,6 @@ TEST_F(ExpansionRulesTest, DeferredExpansion) {
                              "{#define R() x DEFER(R_I)()()}{#define R_I() R}";
     EXPECT_EQ("x x R_I ()()\nx x x R_I ()()\nx R_I ()()",
               pp(defs + "EXPAND(R())\nEXPAND(EXPAND(R()))\nR()"));
-    EXPECT_TRUE(empty());
 }
 
 namespace {
@@ -199,7 +194,6 @@ TEST_F(ExpansionRulesTest, DeferredRecursionWithEval) {
               "INC_INC_INC_INC_INC_INC_INC_INC_4 INC_INC_INC_INC_INC_INC_INC_INC_INC_4 "
               "LOOP_I ()(INC_INC_INC_INC_INC_INC_INC_INC_INC_INC_4)",
               pp(kEvalDefs + "EVAL(LOOP(0))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionRulesTest, RecursionStillStops) {
@@ -210,7 +204,6 @@ TEST_F(ExpansionRulesTest, RecursionStillStops) {
               pp(defs + "A B f(1)(2)(3) EXPAND(A) EXPAND(f(1)(2))"));
     EXPECT_EQ("1 AA(2) 1 AA(2) 1 AA(2)", pp(defs + "AA(1)(2) EXPAND(AA(1))(2) EXPAND(AA(1)(2))"));
     EXPECT_EQ("Z", pp("{#define Z EXPAND(Z)}{#define EXPAND(...) __VA_ARGS__}Z"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionRulesTest, DeferredExpansionStillHitsTheLimits) {
@@ -248,7 +241,6 @@ TEST_F(ExpansionRulesTest, BodyEdgeCommentsAreKept) {
     // -nC removes them, as before.
     Env env = setup({}, /*remove_comments=*/true);
     EXPECT_EQ("[1] [1]", pp("{#define O 1 /* c */}{#define P /* c */ 1}[O] [P]", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionRulesTest, BodyEdgeCommentsAreWhitespaceInARedefinition) {
@@ -257,7 +249,6 @@ TEST_F(ExpansionRulesTest, BodyEdgeCommentsAreWhitespaceInARedefinition) {
     // keeps comments as tokens and warns for O, P and R.)
     pp("{#define O 1 /* c */}{#define O 1}{#define P 1}{#define P /* c */ 1}"
        "{#define R 1 /* c */}{#define R 1 /* d */}");
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionRulesTest, IdenticalRedefinitionKeepsTheFirstDefinition) {
@@ -279,7 +270,6 @@ TEST_F(ExpansionRulesTest, IdenticalRedefinitionKeepsTheFirstDefinition) {
 TEST_F(ExpansionRulesTest, UnclosedCommentEndingABodyIsLeftOut) {
     // PP20 as before; the comment is not kept in the body, where it would
     // swallow the text after each use.
-    Issue::ContinueMode guard({});
     EXPECT_EQ("1 tail\n", pp("{#define U 1 (* open}\nU tail\n").substr(1));
     EXPECT_EQ(codes_of(diags()), (Strings{"PP20"}));
 }

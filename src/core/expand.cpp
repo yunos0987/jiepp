@@ -124,8 +124,8 @@ void dispatch_directive(const Token& t,
             // directive-operand diagnostics in directive_handlers.cpp.
             Issue::happen(classify_unknown_directive(key), Util::escape_line_breaks(key));
             // Like gcc/clang, an unrecognised but active directive's operand
-            // is still scanned for PP29 (only reached in continue mode: the
-            // happen() call above throws otherwise).
+            // is still scanned for PP29 (the error above is counted and
+            // processing goes on).
             if (!raw_arg.empty())
                 (void)jiepp::preprocessor_detail::lex_operand(raw_arg, true);
         }
@@ -196,9 +196,8 @@ void dispatch_directive(const Token& t,
                 // {#elif}/{#else} in this same group; a later {#else} still
                 // needs it to report ELSE_ERROR ("else after else"), matching
                 // gcc/clang's "#elif after #else"/"#else after #else" for
-                // `#if 0 / #else / #elif 1 / #else / #endif` (only reachable
-                // when the first ELIF_ERROR above does not itself abort
-                // processing, e.g. under Issue::ContinueMode).
+                // `#if 0 / #else / #elif 1 / #else / #endif` (the first
+                // ELIF_ERROR above is counted and processing goes on).
                 if (last.condition.has_value() && last.condition.value()) {
                     last.condition = false;
                 } else if (!last.condition.has_value()) {
@@ -285,8 +284,8 @@ void dispatch_directive(const Token& t,
     switch (kind) {
     case DirectiveToken::DEFINE: {
         // Echo under -dD only if a macro was actually defined: a {#define}
-        // rejected with an error (PP33/PP36/...) in continue mode or under
-        // {#ignore} defined nothing and must not appear in the -dD stream.
+        // rejected with an error (PP33/PP36/...), counted or under
+        // {#ignore}, defined nothing and must not appear in the -dD stream.
         // Default: echo the original text (already correctly encoded). Under
         // -nC the echo must not carry comments the definition dropped, so
         // print the stored definition the way -dM does (gcc/clang -dD
@@ -612,8 +611,7 @@ void raise_stack_exhausted(const Env& env) {
           " with a " + std::to_string(kib) + " KiB stack; retry with --recursion-limit greater than " +
           std::to_string(kib / 8));
     // STACK_EXHAUSTED is SEVERE: happen() always throws for it
-    // (ignore list, blockings and continue mode cannot stop it, see
-    // Issue::happen()). This explicit throw is defense-in-depth so a
+    // (the ignore list cannot stop it, see Issue::aborts()). This explicit throw is defense-in-depth so a
     // future change there cannot silently turn this back into a
     // stack overflow.
     throw Issue::Exception(Issue::Code::STACK_EXHAUSTED);
@@ -634,9 +632,11 @@ struct ExpansionDepthGuard {
             raise_stack_exhausted(env);
         env.inc_expansion_depth();
         if (env.expansion_depth() > env.get_max_expansion_depth()) {
-            // U6: ISSUE() throws before this constructor finishes, so this
-            // object never completes construction and its destructor never
-            // runs -- without this catch, the increment above would leak,
+            // U6: unless PP60 is ignored ({#ignore PP60}: ISSUE() returns and
+            // expansion goes deeper), ISSUE() throws before this constructor
+            // finishes, so this object never completes construction and its
+            // destructor never runs -- without this catch, the increment
+            // above would leak,
             // permanently inflating expansion_depth() for the rest of the
             // process (observable e.g. in a caller that catches the
             // exception and keeps using the same Env).
@@ -743,20 +743,24 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 
 // The __has_include(...) operator (SPEC 7.5): the branch of expand() for the
 // keyword `kw`, already taken from `work`, while the transient 'defined'
-// operator is active and not suspended -- in an {#if}/{#elif} condition and
-// in the expression of __assert and __counter_set, written there or made by
-// a macro, like gcc/clang. A keyword not followed by '(' is an operand error
+// operator is active and not suspended -- in an {#if}/{#elif} condition
+// (eval_cond_str()) and in the expression of __assert and __counter_set
+// (eval_cond_value_tokens()), written there or made by a macro, like
+// gcc/clang. A keyword not followed by '(' (whitespace may come between
+// them) is an operand error
 // reported through `defop` (PP52 "missing '('", the whole condition false,
 // like __has_builtin and gcc/clang); in a sandbox build it is an ordinary
 // identifier (false is returned). Returns false, leaving `work` as it was,
 // for a call that the main loop can pass through itself; otherwise the call
 // has been consumed and its result, or the text of a malformed call, written
 // to `ots`. A malformed call is left as text so the evaluator reports it
-// (PP52), as before.
+// (PP52), as before: for a malformed header name or macro-expanded operand,
+// the tokens read (the expanded ones, for a macro) are copied to `ots` after
+// the keyword.
 //
 // The operand follows the path rules of {#include} (SPEC §7) and gcc/clang:
-// - a terminated string literal right after the '(' is the path, decoded
-//   (PP21) whether or not a ')' follows it;
+// - a terminated string literal (is_terminated_literal()) right after the
+//   '(' is the path, decoded (PP21) whether or not a ')' follows it;
 // - a '<' right after the '(' starts a header name up to the first '>'
 //   character (read_header_name()), not macro-expanded;
 // - an identifier that names a macro starts an operand that is
@@ -773,7 +777,8 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 // no token is read by two header names; the same holds for the operand of a
 // macro-expanded call once its ')' is found, and when the ')' is not there
 // the search reads to the end of `work` once and consumes everything it read
-// as the text of the malformed call.
+// as the text of the malformed call. The HasIncludeTest *_TimingGuard tests
+// (tests/core/test_has_include.cpp) check this.
 // In a sandbox build the operator is a filesystem probe: its first use in a
 // condition is PP62 (sandbox_has_include_reported()), and the call is left
 // as text.
@@ -940,6 +945,8 @@ std::vector<Token> subst_object_macro(ObjectMacro& om, const Token& name, Env& e
 } // namespace
 
 std::vector<Token>& expand(const std::vector<Token>& its, std::vector<Token>& ots, Env& env) {
+    // Errors count in the Env, with no reset (preprocess() resets it).
+    Issue::CountInto count_errors(env.error_count_sink());
     return jiepp::preprocessor_detail::expand_reversed(
         std::vector<Token>(its.rbegin(), its.rend()), ots, env);
 }
@@ -1026,9 +1033,9 @@ std::vector<Token>& jiepp::preprocessor_detail::expand_reversed(std::vector<Toke
         }
 
         // ── __has_include(...) operator (SPEC 7.5) ──
-        // In the same places as __has_builtin, also before the macro lookup;
-        // without a '(' after it the keyword is an operand error (PP52; an
-        // identifier in a sandbox build).
+        // In the same places as __has_builtin, also before the hide-set
+        // check and the macro lookup; without a '(' after it the keyword is
+        // an operand error (PP52; an identifier in a sandbox build).
         if (t.type == Token::ANY && t.text.size() == 13 && t.text[0] == '_' &&
             t.text == "__has_include") {
             auto* hi_defop = dynamic_cast<DefinedOperator*>(env.lookup("defined"));
@@ -1619,6 +1626,8 @@ std::vector<Token>& expand(const std::string& filepath,
                            bool main_input,
                            const Issue::IncludeOrigin& origin)
 {
+    // Errors count in the Env, with no reset (preprocess() resets it).
+    Issue::CountInto count_errors(env.error_count_sink());
     // An empty path names no file, whatever directory it would be joined
     // onto: a plain, non-aborting error (gcc/clang "empty filename"; the
     // input goes on), unlike a path that is missing (PP11) or is a directory
@@ -1686,9 +1695,10 @@ std::vector<Token>& expand(const std::string& filepath,
     ots.push_back(Token::line_pragma(0, disppath, env.is_standard_pragma_style()));
     ots.push_back(Token::newline());
     // The work stack is the one copy of the cached tokens this include
-    // makes: built reversed, and with comments removed in place under -nC
-    // (the cache keeps the tokens as lexed, since comment removal can be
-    // switched between runs on one Env, Param::set_remove_comments()), so a
+    // makes: built reversed, and with comments removed in place
+    // (iec3_remove_comments()) under -nC (the cache keeps the tokens as
+    // lexed, since comment removal can be switched between runs on one Env,
+    // Param::set_remove_comments()), so a
     // header included again and again under -nC is not copied twice.
     std::vector<Token> work;
     {

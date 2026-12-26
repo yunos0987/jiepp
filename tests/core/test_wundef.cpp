@@ -53,7 +53,6 @@ protected:
 
 TEST_F(WundefTest, OffByDefault) {
     EXPECT_EQ("n", pp("{#if FOO}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(WundefTest, WarnsUndefinedIdentifier) {
@@ -186,13 +185,11 @@ TEST_F(WundefTest, NonShortCircuitOperators) {
 
 TEST_F(WundefTest, FloatLeftIsLive) {
     enable();
-    Issue::ContinueMode guard({});
     EXPECT_THAT(undefs("1.5 \\and\\ FOO"), ElementsAre("PP54 FOO", "PP50"));
 }
 
 TEST_F(WundefTest, AssertAndCounterSet) {
     enable();
-    Issue::ContinueMode guard({});
     Env env = setup();
     pp("__assert(FOO, m)", env);
     EXPECT_THAT(tags(), ElementsAre("PP54 FOO", "PP91"));
@@ -206,13 +203,11 @@ TEST_F(WundefTest, AssertAndCounterSet) {
 TEST_F(WundefTest, IgnoreSuppresses) {
     enable();
     EXPECT_EQ("n", pp("{#ignore PP54}{#if FOO}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 #endif
 
 TEST_F(WundefTest, SuppressionAndPromotion) {
     enable();
-    Issue::ContinueMode guard({});
 
     Issue::suppress_warnings_ = true;
     pp("{#if FOO}{#endif}");
@@ -229,7 +224,6 @@ TEST_F(WundefTest, SuppressionAndPromotion) {
 
     // Switched on, -Werror promotes it.
     enable();
-    Issue::ContinueMode guard2({});
     pp("{#if FOO}{#endif}");
     EXPECT_THAT(message(), HasSubstr("error: PP54: 'FOO' is not defined, evaluates to 0"));
     EXPECT_EQ(1, Issue::error_count_);
@@ -237,9 +231,8 @@ TEST_F(WundefTest, SuppressionAndPromotion) {
 
 // -Werror=undef (SPEC 5.3, 16): Issue::add_werror(PP54) switches the code on
 // and reports it as an error; the state is reset by the fixture TearDown.
-TEST_F(WundefTest, WerrorUndefContinueMode) {
+TEST_F(WundefTest, WerrorUndefCounted) {
     Issue::add_werror(Issue::Code::UNDEFINED_IDENTIFIER);
-    Issue::ContinueMode guard({});
     Env env = setup();
 
     pp("{#if FOO}{#endif}", env);
@@ -265,21 +258,9 @@ TEST_F(WundefTest, WerrorUndefContinueMode) {
 #endif
 }
 
-// Without ContinueMode the promoted warning throws at the first one.
-TEST_F(WundefTest, WerrorUndefLibraryThrows) {
-    Issue::add_werror(Issue::Code::UNDEFINED_IDENTIFIER);
-    try {
-        pp("{#if FOO}{#endif}");
-        FAIL() << "expected Issue::Exception";
-    } catch (const Issue::Exception& e) {
-        EXPECT_EQ(Issue::Code::UNDEFINED_IDENTIFIER, e.code);
-    }
-}
-
 // PP54 is not an evaluation failure: __assert still reports PP91 after it.
 TEST_F(WundefTest, WerrorUndefAssert) {
     Issue::add_werror(Issue::Code::UNDEFINED_IDENTIFIER);
-    Issue::ContinueMode guard({});
     pp("__assert(FOO, m)");
     auto msgs = messages();
     ASSERT_EQ(2u, msgs.size());
@@ -292,7 +273,6 @@ TEST_F(WundefTest, WerrorUndefAssert) {
 // it but it is still counted.
 TEST_F(WundefTest, WerrorUndefWithSuppressAndSilent) {
     Issue::add_werror(Issue::Code::UNDEFINED_IDENTIFIER);
-    Issue::ContinueMode guard({});
     Issue::suppress_warnings_ = true;
     pp("{#if FOO}{#endif}");
     EXPECT_THAT(message(), HasSubstr("error: PP54: 'FOO'"));
@@ -308,18 +288,15 @@ TEST_F(WundefTest, SilentHides) {
     enable();
     Issue::silent_ = true;
     pp("{#if FOO}{#endif}");
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(WundefTest, SyntaxErrorAfterIdentifier) {
     enable();
-    Issue::ContinueMode guard({});
     EXPECT_THAT(undefs("FOO 1"), ElementsAre("PP54 FOO", "PP52"));
 }
 
 TEST_F(WundefTest, DefinedOperandErrorSkipsEvaluation) {
     enable();
-    Issue::ContinueMode guard({});
     EXPECT_THAT(undefs("defined 1 \\or\\ FOO"), ElementsAre("PP40"));
 }
 
@@ -327,7 +304,6 @@ TEST_F(WundefTest, DefinedOperandErrorSkipsEvaluation) {
 // the next condition must not be treated as unevaluated.
 TEST_F(WundefTest, ParseErrorInDeadOperandLeavesNoStaleDepth) {
     enable();
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_THAT(undefs("FALSE \\and\\ BAR 1", env), ElementsAre("PP52"));
     EXPECT_THAT(undefs("X1", env), ElementsAre("PP54 X1"));
@@ -335,7 +311,6 @@ TEST_F(WundefTest, ParseErrorInDeadOperandLeavesNoStaleDepth) {
 
 TEST_F(WundefTest, ReportsDirectiveLine) {
     enable();
-    Issue::ContinueMode guard({});
     pp("\n\n{#if FOO}{#endif}");
     EXPECT_EQ("<unknown location>:3.0: warning: PP54: 'FOO' is not defined, evaluates to 0",
               message());
@@ -358,14 +333,12 @@ TEST_F(WundefTest, CastsAcceptAnyCase) {
     EXPECT_EQ("y", pp("{#if bool#1}y{#endif}", env));
     EXPECT_EQ("y", pp("{#if wOrD#2 = WORD#2}y{#endif}", env));
     EXPECT_EQ("y", pp("{#if lword#3 = LWORD#3}y{#endif}", env));
-    EXPECT_TRUE(empty());
 }
 
 // After a division by zero, PP54 is not reported for the rest of the
 // expression; before it, it is (clang -Wundef: `1/0 + FOO` gives only the
 // division error, `FOO + 1/0` the warning, then the error).
 TEST_F(WundefTest, NothingAfterDivisionByZero) {
-    Issue::ContinueMode guard({});
     enable();
     EXPECT_THAT(undefs("1/0 + FOO + BAR"), ElementsAre("PP52"));
     EXPECT_THAT(undefs("FOO + 1/0"), ElementsAre("PP54 FOO", "PP52"));

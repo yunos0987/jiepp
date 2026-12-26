@@ -34,7 +34,6 @@ TEST_F(LexerLiteralTest, DateLiterals) {
     expect_tokens({make(Token::ANY, "DATE_AND_TIME"), make(Token::ANY, "#"),
                    make(Token::ANY, "1978-9-01-12:34:56.78"), make(Token::ANY, "xyz")},
                   "DATE_AND_TIME#1978-9-01-12:34:56.78xyz");
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LexerLiteralTest, TimeLiterals) {
@@ -46,7 +45,6 @@ TEST_F(LexerLiteralTest, TimeLiterals) {
     expect_tokens({make(Token::ANY, "LTIME"), make(Token::ANY, "#"),
                    make(Token::ANY, "-234sx"), make(Token::ANY, "yz")},
                   "LTIME#-234sxyz");
-    EXPECT_TRUE(empty());
 }
 
 // ---- numbers ----
@@ -88,7 +86,6 @@ TEST_F(LexerLiteralTest, Numbers) {
     expect_tokens({make(Token::ANY, "2.0e+0")}, "2.0e+0");
     expect_tokens({make(Token::ANY, "3.0E-4")}, "3.0E-4");
     expect_tokens({make(Token::ANY, "1e0")}, "1e0");
-    EXPECT_TRUE(empty());
 }
 
 // ---- string literal passthrough ----
@@ -96,7 +93,6 @@ TEST_F(LexerLiteralTest, Numbers) {
 TEST_F(LexerLiteralTest, String1) {
     EXPECT_EQ("'abc'",                    pp("'abc'"));
     EXPECT_EQ("'abc','$0041$$$n$'$\"$t'", pp("'abc','$0041$$$n$'$\"$t'"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LexerLiteralTest, String2) {
@@ -122,7 +118,6 @@ TEST_F(LexerLiteralTest, DollarNewlineContinuationCountsLines) {
     // A plain (non-escaped) newline inside a string is not reachable (the
     // scanner stops at the quote or bare newline), so only $-escaped ones
     // contribute to num_of_lines here.
-    EXPECT_TRUE(empty());
 }
 
 // ---- adjacent string literals: Python-compatible merging across whitespace ----
@@ -132,7 +127,6 @@ TEST_F(LexerLiteralTest, StringSequence1) {
     EXPECT_EQ("'\xE5\x88\xB6\xE5\xBE\xA1\xF0\x9F\x91\x8D\xEF\xB8\x8F'   ",
               pp("'\xE5\x88\xB6\xE5\xBE\xA1'   '\xF0\x9F\x91\x8D\xEF\xB8\x8F'"));
     EXPECT_EQ("'abcdef'    ", pp("'ab'   'cd' 'ef'"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LexerLiteralTest, StringSequence2) {
@@ -140,7 +134,6 @@ TEST_F(LexerLiteralTest, StringSequence2) {
     EXPECT_EQ("\"\xE5\x88\xB6\xE5\xBE\xA1\xF0\x9F\x91\x8D\xEF\xB8\x8F\"   ",
               pp("\"\xE5\x88\xB6\xE5\xBE\xA1\"   \"\xF0\x9F\x91\x8D\xEF\xB8\x8F\""));
     EXPECT_EQ("\"abcdef\"    ", pp("\"ab\"   \"cd\" \"ef\""));
-    EXPECT_TRUE(empty());
 }
 
 // ---- zombie WS/newline token regression (F1) ----
@@ -173,7 +166,6 @@ TEST_F(LexerLiteralTest, StringLiteralNotFirstTokenLeavesNoZombie) {
     // The stream contains exactly one physical newline; a zombie would
     // double-count it.
     EXPECT_EQ(1, total_num_of_lines);
-    EXPECT_TRUE(empty());
 }
 
 // ---- extended sequence cases ----
@@ -194,7 +186,6 @@ TEST_F(LexerLiteralTest, StringSequence1Extended) {
     EXPECT_EQ("'abcd'    (*x*) 'ef'", pp("'ab'   'cd' (*x*) 'ef'"));
     EXPECT_EQ("'ab' (*x*) 'cdef'   ", pp("'ab' (*x*) 'cd'   'ef'"));
     EXPECT_EQ("\"ab\" 'cd'", pp("\"ab\" 'cd'"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LexerLiteralTest, StringSequence2Extended) {
@@ -213,7 +204,6 @@ TEST_F(LexerLiteralTest, StringSequence2Extended) {
     EXPECT_EQ("\"abcd\"    (*x*) \"ef\"", pp("\"ab\"   \"cd\" (*x*) \"ef\""));
     EXPECT_EQ("\"ab\" (*x*) \"cdef\"   ", pp("\"ab\" (*x*) \"cd\"   \"ef\""));
     EXPECT_EQ("'ab' \"cd\"", pp("'ab' \"cd\""));
-    EXPECT_TRUE(empty());
 }
 
 // ---- long chains of adjacent literals (linear-time merge) ----
@@ -236,7 +226,6 @@ TEST_F(LexerLiteralTest, MergedChainKeepsTokensAndLineCounts) {
                    make(Token::C, "(*x*)"), make(Token::STRING, "'cd'"),
                    make(Token::WS, " ")},
                   "'a' 'b'(*x*)'c' 'd'");
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LexerLiteralTest, MergedChainOfManyLiteralsMatchesExpectedText) {
@@ -260,7 +249,6 @@ TEST_F(LexerLiteralTest, MergedChainOfManyLiteralsMatchesExpectedText) {
     std::vector<Token> expected{make(Token::STRING, merged)};
     expected.insert(expected.end(), ws.begin(), ws.end());
     expect_tokens(expected, src);
-    EXPECT_TRUE(empty());
 }
 
 // ---- Release-only timing guard for the literal merge ----
@@ -302,6 +290,5 @@ TEST_F(LexerLiteralTest, AdjacentLiteralMergeIsLinear_TimingGuard) {
 
     check(" ", 0);
     check("\n", 1);
-    EXPECT_TRUE(empty());
 }
 #endif

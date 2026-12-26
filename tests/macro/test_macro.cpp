@@ -16,7 +16,6 @@ TEST_F(MacroTest, Counter) {
     EXPECT_EQ("(* __COUNTER__ *)", pp("(* __COUNTER__ *)"));
     // Inside /* */ comment: not expanded
     EXPECT_EQ("/* __COUNTER__ */", pp("/* __COUNTER__ */"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MacroTest, FileRegular) {
@@ -28,16 +27,12 @@ TEST_F(MacroTest, FileRegular) {
     Issue::push({1, "b.iec"});
     EXPECT_EQ("'b.iec';'b.iec';__file__;", pp("__FILE__;__FILE__;__file__;"));
     Issue::pop();
-
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MacroTest, FileEscape) {
     Issue::push({1, "'$'"});
     EXPECT_EQ(";'$27$$$27';", pp(";__FILE__;"));
     Issue::pop();
-
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MacroTest, Date) {
@@ -47,14 +42,12 @@ TEST_F(MacroTest, Date) {
     std::regex pattern(
         R"('(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ( [1-9]|[12][0-9]|30|31) (2[0-9]{3})')");
     EXPECT_TRUE(std::regex_match(result, pattern)) << "unexpected date format: " << result;
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MacroTest, Time) {
     auto result = pp("__TIME__");
     std::regex pattern(R"('(0[0-9]|1[0-9]|2[0-3]):([0-5][0-9]):([0-5][0-9])')");
     EXPECT_TRUE(std::regex_match(result, pattern)) << "unexpected time format: " << result;
-    EXPECT_TRUE(empty());
 }
 
 namespace {
@@ -82,7 +75,6 @@ TEST_F(MacroTest, DateAndTimeComeFromTheStartTime) {
 
     env.set_start_time(local_time_t(2021, 12, 25, 23, 59, 58));
     EXPECT_EQ("'Dec 25 2021' '23:59:58'", pp("__DATE__ __TIME__", env));
-    EXPECT_TRUE(empty());
 }
 
 // The clock is read once, when the Env is made: an Env whose start time is in
@@ -139,7 +131,6 @@ TEST_F(MacroTest, TimeStampPadsTheDay) {
     }
     std::error_code ec;
     fs::remove(file, ec);
-    EXPECT_TRUE(empty());
 }
 #endif
 
@@ -182,5 +173,4 @@ TEST_F(MacroTest, Line) {
         "8;\n"
         "__line__;\n";
     EXPECT_EQ(expected, pp(input));
-    EXPECT_TRUE(empty());
 }

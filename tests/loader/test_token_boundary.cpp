@@ -61,7 +61,6 @@ TEST_F(TokenBoundaryTest, NoSpaceWhereTheBoundaryStays) {
     EXPECT_FALSE(iec3_needs_space("'abc", "x"));
     EXPECT_FALSE(iec3_needs_space("", "x"));
     EXPECT_FALSE(iec3_needs_space("x", ""));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(TokenBoundaryTest, MayJoinIsANecessaryCondition) {
@@ -155,7 +154,6 @@ TEST_F(TokenBoundaryTest, PastedTokenType) {
     // The lexer reports nothing while it reads these.
     EXPECT_EQ(std::nullopt, iec3_pasted_token_type("(*", "x"));
     EXPECT_EQ(std::nullopt, iec3_pasted_token_type("{", "x"));
-    EXPECT_TRUE(empty());
 }
 
 // The `ident` argument: whether the pasted text is identifier characters
@@ -182,5 +180,4 @@ TEST_F(TokenBoundaryTest, PastedTokenTypeIdent) {
     EXPECT_EQ(R(std::nullopt, false), paste("ab", ".", true));
     EXPECT_EQ(R(std::nullopt, false), paste("ab", "", true));
     EXPECT_EQ(R(std::nullopt, false), paste("", "b", false));
-    EXPECT_TRUE(empty());
 }

@@ -19,33 +19,36 @@ class SandboxDirectiveTest : public JieppTest {};
 // ---- Blocked directives produce SANDBOX_RESTRICTED_DIRECTIVE ----
 
 TEST_F(SandboxDirectiveTest, IncludeBlocked) {
-    EXPECT_THROW(pp("{#include 'dummy.iec'}"), Issue::Exception);
+    (void)pp("{#include 'dummy.iec'}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
 TEST_F(SandboxDirectiveTest, SincludeBlocked) {
-    EXPECT_THROW(pp("{#sinclude 'dummy.iec'}"), Issue::Exception);
+    (void)pp("{#sinclude 'dummy.iec'}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
 TEST_F(SandboxDirectiveTest, SyspathBlocked) {
-    EXPECT_THROW(pp("{#syspath '/tmp'}"), Issue::Exception);
+    (void)pp("{#syspath '/tmp'}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
 TEST_F(SandboxDirectiveTest, MaxIncludeDepthBlocked) {
-    EXPECT_THROW(pp("{#max_include_depth 10}"), Issue::Exception);
+    (void)pp("{#max_include_depth 10}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
 TEST_F(SandboxDirectiveTest, IgnoreBlocked) {
-    EXPECT_THROW(pp("{#ignore PP41}"), Issue::Exception);
+    (void)pp("{#ignore PP41}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
 TEST_F(SandboxDirectiveTest, HasIncludeBlocked) {
-    EXPECT_THROW(pp("{#if __has_include('dummy.iec')}YES{#endif}"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
+    // PP62, then the call text stays in the expression (PP52).
+    (void)pp("{#if __has_include('dummy.iec')}YES{#endif}");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE,
+                                        Issue::Code::INVALID_EXPRESSION}),
+              codes());
 }
 
 // ---- R4 follow-up U8: PP62 only for an actual __has_include(...) use ----
@@ -87,27 +90,28 @@ TEST_F(SandboxDirectiveTest, KeywordSuffixMacroNotBlocked) {
                 "{#if weird__has_include('foo') = 99}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, r.find("YES"));
     EXPECT_EQ(std::string::npos, r.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 // X4: regression -- an actual __has_include(...) use is still PP62.
 TEST_F(SandboxDirectiveTest, HasIncludeCallStillBlocked) {
-    EXPECT_THROW(pp("{#if __has_include ('dummy.iec')}YES{#endif}"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
+    (void)pp("{#if __has_include ('dummy.iec')}YES{#endif}");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE,
+                                        Issue::Code::INVALID_EXPRESSION}),
+              codes());
 }
 
 TEST_F(SandboxDirectiveTest, MaxExpansionDepthBlocked) {
-    EXPECT_THROW(pp("{#max_expansion_depth 100}"), Issue::Exception);
+    (void)pp("{#max_expansion_depth 100}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
 TEST_F(SandboxDirectiveTest, MaxIfNestingBlocked) {
-    EXPECT_THROW(pp("{#max_if_nesting 100}"), Issue::Exception);
+    (void)pp("{#max_if_nesting 100}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
 TEST_F(SandboxDirectiveTest, MaxBlankLinesBlocked) {
-    EXPECT_THROW(pp("{#max_blank_lines 2}"), Issue::Exception);
+    (void)pp("{#max_blank_lines 2}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
@@ -116,24 +120,21 @@ TEST_F(SandboxDirectiveTest, MaxBlankLinesBlocked) {
 TEST_F(SandboxDirectiveTest, DefineAllowed) {
     auto result = pp("{#define N 42};N");
     EXPECT_EQ(";42", result);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxDirectiveTest, UndefAllowed) {
     auto result = pp("{#define N 42}{#undef N};N");
     EXPECT_EQ(";N", result);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxDirectiveTest, IfElseAllowed) {
     auto result = pp("{#if 1}YES{#else}NO{#endif}");
     EXPECT_NE(std::string::npos, result.find("YES"));
     EXPECT_EQ(std::string::npos, result.find("NO"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxDirectiveTest, ErrorAllowed) {
-    EXPECT_THROW(pp("{#error test message}"), Issue::Exception);
+    (void)pp("{#error test message}");
     EXPECT_EQ(Issue::Code::ERROR_MESSAGE, code());
 }
 
@@ -146,7 +147,6 @@ TEST_F(SandboxDirectiveTest, WarningAllowed) {
 // allowed; their message goes through the same report_message() as
 // {#error}, so control characters are stripped the same way.
 TEST_F(SandboxDirectiveTest, BuiltinErrorAllowedAndStripsControlChars) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("a  b", pp("a __error(x\x01y\x1b" "z) b"));
     EXPECT_EQ("", pp("__assert(0, p\x01q)"));
     auto ms = messages();
@@ -161,7 +161,6 @@ TEST_F(SandboxDirectiveTest, BuiltinErrorAllowedAndStripsControlChars) {
 // text (whose continuation bytes include 0x80-0x9F) are kept; '\t' is kept
 // and an LF from $n still splits the message onto two lines.
 TEST_F(SandboxDirectiveTest, MessageStripsDelAndC1Controls) {
-    Issue::ContinueMode guard({});
     // DEL, U+0080, U+009B, U+009F removed; U+007E '~', U+00A0 and
     // "\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E" (Japanese text, whose bytes
     // include 0x97, 0x9C and 0x9E as continuation bytes) kept.
@@ -283,7 +282,6 @@ bool free_of_controls(const std::string& s) {
 // a C2 80 - C2 9F pair behind. A lone 0x80-0x9F not preceded by a kept C2,
 // a trailing C2 and C2 followed by another byte are kept.
 TEST_F(SandboxDirectiveTest, MessageStripLeavesNoReassembledC1Pair) {
-    Issue::ContinueMode guard({});
     struct Case { const char* name; std::string in; std::string out; };
     const std::vector<Case> cases = {
         {"C2 01 9B", "P\xC2\x01\x9BQ", "PQ"},
@@ -348,7 +346,6 @@ TEST_F(SandboxDirectiveTest, MessageStripLeavesNoReassembledC1Pair) {
 // evaluator reports the call text that stays in the expression (PP52), the
 // same pair as {#if __has_include('x')}; no PP91 is stacked on top.
 TEST_F(SandboxDirectiveTest, AssertHasIncludeIsPP62AndPP52) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ(";", pp("__assert(__has_include('dummy.iec'), m);"));
     auto cs = codes();
     ASSERT_EQ(2u, cs.size());
@@ -362,7 +359,6 @@ TEST_F(SandboxDirectiveTest, AssertHasIncludeIsPP62AndPP52) {
 // counter name is checked as written). Tests marked "guard" pinned the rule
 // of the former pre-scan.
 TEST_F(SandboxDirectiveTest, AssertNestedMessageHasIncludeIsNotPP62) {
-    Issue::ContinueMode guard({});
     using C = Issue::Code;
     auto run = [this](const std::string& src) {
         pp(src);
@@ -389,7 +385,6 @@ TEST_F(SandboxDirectiveTest, AssertNestedMessageHasIncludeIsNotPP62) {
 // expansion reports the operator once, then the evaluator reports the call
 // text that stays in the expression (as AssertHasIncludeIsPP62AndPP52).
 TEST_F(SandboxDirectiveTest, AssertNestedExpressionHasIncludeIsPP62Once) {
-    Issue::ContinueMode guard({});
     using C = Issue::Code;
     auto run = [this](const std::string& src) {
         pp(src);
@@ -404,7 +399,6 @@ TEST_F(SandboxDirectiveTest, AssertNestedExpressionHasIncludeIsPP62Once) {
 // guard: calls that are not one of the five built-ins, or that no longer are,
 // keep their arguments in the expression.
 TEST_F(SandboxDirectiveTest, AssertNestedNonBuiltinCallsStillPP62) {
-    Issue::ContinueMode guard({});
     using C = Issue::Code;
     auto run = [this](const std::string& src) {
         pp(src);
@@ -426,7 +420,6 @@ TEST_F(SandboxDirectiveTest, AssertNestedNonBuiltinCallsStillPP62) {
 // An unclosed nested call extends to the end of the operand and reports PP34
 // itself; the operator inside it is not reported.
 TEST_F(SandboxDirectiveTest, AssertUnclosedNestedBuiltinCallIsPP34Only) {
-    Issue::ContinueMode guard({});
     using C = Issue::Code;
     auto run = [this](const std::string& src) {
         pp(src);
@@ -441,7 +434,6 @@ TEST_F(SandboxDirectiveTest, AssertUnclosedNestedBuiltinCallIsPP34Only) {
 // guard: a __has_include call is met before the built-in call inside it, so
 // the operator is reported.
 TEST_F(SandboxDirectiveTest, AssertBuiltinInsideHasIncludeCall) {
-    Issue::ContinueMode guard({});
     using C = Issue::Code;
     auto run = [this](const std::string& src) {
         pp(src);
@@ -461,7 +453,6 @@ TEST_F(SandboxDirectiveTest, AssertBuiltinInsideHasIncludeCall) {
 // the name after it, and the operator in the parenthesized expression that
 // follows is reported.
 TEST_F(SandboxDirectiveTest, AssertMacroProducedBuiltinCall) {
-    Issue::ContinueMode guard({});
     using C = Issue::Code;
     auto run = [this](const std::string& src) {
         pp(src);
@@ -476,7 +467,6 @@ TEST_F(SandboxDirectiveTest, AssertMacroProducedBuiltinCall) {
 // The {#if} condition follows the same rule as __assert: an operator in the
 // message of a nested call is not a use.
 TEST_F(SandboxDirectiveTest, IfConditionNestedBuiltinMessageIsNotPP62) {
-    Issue::ContinueMode guard({});
     using C = Issue::Code;
     EXPECT_EQ("A", pp("{#if __assert(1, __has_include('x')) 1}A{#endif}"));
     EXPECT_EQ((std::vector<C>{}), codes());
@@ -488,14 +478,12 @@ TEST_F(SandboxDirectiveTest, HasBuiltinAllowed) {
     EXPECT_EQ("y", pp("{#if __has_builtin(__assert)}y{#else}n{#endif}"));
     EXPECT_EQ("n", pp("{#if __has_builtin(__has_include)}y{#else}n{#endif}"));
     EXPECT_EQ("y", pp("{#if defined(__has_builtin)}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // __has_include is not a macro in a sandbox build (it reads as undefined), so
 // defining it is not a redefinition of a built-in: no PP35.
 TEST_F(SandboxDirectiveTest, DefineHasIncludeStaysSilent) {
     EXPECT_EQ("1", pp("{#define __has_include 1}__has_include"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- Expansion-step cap (PP64) applies in sandbox builds too ----
@@ -523,7 +511,7 @@ TEST_F(SandboxExpansionStepsTest, LowerLimitStopsBomb) {
 TEST_F(SandboxExpansionStepsTest, IgnoreStillBlockedAndNoDirective) {
     // {#ignore} is a sandbox-restricted directive, so it cannot be used to
     // suppress PP64 either.
-    EXPECT_THROW(pp("{#ignore PP64}"), Issue::Exception);
+    (void)pp("{#ignore PP64}");
     EXPECT_EQ(Issue::Code::SANDBOX_RESTRICTED_DIRECTIVE, code());
 }
 
@@ -534,7 +522,6 @@ class SandboxInfoLeakTest : public JieppTest {};
 TEST_F(SandboxInfoLeakTest, TimestampEmpty) {
     auto result = pp("__TIMESTAMP__");
     EXPECT_NE(std::string::npos, result.find("''"));
-    EXPECT_TRUE(empty());
 }
 
 // __BASE_FILE__ and __FILE_NAME__ are not blanked in sandbox builds: they
@@ -543,12 +530,11 @@ TEST_F(SandboxInfoLeakTest, FileNameMacrosNotBlanked) {
     EXPECT_EQ("'<unknown location>'", pp("__FILE__"));
     EXPECT_EQ("'<unknown location>'", pp("__BASE_FILE__"));
     EXPECT_EQ("'<unknown location>'", pp("__FILE_NAME__"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxInfoLeakTest, SetlineIgnoresFilepath) {
     // {#setline} with a filepath arg should not change the filename in errors
-    EXPECT_THROW(pp("{#line 10 'secret/path.iec'}{#error test}"), Issue::Exception);
+    (void)pp("{#line 10 'secret/path.iec'}{#error test}");
     EXPECT_EQ(Issue::Code::ERROR_MESSAGE, code());
     // The error output should NOT contain the secret path
     for (const auto& msg : messages()) {
@@ -564,13 +550,11 @@ TEST_F(SandboxInfoLeakTest, CounterWorks) {
     // __COUNTER__ produces Token::ANY "0", "1", ...
     EXPECT_NE(std::string::npos, result.find("0"));
     EXPECT_NE(std::string::npos, result.find("1"));
-    EXPECT_TRUE(empty());
 }
 
 // R2 (N18): named counters need no filesystem access, so they work.
 TEST_F(SandboxInfoLeakTest, NamedCounterWorks) {
     EXPECT_EQ("0 1 2 5", pp("__counter(a) __counter(a) __counter_peek(a) __counter_set(a, 5)__counter(a)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(SandboxInfoLeakTest, DateTimeWork) {
@@ -602,7 +586,6 @@ std::string only_message(const std::vector<std::string>& ms) {
 
 // PP41: {#line} decodes $hh in its operand and quotes it in the diagnostic.
 TEST_F(SandboxDiagnosticStripTest, SetLineOperandStripped) {
-    Issue::ContinueMode guard({});
     pp("{#line abc$1B[31mX$7FY}");
     const std::string m = only_message(messages());
     EXPECT_NE(std::string::npos,
@@ -635,7 +618,6 @@ TEST_F(SandboxDiagnosticStripTest, DefineMissingWhitespaceStripped) {
 // Other diagnostics quoting user text: the directive name (PP46), the
 // expression (PP52) and the directive text (PP49).
 TEST_F(SandboxDiagnosticStripTest, OtherOperandDiagnosticsStripped) {
-    Issue::ContinueMode guard({});
     {
         SCOPED_TRACE("PP46");
         pp("{#foo\x1B[31m}");
@@ -661,7 +643,6 @@ TEST_F(SandboxDiagnosticStripTest, OtherOperandDiagnosticsStripped) {
 // too (same rule as MessageStripLeavesNoReassembledC1Pair), and U+00A0 and
 // Japanese text are kept.
 TEST_F(SandboxDiagnosticStripTest, OperandStripLeavesNoReassembledC1Pair) {
-    Issue::ContinueMode guard({});
     struct Case { const char* name; std::string in; std::string out; };
     const std::vector<Case> cases = {
         {"C2 01 9B", "a$C2$01$9Bb", "ab"},
@@ -681,29 +662,33 @@ TEST_F(SandboxDiagnosticStripTest, OperandStripLeavesNoReassembledC1Pair) {
 
 // What a library caller receives: the diagnostic text written to the stream
 // it installed with Issue::set_output(), both the context and the file path
-// on the location stack stripped, and an Issue::Exception that carries only
-// the code (what() is the code name, never user text).
+// on the location stack stripped, and, for a code of the abort set, an
+// Issue::Exception that carries only the code (what() is the code name,
+// never user text).
 TEST_F(SandboxDiagnosticStripTest, LibraryCallerReceivesStrippedText) {
     std::ostringstream own;
     Issue::set_output(own);
     {
         Issue::LineGuard g(7, std::string("dir\x1B[31m/a\x7F\xC2\x9B.iec"));
+        // An ordinary ERROR is counted and processing goes on.
+        EXPECT_NO_THROW(Issue::happen(Issue::Code::INVALID_EXPRESSION, "x\x1By\xC2\x01\x9Bz\x7F"));
+        // A code of the abort set throws.
         try {
-            Issue::happen(Issue::Code::INVALID_EXPRESSION, "x\x1By\xC2\x01\x9Bz\x7F");
+            Issue::happen(Issue::Code::SEVERE_MESSAGE, "x\x1By\xC2\x01\x9Bz\x7F");
             ADD_FAILURE() << "expected Issue::Exception";
         } catch (const Issue::Exception& e) {
-            EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, e.code);
-            EXPECT_STREQ("INVALID_EXPRESSION", e.what());
+            EXPECT_EQ(Issue::Code::SEVERE_MESSAGE, e.code);
+            EXPECT_STREQ("SEVERE_MESSAGE", e.what());
         }
         // A message diagnostic through preprocess() under the same path.
-        EXPECT_THROW(pp("{#error m$1Bn}"), Issue::Exception);
+        (void)pp("{#error m$1Bn}");
     }
     Issue::set_output(output());
     std::istringstream i(own.str());
     std::vector<std::string> ms;
     for (std::string line; std::getline(i, line);)
         ms.push_back(PlainTextMessage::strip_source_location(line));
-    ASSERT_EQ(2u, ms.size());
+    ASSERT_EQ(3u, ms.size());
     // When narrow paths are not UTF-8 (a Windows process in an ANSI code
     // page, like this test binary) the path's C2 9B is not treated as a UTF-8
     // C1 control (see FilePathC1PairRule below); the context is input text
@@ -712,7 +697,9 @@ TEST_F(SandboxDiagnosticStripTest, LibraryCallerReceivesStrippedText) {
                                                            : "dir[31m/a\xC2\x9B.iec";
     EXPECT_EQ(path + ":7.0: error: PP52: Invalid expression; 'xyz'", ms[0]);
     EXPECT_EQ(0u, ms[1].find(path + ":")) << ms[1];
-    EXPECT_NE(std::string::npos, ms[1].find("PP91: 'mn'")) << ms[1];
+    EXPECT_NE(std::string::npos, ms[1].find("PP90: 'xyz'")) << ms[1];
+    EXPECT_EQ(0u, ms[2].find(path + ":")) << ms[2];
+    EXPECT_NE(std::string::npos, ms[2].find("PP91: 'mn'")) << ms[2];
 }
 
 // A-1: the UTF-8 C1 rule (C2 80 - C2 9F) is not applied to a file path when
@@ -725,11 +712,11 @@ TEST_F(SandboxDiagnosticStripTest, LibraryCallerReceivesStrippedText) {
 TEST_F(SandboxDiagnosticStripTest, FilePathC1PairRule) {
     std::ostringstream own;
     Issue::set_output(own);
-    Issue::ContinueMode guard({});
     {
         Issue::LineGuard g(3, std::string("d\x01" "ir/\xC2\x82\xA0\x7F.iec"));
         Issue::happen(Issue::Code::INVALID_EXPRESSION, "\xC2\x82\xA0" "e");
-        Issue::happen(Issue::Code::FILE_NOT_FOUND, "\xC2\x82\xA0\x1B.iec");
+        EXPECT_THROW(Issue::happen(Issue::Code::FILE_NOT_FOUND, "\xC2\x82\xA0\x1B.iec"),
+                     Issue::Exception);
     }
     Issue::set_output(output());
     std::istringstream i(own.str());
@@ -751,7 +738,6 @@ TEST_F(SandboxDiagnosticStripTest, FilePathC1PairRule) {
 // PP41 handler already re-escapes to "$n" / "$r" (Util::escape_line_breaks)
 // before Issue::happen() sees it: the diagnostic stays on one line.
 TEST_F(SandboxDiagnosticStripTest, SetLineOperandStaysOneLine) {
-    Issue::ContinueMode guard({});
     struct Case { const char* name; std::string in; std::string out; };
     const std::vector<Case> cases = {
         {"$0A", "abc$0Adef", "abc$ndef"},
@@ -775,7 +761,6 @@ TEST_F(SandboxDiagnosticStripTest, SetLineOperandStaysOneLine) {
 TEST_F(SandboxDiagnosticStripTest, ContextLineBreaksReplaced) {
     std::ostringstream own;
     Issue::set_output(own);
-    Issue::ContinueMode guard({});
     {
         Issue::LineGuard g(3, std::string("a.iec"));
         Issue::happen(Issue::Code::INVALID_EXPRESSION,
@@ -801,7 +786,6 @@ TEST_F(SandboxDiagnosticStripTest, ContextLineBreaksReplaced) {
 TEST_F(SandboxDiagnosticStripTest, PathLineBreaksReplacedMessageLineBreakKept) {
     std::ostringstream own;
     Issue::set_output(own);
-    Issue::ContinueMode guard({});
     {
         Issue::LineGuard g(7, std::string("dir\nx\r\ny\r.iec"));
         Issue::happen(Issue::Code::INVALID_EXPRESSION, "e");
@@ -827,7 +811,6 @@ TEST_F(SandboxDiagnosticStripTest, PathLineBreaksReplacedMessageLineBreakKept) {
 // The message text of PP90-PP93 keeps its $n line break: {#error a$nb}
 // still spans two lines.
 TEST_F(SandboxDiagnosticStripTest, MessageLineBreakKept) {
-    Issue::ContinueMode guard({});
     pp("{#error a$nb}");
     auto ms = messages();
     ASSERT_EQ(2u, ms.size());

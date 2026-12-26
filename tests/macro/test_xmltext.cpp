@@ -29,32 +29,27 @@ const std::string kElem = "{#define ELEM(t) <Text>__xmltext(t)</Text>}";
 
 TEST_F(XmltextTest, AssignmentWithLessThan) {
     EXPECT_EQ("a := b; c &lt; d", pp("__xmltext(a := b; c < d)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, QuotesStayAsTheyAre) {
     EXPECT_EQ("Mode = 'RUN'", pp("__xmltext(Mode = 'RUN')"));
     EXPECT_EQ("say \"hi\"", pp("__xmltext(say \"hi\")"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, EmptyCall) {
     EXPECT_EQ("[]", pp("[__xmltext()]"));
     EXPECT_EQ("[]", pp("[__xmltext(   )]"));
     EXPECT_EQ("[]", pp("[__xmltext((* c *))]"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, AmpersandLessGreater) {
     EXPECT_EQ("A &lt; B &amp; C &gt; D", pp("__xmltext(A < B & C > D)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, DollarIsNotEscaped) {
     EXPECT_EQ("'it$'s'", pp("__xmltext('it$'s')"));
     EXPECT_EQ("$", pp("__xmltext($)"));
     EXPECT_EQ("'$$'", pp("__xmltext('$$')"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, MultipleArgumentsJoinedLikeStringize) {
@@ -64,7 +59,6 @@ TEST_F(XmltextTest, MultipleArgumentsJoinedLikeStringize) {
     EXPECT_EQ("'a , b'", pp(s + "S(a ,  b)"));
     EXPECT_EQ("a,b", pp("__xmltext(a,b)"));
     EXPECT_EQ("'a,b'", pp(s + "S(a,b)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- name, availability ----
@@ -73,13 +67,11 @@ TEST_F(XmltextTest, NameIsCaseSensitive) {
     EXPECT_EQ("a", pp("__xmltext(a)"));
     EXPECT_EQ("__XMLTEXT(a)", pp("__XMLTEXT(a)"));
     EXPECT_EQ("__Xmltext(a)", pp("__Xmltext(a)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, FeatureTests) {
     EXPECT_EQ("yz", pp("{#ifdef __xmltext}y{#endif}{#if __has_builtin(__xmltext)}z{#endif}"));
     EXPECT_EQ("n", pp("{#if __has_builtin(__XMLTEXT)}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, UndefWarnsPP35AndRemovesIt) {
@@ -90,7 +82,6 @@ TEST_F(XmltextTest, UndefWarnsPP35AndRemovesIt) {
     EXPECT_THAT(msgs[0], HasSubstr("PP35"));
     EXPECT_THAT(msgs[0], HasSubstr("__xmltext: undefining built-in macro"));
     EXPECT_EQ("__xmltext(a)", pp("__xmltext(a)", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, RedefineWarnsPP35) {
@@ -100,7 +91,6 @@ TEST_F(XmltextTest, RedefineWarnsPP35) {
     ASSERT_EQ(1u, msgs.size());
     EXPECT_THAT(msgs[0], HasSubstr("PP35"));
     EXPECT_THAT(msgs[0], HasSubstr("__xmltext: redefining built-in macro"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, DefineOptionWarnsPP35) {
@@ -110,7 +100,6 @@ TEST_F(XmltextTest, DefineOptionWarnsPP35) {
     EXPECT_THAT(msgs[0], HasSubstr("PP35"));
     EXPECT_THAT(msgs[0], HasSubstr("__xmltext: redefining built-in macro"));
     EXPECT_EQ("n", pp("{#if __has_builtin(__xmltext)}y{#else}n{#endif}", env));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, UndefOptionWarnsPP35) {
@@ -120,7 +109,6 @@ TEST_F(XmltextTest, UndefOptionWarnsPP35) {
     ASSERT_EQ(1u, msgs.size());
     EXPECT_THAT(msgs[0], HasSubstr("__xmltext: undefining built-in macro"));
     EXPECT_EQ("n", pp("{#if __has_builtin(__xmltext)}y{#else}n{#endif}", env));
-    EXPECT_TRUE(empty());
 }
 
 // Guard: passes on the old source too (nothing was listed before either).
@@ -129,13 +117,11 @@ TEST_F(XmltextTest, GuardNotListedByDumpMacros) {
     std::ostringstream os;
     dump_macros(env, os);
     EXPECT_EQ(std::string::npos, os.str().find("__xmltext"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- errors and edge cases ----
 
 TEST_F(XmltextTest, UnclosedParenthesisIsPP34) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("x ", pp("x __xmltext(a"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -147,44 +133,37 @@ TEST_F(XmltextTest, WithoutParenthesisPassesThrough) {
     EXPECT_EQ("a", pp("__xmltext(a)"));
     EXPECT_EQ("__xmltext + 1", pp("__xmltext + 1"));
     EXPECT_EQ("x __xmltext", pp("x __xmltext"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- argument expansion ----
 
 TEST_F(XmltextTest, DirectUseExpandsArgument) {
     EXPECT_EQ("RUN", pp("{#define MODE RUN}__xmltext(MODE)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, ParameterIsPreExpandedThroughMacro) {
     EXPECT_EQ("<Text>RUN</Text>", pp("{#define MODE RUN}" + kElem + "ELEM(MODE)"));
     EXPECT_EQ("<Text>a &amp; b</Text>", pp(kElem + "ELEM(a & b)"));
-    EXPECT_TRUE(empty());
 }
 
 // Guard: `@` is unchanged (passes on the old source too).
 TEST_F(XmltextTest, GuardStringizeGivesUnexpandedText) {
     EXPECT_EQ("<x v='MODE'/>",
               pp("{#define MODE RUN}{#define S(op) <x v=@op/>}S(MODE)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, CounterAdvancesOncePerCall) {
     EXPECT_EQ("0 1", pp("__xmltext(__COUNTER__) __COUNTER__"));
     EXPECT_EQ("0 1 2", pp("__xmltext(__COUNTER__ __COUNTER__) __COUNTER__"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, CounterThroughMacroAdvancesOnce) {
     EXPECT_EQ("0 1", pp("{#define C(x) __xmltext(x)}C(__COUNTER__) __COUNTER__"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, ParameterUsedTwiceInBody) {
     EXPECT_EQ("0 0 1", pp("{#define C(x) __xmltext(x x)}C(__COUNTER__) __COUNTER__"));
     EXPECT_EQ("a-a", pp("{#define D(x) __xmltext(x)-__xmltext(x)}D(a)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, VaArgs) {
@@ -193,7 +172,6 @@ TEST_F(XmltextTest, VaArgs) {
     EXPECT_EQ("[]", pp("[" + v + "V()]"));
     EXPECT_EQ("x,y", pp(v + "V(x,y)"));
     EXPECT_EQ("x, y, z", pp(v + "V(x, y, z)"));
-    EXPECT_TRUE(empty());
 }
 
 // The inner call gives the escaped text, which the outer call escapes again.
@@ -201,7 +179,6 @@ TEST_F(XmltextTest, Nesting) {
     EXPECT_EQ("a &amp;lt; b", pp("__xmltext(__xmltext(a < b))"));
     EXPECT_EQ("\"x\"", pp("__xmltext(__xmlattr(x))"));
     EXPECT_EQ("\"a &amp;lt; b\"", pp("__xmlattr(__xmltext(a < b))"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- the result token ----
@@ -211,7 +188,6 @@ TEST_F(XmltextTest, ResultIsOneArgumentOfLaterCall) {
     EXPECT_EQ("1", pp("{#define F(...) __VA_ARGC__}F(__xmltext(a, b))"));
     EXPECT_EQ("a, b", pp("{#define I(x) x}I(__xmltext(a, b))"));
     EXPECT_EQ("p,q+r", pp("{#define A(x, y) x+y}A(__xmltext(p,q), r)"));
-    EXPECT_TRUE(empty());
 }
 
 // The text is not scanned again: Q is a function-like macro, its name alone
@@ -220,7 +196,6 @@ TEST_F(XmltextTest, ResultIsNotRescanned) {
     EXPECT_EQ("Q(1)", pp("{#define Q(x) <x>}__xmltext(Q)(1)"));
     EXPECT_EQ("<x>", pp("{#define Q(x) <x>}Q(x)"));
     EXPECT_EQ("ab", pp("__xmltext(a)__xmltext(b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, AdjacentLiteralsAreNotMerged) {
@@ -228,7 +203,6 @@ TEST_F(XmltextTest, AdjacentLiteralsAreNotMerged) {
     EXPECT_EQ("'x' a", pp("'x' __xmltext(a)"));
     EXPECT_EQ("'x'a'y'", pp("'x'__xmltext(a)'y'"));
     EXPECT_EQ("a \"w\"", pp("__xmltext(a) \"w\""));
-    EXPECT_TRUE(empty());
 }
 
 // ---- text building ----
@@ -237,45 +211,38 @@ TEST_F(XmltextTest, CommentsAreDropped) {
     EXPECT_EQ("a b", pp("__xmltext(a (* c *) b)"));
     EXPECT_EQ("a b", pp("__xmltext(a/**/b)"));
     EXPECT_EQ("a", pp("__xmltext( (*c*) a (*d*) )"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, WhitespaceRunsBecomeOneSpace) {
     EXPECT_EQ("a b", pp("__xmltext(a   b)"));
     EXPECT_EQ("a b", pp("__xmltext(a\t\tb)"));
     EXPECT_EQ("a b", pp("__xmltext(  a  b  )"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, PragmaIsKeptAndEscaped) {
     // In the library's default annotated style a pragma is spelled (*{...}*).
     EXPECT_EQ("a (*{attribute   'x' &lt; y}*) b", pp("__xmltext(a   {attribute   'x' < y}   b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, DocCommentIsKeptAndEscaped) {
     EXPECT_EQ("a (*! d &lt;  e *) b", pp("__xmltext(a   (*! d <  e *)   b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, RawTabInStringBecomesSpace) {
     EXPECT_EQ("'a b'", pp("__xmltext('a\tb')"));
     EXPECT_EQ("'a  b'", pp("__xmltext('a\t\tb')"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, RawLineBreaksInPragmaBecomeSpaces) {
     // The pragma's own line break is printed after the call.
     EXPECT_EQ("(*{attribute x  y}*)\n", pp("__xmltext({attribute x\r\n y})"));
     EXPECT_EQ("(*{attribute x  y}*)\n", pp("__xmltext({attribute x\n\ty})"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(XmltextTest, ControlAndNonAsciiBytesPassThrough) {
     const std::string in = std::string("__xmltext('a\001") + "\177\303\251\377" + "z')";
     const std::string out = std::string("'a\001") + "\177\303\251\377" + "z'";
     EXPECT_EQ(out, pp(in));
-    EXPECT_TRUE(empty());
 }
 
 // ---- sandbox coverage ----
@@ -284,7 +251,6 @@ TEST_F(RobustnessTestXmltext, WorksAndIsLinear) {
     EXPECT_EQ("A &lt; B &amp; 'C'", pp("__xmltext(A < B & 'C')"));
     EXPECT_EQ("x", pp("{#define V(...) __xmltext(__VA_ARGS__)}V(x)"));
     EXPECT_EQ("yz", pp("{#ifdef __xmltext}y{#endif}{#if __has_builtin(__xmltext)}z{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 // The output is at most four times the input (every < becomes &lt;).
@@ -294,5 +260,4 @@ TEST_F(RobustnessTestXmltext, LongArgumentStaysBounded) {
     const std::string out = pp(in);
     EXPECT_EQ(10000u * 4, out.size());
     EXPECT_LE(out.size(), 6 * in.size());
-    EXPECT_TRUE(empty());
 }

@@ -131,11 +131,12 @@ static void zero_divisor(const char* what,
 [[noreturn]] static void type_error() {
     cf_note_failure(Issue::Code::EXPR_TYPE_ERROR);
     ISSUE(EXPR_TYPE_ERROR);
-    // Reached when EXPR_TYPE_ERROR (PP50) is suppressed via {#ignore}, in
-    // which case Issue::happen() above returns instead of throwing.
-    // CfTypeError (not Issue::Exception) lets eval_const_expr() recognize
-    // this specific case and recover instead of an unrelated exception type
-    // escaping uncaught.
+    // The usual path: EXPR_TYPE_ERROR (PP50) is not in the abort set
+    // (Issue::aborts()), so Issue::happen() above returns after counting it
+    // (or, if PP50 is ignored, without doing anything; only --error-limit's
+    // PP65 throws Issue::Exception from there). CfTypeError (not
+    // Issue::Exception) stops the parse, and eval_const_expr() recognizes it
+    // and recovers instead of an unrelated exception type escaping uncaught.
     throw CfTypeError();
 }
 
@@ -162,7 +163,8 @@ static void integer_overflow(std::source_location loc = std::source_location::cu
 }
 
 // The checked Int operations: the two's-complement result (wrapped mod
-// 2^64), and PP55 when it differs from the mathematical one.
+// 2^64), and PP55 when it differs from the mathematical one. The overflow is
+// detected with __builtin_{add,sub,mul}_overflow.
 static int64_t checked_add(int64_t a, int64_t b) {
     int64_t r;
     if (__builtin_add_overflow(a, b, &r))
@@ -327,6 +329,8 @@ void cf::CfParser::error(const std::string& msg) {
 }
 }
 
+// The scanner (constfold.l) gives the older spellings \and\ / \or\ the same
+// tokens as && / || (CF_LAND / CF_LOR), so both reach the same rules below.
 %token CF_LNOT CF_LAND CF_LOR CF_LXOR
 %token CF_TRUE CF_FALSE
 %token CF_NOT CF_AND CF_OR CF_XOR CF_MOD

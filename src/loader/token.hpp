@@ -182,8 +182,9 @@ struct Token {
     // be identifier characters only. Read only by the next paste onto this
     // token, which then does not scan the text again (a chain of n pastes
     // would otherwise scan n^2 / 2 characters). Never a claim about a token
-    // it is not set on. Excluded from operator== like the other bookkeeping
-    // flags.
+    // it is not set on. It is set again at every paste, so a result that is
+    // not identifier characters only (`ab` pasted with `#` gives `ab#`) clears
+    // it. Excluded from operator== like the other bookkeeping flags.
     bool        pasted_ident : 1 = false;
     std::string text;
     int         num_of_lines = 0; // number of newlines this token contributes
@@ -242,6 +243,8 @@ struct Token {
 static_assert(sizeof(Token) <= sizeof(std::string) + 32,
               "Token grew: keep the flags as one-bit fields next to `type`");
 
+// The directive kinds (directive_token.def) are classified by bit mask: each
+// kind is a small number OR'ed with the MASK_* bits of its classes.
 struct DirectiveToken : Token {
     static constexpr int MASK_CTRL      = 0b1000'0000'0000'0000;
     static constexpr int MASK_CTRLEX    = 0b0100'0000'0000'0000;

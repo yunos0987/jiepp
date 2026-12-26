@@ -86,6 +86,20 @@ public:
     void          set_max_input_bytes(int n) { max_input_bytes_ = n; }
     void          reset_input_bytes() { input_bytes_ = 0; }
 
+    // ---- Error count ----
+    // The ERRORs counted (Issue::aborts(): every ERROR that does not stop
+    // processing, a -Werror-promoted WARNING included) while this Env was
+    // processed: per preprocess()/preprocess_text() call (reset on entry,
+    // like the budgets above), plus the errors of apply_define_option() and
+    // apply_undef_option() (-D / -U, setup() included); a direct expand()
+    // call adds to it without a reset. Read the count of setup()'s -D / -U
+    // right after setup(): the next preprocess() resets it to 0 on entry.
+    // Issue::error_count_ is the process-wide count of the same ERRORs.
+    int  error_count() const { return error_count_; }
+    void reset_error_count() { error_count_ = 0; }
+    // The counter itself, for Issue::CountInto.
+    int& error_count_sink() { return error_count_; }
+
     // ---- Conditional nesting limit ----
     int  get_max_if_nesting() const { return max_if_nesting_; }
     bool set_max_if_nesting(int n);
@@ -105,7 +119,6 @@ public:
     // ---- Comment removal ----
     bool get_remove_comments() const { return remove_comments_; }
     void set_remove_comments(bool b);
-    void fix_remove_comments(bool b);
 
     // ---- -dD mode: emit {#define}/{#undef} lines inline ----
     bool is_dd_mode() const { return dd_mode_; }
@@ -155,6 +168,8 @@ private:
     std::uint64_t input_bytes_           = 0;
     int           max_input_bytes_       = 0;
 
+    int           error_count_           = 0;
+
     std::uint64_t expansion_steps_       = 0;
     std::uint64_t max_expansion_steps_   = DEFAULT_MAX_EXPANSION_STEPS;
     std::uint64_t step_limit_            = DEFAULT_MAX_EXPANSION_STEPS;
@@ -176,7 +191,6 @@ private:
     bool        pragma_style_fixed_      = false;
 
     bool        remove_comments_         = false;
-    bool        remove_comments_fixed_   = false;
 
     bool        dd_mode_                 = false;
 

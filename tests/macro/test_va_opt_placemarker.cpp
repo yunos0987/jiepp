@@ -61,7 +61,6 @@ struct Form {
 
 #define EXPECT_FORMS_SILENT(forms)                                       \
     do {                                                                 \
-        Issue::ContinueMode guard({});                                   \
         for (const auto& f : forms) {                                    \
             SCOPED_TRACE(std::string(f.def) + " " + f.calls);            \
             EXPECT_EQ(f.out, run(f.def, f.calls));                       \
@@ -127,15 +126,7 @@ TEST_F(RobustnessTestVaOptPlacemarker, NoSpuriousPasteError) {
     EXPECT_FORMS_SILENT(forms);
 }
 
-// Without continue mode the spurious PP32 was an exception.
-TEST_F(RobustnessTestVaOptPlacemarker, NoThrowWithoutContinueMode) {
-    EXPECT_NO_THROW({
-        EXPECT_EQ("( y", run("M(a, ...) ( __VA_OPT__(z) @@ y", "M(x)"));
-    });
-}
-
 TEST_F(RobustnessTestVaOptPlacemarker, NonVariadicWithParameters) {
-    Issue::ContinueMode guard({});
     const Form forms[] = {
         {"M(a) a __VA_OPT__(z) @@ y", "M(x)", "x y"},
         {"M(a, b) a __VA_OPT__(z) @@ b", "M(x, y)", "x y"},
@@ -174,7 +165,6 @@ TEST_F(RobustnessTestVaOptPlacemarker, UnchangedShapes_Guard) {
 
     // Failed pastes that stay failed: `@` always yields a token, and
     // __VA_OPT__ is an identifier in F() and in object-like macros.
-    Issue::ContinueMode guard({});
     const struct {
         const char* def;
         const char* calls;
@@ -199,7 +189,6 @@ TEST_F(RobustnessTestVaOptPlacemarker, UnchangedShapes_Guard) {
 // Guards: an identical redefinition is silent (no PP35) but warns about its
 // __VA_OPT__ again; `v[x,y]` stays one argument.
 TEST_F(RobustnessTestVaOptPlacemarker, Watchpoints_Guard) {
-    Issue::ContinueMode guard({});
     const std::string def = "{#define F(a) a __VA_OPT__(z) @@ y}";
     EXPECT_EQ("", pp(def + def));
     EXPECT_EQ((std::vector<std::string>{"PP80(F)", "PP80(F)"}), shapes());

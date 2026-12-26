@@ -11,7 +11,6 @@ TEST_F(ConstfoldTest, ExprNot) {
     EXPECT_NE(0LL, eval_const_expr("not a"));
     EXPECT_EQ(0LL, eval_const_expr("not byte#16#ff"));
     EXPECT_NE(0LL, eval_const_expr("not dword#16#0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprLogicalNot) {
@@ -20,7 +19,6 @@ TEST_F(ConstfoldTest, ExprLogicalNot) {
     EXPECT_NE(0LL, eval_const_expr(R"(\not\ 0)"));
     EXPECT_EQ(0LL, eval_const_expr(R"(\not\ -1)"));
     EXPECT_EQ(0LL, eval_const_expr(R"(\not\ 1)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprAnd) {
@@ -39,9 +37,8 @@ TEST_F(ConstfoldTest, ExprAnd) {
     EXPECT_EQ(0LL, eval_const_expr("a and a"));
     EXPECT_EQ(0LL, eval_const_expr("a and b"));
     EXPECT_NE(0LL, eval_const_expr("16#1234 and 16#ffff"));
-    EXPECT_THROW(eval_const_expr("word#16#1234 and 16#ffff"), Issue::Exception);
+    (void)eval_const_expr("word#16#1234 and 16#ffff");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprAmp) {
@@ -50,7 +47,6 @@ TEST_F(ConstfoldTest, ExprAmp) {
     EXPECT_EQ(0LL, eval_const_expr("true & false"));
     EXPECT_NE(0LL, eval_const_expr("true & true"));
     EXPECT_NE(0LL, eval_const_expr("byte#16#cd & byte#16#f0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprOr) {
@@ -72,7 +68,6 @@ TEST_F(ConstfoldTest, ExprOr) {
     EXPECT_EQ(0LL, eval_const_expr("lword#16#0000_0000_0000_0000 or lword#16#0000_0000_0000_0000"));
     EXPECT_EQ(0LL, eval_const_expr("a or a"));
     EXPECT_EQ(0LL, eval_const_expr("a or b"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprXor) {
@@ -94,9 +89,8 @@ TEST_F(ConstfoldTest, ExprXor) {
     EXPECT_NE(0LL, eval_const_expr("lword#16#0123_4567_89ab_cdef xor lword#16#f0f0_f0f0_f0f0_f0f0"));
     EXPECT_EQ(0LL, eval_const_expr("a xor a"));
     EXPECT_EQ(0LL, eval_const_expr("a xor b"));
-    EXPECT_THROW(eval_const_expr("word#16#1234 xor 16#ffff"), Issue::Exception);
+    (void)eval_const_expr("word#16#1234 xor 16#ffff");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprLogicalOr) {
@@ -104,14 +98,12 @@ TEST_F(ConstfoldTest, ExprLogicalOr) {
     EXPECT_NE(0LL, eval_const_expr(R"(false \or\ true)"));
     EXPECT_NE(0LL, eval_const_expr(R"(true \or\ false)"));
     EXPECT_NE(0LL, eval_const_expr(R"(true \or\ true)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprLogicalAnd) {
     EXPECT_EQ(0LL, eval_const_expr(R"(false \and\ false)"));
     EXPECT_EQ(0LL, eval_const_expr(R"(false \and\ true)"));
     EXPECT_NE(0LL, eval_const_expr(R"(true \and\ true)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprLogicalXor) {
@@ -119,7 +111,6 @@ TEST_F(ConstfoldTest, ExprLogicalXor) {
     EXPECT_NE(0LL, eval_const_expr(R"(false \xor\ true)"));
     EXPECT_NE(0LL, eval_const_expr(R"(true \xor\ false)"));
     EXPECT_EQ(0LL, eval_const_expr(R"(true \xor\ true)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprComplex) {
@@ -128,7 +119,6 @@ TEST_F(ConstfoldTest, ExprComplex) {
     EXPECT_EQ(0LL, eval_const_expr("not not (- + -1=+ - +1)"));
     EXPECT_NE(0LL, eval_const_expr("(1+2)*3=9"));
     EXPECT_NE(0LL, eval_const_expr("1+2*3=7"));
-    EXPECT_TRUE(empty());
 }
 
 // An exception thrown out of the parser inside a dead operand never runs the
@@ -138,7 +128,6 @@ TEST_F(ConstfoldTest, DepthResetAfterAbort) {
     IssueStateReset reset;
     Issue::initialize(output());
     Issue::enable(Issue::Code::UNDEFINED_IDENTIFIER);
-    Issue::ContinueMode guard({});
 
     // PP50 inside the dead right operand of \or\ (a Float operand is a type
     // error even when it is not evaluated: SPEC 6.4).
@@ -159,14 +148,12 @@ TEST_F(ConstfoldTest, AmpAmpIsLogicalAnd) {
     EXPECT_EQ(0LL, eval_const_expr("TRUE && FALSE"));
     EXPECT_EQ(1LL, eval_const_expr("2 && 4"));   // "2 & 4" would be 0
     EXPECT_EQ(1LL, eval_const_expr("1=1&&2=2"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BarBarIsLogicalOr) {
     EXPECT_EQ(1LL, eval_const_expr("FALSE || TRUE"));
     EXPECT_EQ(0LL, eval_const_expr("FALSE || FALSE"));
     EXPECT_EQ(1LL, eval_const_expr("1=0||2=2"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, AmpAmpAndBarBarKeepPrecedenceOfEscapedForms) {
@@ -175,23 +162,23 @@ TEST_F(ConstfoldTest, AmpAmpAndBarBarKeepPrecedenceOfEscapedForms) {
     EXPECT_EQ(0LL, eval_const_expr("(TRUE || FALSE) && FALSE"));
     EXPECT_EQ(1LL, eval_const_expr(R"(TRUE || FALSE \and\ FALSE)"));
     EXPECT_EQ(1LL, eval_const_expr(R"(TRUE \or\ FALSE && FALSE)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, AmpAmpAndBarBarShortCircuit) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ(0LL, eval_const_expr("FALSE && 1/0 = 1"));
     EXPECT_EQ(1LL, eval_const_expr("TRUE || 1 mod 0 = 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, SingleBarStaysInvalidAndSingleAmpStaysBitAnd) {
     // eval_const_expr() gives the truth value; the bit result is DWORD#2.
     EXPECT_EQ(1LL, eval_const_expr("(6 & 3) = DWORD#2"));
     EXPECT_EQ(0LL, eval_const_expr("2 & 4"));
-    EXPECT_THROW(eval_const_expr("1 | 0"), Issue::Exception);
-    EXPECT_THROW(eval_const_expr("1 && "), Issue::Exception);
-    EXPECT_THROW(eval_const_expr("|| 1"), Issue::Exception);
+    (void)eval_const_expr("1 | 0");
+    EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
+    (void)eval_const_expr("1 && ");
+    EXPECT_EQ(Issue::Code::MISSING_EXPRESSION, code());
+    (void)eval_const_expr("|| 1");
+    EXPECT_EQ(Issue::Code::MISSING_EXPRESSION, code());
 }
 
 // ! is C's logical not: unary precedence, unlike \not\ (looser than "=").
@@ -204,16 +191,19 @@ TEST_F(ConstfoldTest, BangIsLogicalNot) {
     EXPECT_EQ(1LL, eval_const_expr("!!3"));
     EXPECT_EQ(1LL, eval_const_expr("!(1 = 2)"));
     EXPECT_EQ(1LL, eval_const_expr("!0 && !FALSE"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BangBindsTighterThanComparison) {
     EXPECT_EQ(1LL, eval_const_expr("!0 = TRUE"));          // (!0) = TRUE
     EXPECT_EQ(1LL, eval_const_expr(R"(\not\ 0 = 1)"));     // \not\ (0 = 1)
-    EXPECT_THROW(eval_const_expr("!2 = 0"), Issue::Exception);  // Bool = Int
-    EXPECT_THROW(eval_const_expr("!1.5"), Issue::Exception);
-    EXPECT_THROW(eval_const_expr("!"), Issue::Exception);
-    EXPECT_THROW(eval_const_expr("1 != 2"), Issue::Exception);
+    (void)eval_const_expr("!2 = 0");  // Bool = Int
+    EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
+    (void)eval_const_expr("!1.5");
+    EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
+    (void)eval_const_expr("!");
+    EXPECT_EQ(Issue::Code::MISSING_EXPRESSION, code());
+    (void)eval_const_expr("1 != 2");
+    EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
 }
 
 // Division/modulo by zero and a float value out of the integer range are not
@@ -221,21 +211,16 @@ TEST_F(ConstfoldTest, BangBindsTighterThanComparison) {
 // the float range is then no evaluation failure either.
 
 TEST_F(ConstfoldTest, DivisionByZeroInDeadAndOperand) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ(0LL, eval_const_expr("FALSE \\and\\ 1/0 = 1"));
     EXPECT_EQ(0LL, eval_const_expr("0 \\and\\ 1/0 = 1"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ModuloByZeroInDeadOrOperand) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ(1LL, eval_const_expr("TRUE \\or\\ 1 mod 0 = 0"));
     EXPECT_EQ(1LL, eval_const_expr("1 \\or\\ 1 mod 0 = 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, FloatRangeInDeadOperand) {
-    Issue::ContinueMode guard({});
     // (A Float shift count is a type error, PP50, reported even here; it is
     // covered by ShiftTest.ShiftCountTypeErrorInUnevaluatedOperand.)
     for (const char* expr : {"FALSE \\and\\ BYTE#1.0e30 = BYTE#0"}) {
@@ -246,21 +231,17 @@ TEST_F(ConstfoldTest, FloatRangeInDeadOperand) {
 }
 
 TEST_F(ConstfoldTest, FloatRangeInLiveOperandStillReports) {
-    Issue::ContinueMode guard({});
     auto r = eval_const_value("TRUE \\and\\ BYTE#1.0e30 = BYTE#0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, r.failure);
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
 }
 
 TEST_F(ConstfoldTest, NestedDeadOperand) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ(0LL, eval_const_expr("FALSE \\and\\ (TRUE \\or\\ 1/0 = 0)"));
     EXPECT_EQ(1LL, eval_const_expr("TRUE \\or\\ (1/0 = 0 \\and\\ TRUE)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LiveOperandsStillReport) {
-    Issue::ContinueMode guard({});
     for (const char* expr : {"TRUE \\and\\ 1/0 = 0",
                              "FALSE \\or\\ 5 mod 0 = 0",
                              "TRUE \\and\\ (FALSE \\or\\ 1/0 = 0)"}) {
@@ -270,7 +251,6 @@ TEST_F(ConstfoldTest, LiveOperandsStillReport) {
 }
 
 TEST_F(ConstfoldTest, StaticErrorsInDeadOperand) {
-    Issue::ContinueMode guard({});
     for (const char* expr : {"FALSE \\and\\ 99999999999999999999 > 0",
                              "FALSE \\and\\ 2#102 = 2",
                              "FALSE \\and\\ 9223372036854775808 > 0"}) {
@@ -285,7 +265,6 @@ TEST_F(ConstfoldTest, StaticErrorsInDeadOperand) {
 
 // At depth 0 the order and the set of diagnostics are unchanged.
 TEST_F(ConstfoldTest, DepthZeroOrderUnchanged) {
-    Issue::ContinueMode guard({});
     eval_const_expr("1/0 = 0 \\or\\ 2#102 = 2");
     auto msgs = messages();
     ASSERT_EQ(2u, msgs.size());

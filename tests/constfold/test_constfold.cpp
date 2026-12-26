@@ -20,9 +20,8 @@ TEST_F(ConstfoldTest, ExprEq) {
     EXPECT_NE(0LL, eval_const_expr("1.0=1.0"));
     EXPECT_NE(0LL, eval_const_expr("a=a"));
     EXPECT_NE(0LL, eval_const_expr("a=b"));
-    EXPECT_THROW(eval_const_expr("byte#16#0 = word#16#0"), Issue::Exception);
+    (void)eval_const_expr("byte#16#0 = word#16#0");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprNe) {
@@ -40,9 +39,8 @@ TEST_F(ConstfoldTest, ExprNe) {
     EXPECT_EQ(0LL, eval_const_expr("1.0<>1.0"));
     EXPECT_EQ(0LL, eval_const_expr("a<>a"));
     EXPECT_EQ(0LL, eval_const_expr("a<>b"));
-    EXPECT_THROW(eval_const_expr("byte#16#0 <> word#16#0"), Issue::Exception);
+    (void)eval_const_expr("byte#16#0 <> word#16#0");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprExactSuccessCases) {
@@ -62,7 +60,6 @@ TEST_F(ConstfoldTest, ExprExactSuccessCases) {
     EXPECT_EQ(0LL, eval_const_expr("not lword#16#ffff_ffff_ffff_ffff"));
     EXPECT_NE(0LL, eval_const_expr("16#1234 or 16#ffff"));
     EXPECT_NE(0LL, eval_const_expr("16#1234 xor 16#ffff"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ExprExactErrorCases) {
@@ -84,10 +81,9 @@ TEST_F(ConstfoldTest, ExprExactErrorCases) {
         {"word#16#1234 or 16#ffff",              Issue::Code::EXPR_TYPE_ERROR},
     };
     for (const auto& c : cases) {
-        EXPECT_THROW(eval_const_expr(c.expr), Issue::Exception);
+        (void)eval_const_expr(c.expr);
         EXPECT_EQ(c.code, code()) << c.expr;
     }
-    EXPECT_TRUE(empty());
 }
 
 // ---- PP51 / PP52 for a syntax error ----
@@ -98,7 +94,6 @@ TEST_F(ConstfoldTest, ExprExactErrorCases) {
 // parenthesised operand earlier in the expression used to turn every later
 // PP51 into PP52.
 TEST_F(ConstfoldTest, MissingOperandIsPP51WhateverCameBefore) {
-    Issue::Blocking guard({});
     for (const char* expr : {"1 +", "(1) +", "(1) *", "(1) &&", "(1) = = 1", "(1) + (", "((1)) -",
                              "()", "(", "1 + )", "BYTE#", "(1) + BYTE#", "+", "1 = = 1"}) {
         eval_const_expr(expr);
@@ -114,20 +109,18 @@ TEST_F(ConstfoldTest, MissingOperandIsPP51WhateverCameBefore) {
 // ---- Base-N literal validation ----
 
 TEST_F(ConstfoldTest, BaseNInvalidBase) {
-    EXPECT_THROW(eval_const_expr("0#0"), Issue::Exception);
+    (void)eval_const_expr("0#0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_THROW(eval_const_expr("1#0"), Issue::Exception);
+    (void)eval_const_expr("1#0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_THROW(eval_const_expr("37#0"), Issue::Exception);
+    (void)eval_const_expr("37#0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // A6: a base so large that "base * 10 + digit" used to overflow a signed int
 // (undefined behavior, observed as a wrapped small base) is an invalid base
 // regardless of how many digits it has.
 TEST_F(ConstfoldTest, BaseNHugeBaseIsInvalidNotWrapped) {
-    Issue::Blocking guard({});
     for (const char* expr : {"4294967298#101 = 5", "4294967300#1",
                              "18446744073709551618#11 = 4"}) {
         eval_const_expr(expr);
@@ -140,14 +133,12 @@ TEST_F(ConstfoldTest, BaseNHugeBaseIsInvalidNotWrapped) {
 TEST_F(ConstfoldTest, BaseNLeadingZerosStillValid_Guard) {
     EXPECT_NE(0LL, eval_const_expr("0036#z = 35"));
     EXPECT_NE(0LL, eval_const_expr("002#101 = 5"));
-    EXPECT_TRUE(empty());
 }
 
 // A6: the float -> integer range is the half-open [-2^63, 2^63). 2^63 itself
 // used to pass the check (static_cast<double>(INT64_MAX) is 2^63) and then
 // overflowed the conversion (undefined behavior).
 TEST_F(ConstfoldTest, FloatCastRangeIsHalfOpen) {
-    Issue::Blocking guard({});
     eval_const_expr("LWORD#9223372036854775808.0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
 
@@ -172,18 +163,15 @@ TEST_F(ConstfoldTest, FloatCastRangeIsHalfOpen) {
 // Int would be a value-independent type error (PP50) that is reported even
 // there.
 TEST_F(ConstfoldTest, FloatCastRangeUnevaluatedSilent_Guard) {
-    Issue::Blocking guard({});
     auto r = eval_const_value(
         "FALSE \\and\\ (LWORD#9223372036854775808.0 = LWORD#0)");
     EXPECT_EQ(Issue::Code::SUCCESS, r.failure);
-    EXPECT_TRUE(empty());
 }
 
 // A7: a NUL used to end the expression early (the scanner read a C string),
 // so `1\0garbage(((` was just `1`. It is PP52 now, and the diagnostic shows
 // the NUL as $00.
 TEST_F(ConstfoldTest, NulInExpressionIsPP52) {
-    Issue::Blocking guard({});
     for (const std::string& expr : {std::string("1\0garbage(((", 12),
                                     std::string("1\0", 2)}) {
         EXPECT_EQ(0LL, eval_const_expr(expr));
@@ -194,11 +182,10 @@ TEST_F(ConstfoldTest, NulInExpressionIsPP52) {
 }
 
 TEST_F(ConstfoldTest, BaseNInvalidDigit) {
-    EXPECT_THROW(eval_const_expr("2#9"), Issue::Exception);
+    (void)eval_const_expr("2#9");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_THROW(eval_const_expr("16#G"), Issue::Exception);
+    (void)eval_const_expr("16#G");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNValidCases) {
@@ -206,32 +193,28 @@ TEST_F(ConstfoldTest, BaseNValidCases) {
     EXPECT_NE(0LL, eval_const_expr("8#17 = 15"));
     EXPECT_NE(0LL, eval_const_expr("16#ff = 255"));
     EXPECT_NE(0LL, eval_const_expr("36#z = 35"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- A1: '_' may only separate two digits in a based literal ----
 
 TEST_F(ConstfoldTest, BaseNInternalUnderscoreValid) {
     EXPECT_NE(0LL, eval_const_expr("16#ff_ff = 65535"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNTrailingUnderscoreInvalid) {
     // "16#ff_" only matches "16#ff" as a based literal; the leftover "_" is
     // re-lexed as an identifier, so the parser reports a syntax error
     // (INVALID_EXPRESSION / PP52) rather than accepting the trailing '_'.
-    EXPECT_THROW(eval_const_expr("16#ff_"), Issue::Exception);
+    (void)eval_const_expr("16#ff_");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNDoubleUnderscoreInvalid) {
     // "2#1__0" only matches "2#1" as a based literal (a lone '_' cannot
     // start the "(_?[0-9A-Za-z])*" group); the leftover "__0" is re-lexed as
     // an identifier, producing the same syntax error as above.
-    EXPECT_THROW(eval_const_expr("2#1__0"), Issue::Exception);
+    (void)eval_const_expr("2#1__0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- B: Ed.3 allows one '_' directly after '#' (or the sign), before the
@@ -243,23 +226,20 @@ TEST_F(ConstfoldTest, BaseNLeadingUnderscoreValid) {
     EXPECT_NE(0LL, eval_const_expr("8#_7_7 = 63"));
     EXPECT_NE(0LL, eval_const_expr("16#_f_f = 255"));
     EXPECT_NE(0LL, eval_const_expr("BYTE#16#_ff = BYTE#16#ff"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNDoubleLeadingUnderscoreInvalid) {
     // "16#__ff": the leading '_' must be followed directly by a digit, so
     // two in a row still fails to match, same as BaseNDoubleUnderscoreInvalid.
-    EXPECT_THROW(eval_const_expr("16#__ff"), Issue::Exception);
+    (void)eval_const_expr("16#__ff");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNLoneLeadingUnderscoreInvalid) {
     // "16#_" has nothing after the '_', so it cannot match either the
     // leading-underscore form or the plain form.
-    EXPECT_THROW(eval_const_expr("16#_"), Issue::Exception);
+    (void)eval_const_expr("16#_");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNSignedLeadingUnderscoreValid) {
@@ -267,7 +247,6 @@ TEST_F(ConstfoldTest, BaseNSignedLeadingUnderscoreValid) {
     // to item b): "16#-_ff" is base 16, sign '-', digits "_ff" -> -255.
     EXPECT_NE(0LL, eval_const_expr("16#-_ff = -255"));
     EXPECT_NE(0LL, eval_const_expr("16#+_ff = 255"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- A2: based literals accumulate in uint64_t; report overflow past 2^64-1 ----
@@ -276,38 +255,33 @@ TEST_F(ConstfoldTest, BaseNMaxUint64Valid) {
     // 2^64-1 (all-Fs, base 16) is exactly representable; it round-trips
     // through int64_t as -1 (two's-complement bit pattern).
     EXPECT_NE(0LL, eval_const_expr("16#ffff_ffff_ffff_ffff = -1"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BaseNOverflowPastUint64Max) {
     // 16^16 == 2^64 exceeds the 2^64-1 limit and must be reported instead of
     // silently wrapping (the previous int64_t accumulation had no overflow
     // check at all).
-    EXPECT_THROW(eval_const_expr("16#1_0000_0000_0000_0000"), Issue::Exception);
+    (void)eval_const_expr("16#1_0000_0000_0000_0000");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- Division and modulo by zero ----
 
 TEST_F(ConstfoldTest, DivisionByZero) {
-    EXPECT_THROW(eval_const_expr("5/0"), Issue::Exception);
+    (void)eval_const_expr("5/0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, ModuloByZero) {
-    EXPECT_THROW(eval_const_expr("5 mod 0"), Issue::Exception);
+    (void)eval_const_expr("5 mod 0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- Integer literal overflow ----
 
 TEST_F(ConstfoldTest, IntegerLiteralOverflow) {
-    EXPECT_THROW(eval_const_expr("99999999999999999999999"), Issue::Exception);
+    (void)eval_const_expr("99999999999999999999999");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_TRUE(empty());
 }
 
 // ---- H: the 2^63 magnitude (9223372036854775808, __LINT_MIN__'s absolute
@@ -321,30 +295,30 @@ TEST_F(ConstfoldTest, IntegerLiteralOverflow) {
 
 TEST_F(ConstfoldTest, LintMinMagDirectUnaryMinus) {
     EXPECT_NE(0LL, eval_const_expr("-9223372036854775808 < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagWhitespaceBeforeLiteralStillDirect) {
     // Whitespace between the '-' and the literal does not change tokenization.
     EXPECT_NE(0LL, eval_const_expr("- 9223372036854775808 < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagParenthesizedDirectMinus) {
     EXPECT_NE(0LL, eval_const_expr("(-9223372036854775808) < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagInsideParenthesesNotDirectOverflows) {
     // Only a minus directly before the literal counts: here the '-' is
     // outside the parentheses, so the literal itself is bare inside them
     // and reports the same PP52 as any other occurrence.
-    EXPECT_THROW(eval_const_expr("-(9223372036854775808)"), Issue::Exception);
-    // message() (not code(), which would drain the one-message buffer
-    // first) also confirms exactly one diagnostic and its code (PP52).
+    (void)eval_const_expr("-(9223372036854775808)");
+    // The literal keeps its low 64 bits (INT64_MIN) and evaluation goes on:
+    // negating it then wraps (PP55).
+    const auto ms = messages();
+    ASSERT_EQ(2u, ms.size());
     EXPECT_NE(std::string::npos,
-              message().find("PP52: Invalid expression; 'integer literal overflow: "
+              ms[0].find("PP52: Invalid expression; 'integer literal overflow: "
                               "9223372036854775808'"));
+    EXPECT_NE(std::string::npos, ms[1].find("warning: PP55")) << ms[1];
 }
 
 TEST_F(ConstfoldTest, LintMinMagDoubleMinusWraps) {
@@ -360,18 +334,28 @@ TEST_F(ConstfoldTest, LintMinMagAfterUnaryPlusOrNotOverflows) {
     // The literal is not the *direct* operand of '-' in either case (it is
     // the operand of '+'/'not', which are not the special grammar rule), so
     // both still report PP52.
-    EXPECT_THROW(eval_const_expr("-+9223372036854775808"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_THROW(eval_const_expr("-not 9223372036854775808"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
+    // Evaluation goes on with the literal's low 64 bits (INT64_MIN):
+    // negating it wraps (PP55), and 'not' of an Int is a type error (PP50).
+    (void)eval_const_expr("-+9223372036854775808");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::INTEGER_OVERFLOW}),
+              codes());
+    (void)eval_const_expr("-not 9223372036854775808");
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::EXPR_TYPE_ERROR}),
+              codes());
 }
 
 TEST_F(ConstfoldTest, LintMinMagAfterBinaryMinusOverflows) {
     // A binary '-' (here, add_expr's CF_MINUS) does not count either.
-    EXPECT_THROW(eval_const_expr("1-9223372036854775808"), Issue::Exception);
+    (void)eval_const_expr("1-9223372036854775808");
+    // Evaluation goes on with INT64_MIN: 1 - INT64_MIN wraps (PP55).
+    const auto ms = messages();
+    ASSERT_EQ(2u, ms.size());
     EXPECT_NE(std::string::npos,
-              message().find("PP52: Invalid expression; 'integer literal overflow: "
+              ms[0].find("PP52: Invalid expression; 'integer literal overflow: "
                               "9223372036854775808'"));
+    EXPECT_NE(std::string::npos, ms[1].find("warning: PP55")) << ms[1];
 }
 
 TEST_F(ConstfoldTest, LintMinMagAfterUnaryMinusThenBinaryMinusWraps) {
@@ -388,16 +372,19 @@ TEST_F(ConstfoldTest, LintMinMagAfterTypeKeywordMinusOverflows) {
     // CF_TYPE_KW` yields CfValue::int_value(0), i.e. ValueKind::Int, not
     // ValueKind::Bool); the '-' between it and the literal is the binary
     // add_expr minus, not a unary operand of the literal.
-    EXPECT_THROW(eval_const_expr("BOOL - 9223372036854775808"), Issue::Exception);
-    EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
+    (void)eval_const_expr("BOOL - 9223372036854775808");
+    // Evaluation goes on with INT64_MIN: 0 - INT64_MIN wraps (PP55).
+    EXPECT_EQ((std::vector<Issue::Code>{Issue::Code::INVALID_EXPRESSION,
+                                        Issue::Code::INTEGER_OVERFLOW}),
+              codes());
 }
 
 TEST_F(ConstfoldTest, LintMinMagBareOrWithUnaryPlusOverflows) {
-    EXPECT_THROW(eval_const_expr("9223372036854775808"), Issue::Exception);
+    (void)eval_const_expr("9223372036854775808");
     EXPECT_NE(std::string::npos,
               message().find("PP52: Invalid expression; 'integer literal overflow: "
                               "9223372036854775808'"));
-    EXPECT_THROW(eval_const_expr("+9223372036854775808"), Issue::Exception);
+    (void)eval_const_expr("+9223372036854775808");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
 }
 
@@ -406,9 +393,9 @@ TEST_F(ConstfoldTest, ValuesAboveMinMagStillOverflow) {
     // matches the exact "9223372036854775808" digit string the lexer
     // special-cases, so both still go through std::stoll and overflow, same
     // as before this change.
-    EXPECT_THROW(eval_const_expr("9223372036854775809"), Issue::Exception);
+    (void)eval_const_expr("9223372036854775809");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
-    EXPECT_THROW(eval_const_expr("18446744073709551615"), Issue::Exception);
+    (void)eval_const_expr("18446744073709551615");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code());
 }
 
@@ -418,7 +405,6 @@ TEST_F(ConstfoldTest, LintMinMagSeparatorAndLeadingZeroSpellingsValid) {
     EXPECT_NE(0LL, eval_const_expr("-9_223_372_036_854_775_808 < 0"));
     EXPECT_TRUE(empty());
     EXPECT_NE(0LL, eval_const_expr("-09223372036854775808 < 0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, LintMinMagSeparatorSpellingOverflowMessageKeepsOriginalText) {
@@ -427,7 +413,7 @@ TEST_F(ConstfoldTest, LintMinMagSeparatorSpellingOverflowMessageKeepsOriginalTex
     // regression that forgets to construct CF_INT_MIN_MAG's semantic value
     // (see the yylex() wrapper's switch) shows up as a crash or garbage
     // text here, not just as a wrong *value*.
-    EXPECT_THROW(eval_const_expr("9_223_372_036_854_775_808"), Issue::Exception);
+    (void)eval_const_expr("9_223_372_036_854_775_808");
     EXPECT_NE(std::string::npos, message().find(
         "PP52: Invalid expression; 'integer literal overflow: "
         "9_223_372_036_854_775_808'"));
@@ -438,7 +424,6 @@ TEST_F(ConstfoldTest, LintMinTypedLiteral) {
     // CF_INT_MIN_MAG rule): the bit pattern fits LWORD exactly.
     EXPECT_NE(0LL, eval_const_expr(
         "LWORD#9223372036854775808 = LWORD#16#8000000000000000"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, BasedLiteralMinMagUnaffected) {
@@ -447,7 +432,6 @@ TEST_F(ConstfoldTest, BasedLiteralMinMagUnaffected) {
     // diagnostic.
     EXPECT_NE(0LL, eval_const_expr(
         "16#8000000000000000 = -9223372036854775807 - 1"));
-    EXPECT_TRUE(empty());
 }
 // ---- R1 (H1): eval_const_value() returns the typed value ----
 
@@ -497,14 +481,12 @@ TEST_F(ConstfoldTest, EvalConstValueReturnsKindAndValue) {
     EXPECT_EQ(1LL, eval_const_expr("BYTE#16#FF"));
     EXPECT_EQ(1LL, eval_const_expr("TRUE"));
     EXPECT_EQ(0LL, eval_const_expr("0"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- R1 (H1/M1): failure codes, including literal errors raised inside
 // scanner/grammar actions and division by zero ----
 
 TEST_F(ConstfoldTest, EvalConstValueReportsFailureCode) {
-    Issue::ContinueMode guard({});
     auto failure_of = [&](const std::string& expr) {
         auto r = eval_const_value(expr);
         return r.failure;
@@ -545,28 +527,25 @@ TEST_F(ConstfoldTest, FloatLiteralSubnormalIsAccepted) {
     EXPECT_NE(0LL, eval_const_expr("1.0e-310 > 0.0"));
     EXPECT_TRUE(empty());
     EXPECT_NE(0LL, eval_const_expr("2.0e-308 > 0.0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, FloatLiteralUnderflowToZeroIsPP52) {
-    EXPECT_THROW(eval_const_expr("1.0e-400 = 0.0"), Issue::Exception);
+    (void)eval_const_expr("1.0e-400 = 0.0");
     EXPECT_NE(std::string::npos,
               message().find("PP52: Invalid expression; 'float literal underflow: 1.0e-400'"));
 }
 
 TEST_F(ConstfoldTest, FloatLiteralZeroIsNotUnderflow) {
     EXPECT_NE(0LL, eval_const_expr("0.0e-400 = 0.0"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ConstfoldTest, FloatLiteralOverflowIsPP52) {
-    EXPECT_THROW(eval_const_expr("1.0e400 = 0.0"), Issue::Exception);
+    (void)eval_const_expr("1.0e400 = 0.0");
     EXPECT_NE(std::string::npos,
               message().find("PP52: Invalid expression; 'float literal overflow: 1.0e400'"));
 }
 
 TEST_F(ConstfoldTest, FloatLiteralRangeErrorsContinueWithZero) {
-    Issue::ContinueMode guard({});
     // After PP52 the literal evaluates as 0.0, so the comparison is true and
     // the failure code is reported (SPEC section 6).
     for (const char* expr : {"1.0e-400 = 0.0", "1.0e400 = 0.0"}) {
@@ -574,18 +553,21 @@ TEST_F(ConstfoldTest, FloatLiteralRangeErrorsContinueWithZero) {
         EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, r.failure) << expr;
         EXPECT_EQ(ValueKind::Bool, r.value.kind) << expr;
         EXPECT_TRUE(r.value.b) << expr;
+        EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, code()) << expr;
     }
 }
 
 TEST_F(ConstfoldTest, FloatLiteralSmallestSubnormalBoundary) {
-    Issue::ContinueMode guard({});
     // 4.9e-324 rounds to the smallest subnormal (accepted); 2.4e-324 rounds
     // to zero (PP52).
     auto ok = eval_const_value("4.9e-324 > 0.0");
     EXPECT_EQ(Issue::Code::SUCCESS, ok.failure);
     EXPECT_TRUE(ok.value.b);
+    EXPECT_TRUE(empty());
     auto bad = eval_const_value("2.4e-324 = 0.0");
     EXPECT_EQ(Issue::Code::INVALID_EXPRESSION, bad.failure);
+    EXPECT_NE(std::string::npos,
+              message().find("PP52: Invalid expression; 'float literal underflow: 2.4e-324'"));
 }
 
 // ---- Float literals are parsed in the C locale ----
@@ -633,7 +615,6 @@ TEST_F(ConstfoldTest, FloatLiteralIgnoresCommaDecimalLocale) {
     EXPECT_NE(0LL, eval_const_expr("1.5 < 2.0"));
     EXPECT_NE(0LL, eval_const_expr("0.5 <> 0.0"));
     EXPECT_NE(0LL, eval_const_expr("1_0.2_5e1 = 102.5"));
-    EXPECT_TRUE(empty());
 }
 
 // TRUE/FALSE are case-insensitive, like the other IEC keywords (not, and,
@@ -656,7 +637,7 @@ TEST_F(ConstfoldTest, TrueFalseAreCaseInsensitive) {
     EXPECT_EQ(0LL, eval_const_expr("Truex"));
     EXPECT_EQ(0LL, eval_const_expr("TRUE_"));
     // Bool and Int still do not compare (PP50), whatever the spelling.
-    EXPECT_THROW(eval_const_expr("True = 1"), Issue::Exception);
+    (void)eval_const_expr("True = 1");
     EXPECT_EQ(Issue::Code::EXPR_TYPE_ERROR, code());
 }
 
@@ -669,5 +650,4 @@ TEST_F(ConstfoldTest, TrueFalseInConditionAfterMacroExpansion) {
     EXPECT_EQ("n", pp("{#define True 0}{#if True}y{#else}n{#endif}"));
     EXPECT_EQ("n", pp("{#define TRUE 0}{#if TRUE}y{#else}n{#endif}"));
     EXPECT_EQ("y", pp("{#define T tRUE}{#if T}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }

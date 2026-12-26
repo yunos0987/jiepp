@@ -23,7 +23,6 @@ TEST_F(ExpansionEdgeTest, MeasuredTable) {
     EXPECT_EQ("/ * x", pp(defs + "/ST x"));
     // clang: `(* x` (two tokens in C); in IEC `(*` opens a comment.
     EXPECT_EQ("( * x", pp(defs + "(ST x"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, OnlyAtExpansionEdges) {
@@ -42,7 +41,6 @@ TEST_F(ExpansionEdgeTest, OnlyAtExpansionEdges) {
     EXPECT_EQ("< >", pp("{#define EMPTY}<EMPTY>"));
     EXPECT_EQ("* *", pp("{#define EMPTY}*EMPTY*"));
     EXPECT_EQ("( *", pp("{#define EMPTY}(EMPTY*"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, PairsThatAreOneTokenOnlyInC) {
@@ -55,7 +53,6 @@ TEST_F(ExpansionEdgeTest, PairsThatAreOneTokenOnlyInC) {
     // `:=`, `<>`, `**`, `..` are one token in IEC but not in C: clang keeps
     // them together, jiepp separates them.
     EXPECT_EQ(": = < > * * . .", pp(defs + ":EMPTY= <EMPTY> *EMPTY* .EMPTY."));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, NumbersSplitByAnEdge) {
@@ -65,7 +62,6 @@ TEST_F(ExpansionEdgeTest, NumbersSplitByAnEdge) {
     EXPECT_EQ("1. 2 1. 1 .1 1. 1 .5 1. .5",
               pp(defs + "ONE.TWO ONE.ONE .ONE ONE. ONE D ONE.D"));
     EXPECT_EQ("1 .5 1 .5", pp(defs + "F(1).5 F(1)F(.5)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, IecOperatorsAcrossAnEdge) {
@@ -76,13 +72,11 @@ TEST_F(ExpansionEdgeTest, IecOperatorsAcrossAnEdge) {
     EXPECT_EQ(":== =>> <>= ::= <:= *** ...", pp(defs + "ASSIGN= ARROW> NE= :ASSIGN <ASSIGN POW* RNG."));
     // `*` `**` would read as `**` `*`, `.` `..` as `..` `.`.
     EXPECT_EQ("* ** . ..", pp(defs + "*POW .RNG"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, TypedLiteralHashIsNotSeparated) {
     // The lexer splits a typed literal at its '#': no space next to it.
     EXPECT_EQ("16#FF T#1s", pp("{#define N 16}{#define U 1s}N#FF T#U"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, LiteralsAndComments) {
@@ -91,7 +85,6 @@ TEST_F(ExpansionEdgeTest, LiteralsAndComments) {
     EXPECT_EQ("'x''y'", pp("{#define EMPTY}'x'EMPTY'y'"));
     // A comment after a '/' would become `//`.
     EXPECT_EQ("/ /* c */y", pp("{#define C(x) x/* c */y}C(/)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, AcrossADirective) {
@@ -99,7 +92,6 @@ TEST_F(ExpansionEdgeTest, AcrossADirective) {
     // meets the replacement.
     EXPECT_EQ("2 1", pp("{#define X 2}{#define Y 1}X{#define Z}Y"));
     EXPECT_EQ("1 n", pp("{#define X 1}X{#ifdef X}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, TokenDirectiveIsSplicedAsWritten) {
@@ -116,7 +108,6 @@ TEST_F(ExpansionEdgeTest, TokenDirectiveIsSplicedAsWritten) {
     // {#string} likewise; an operand that outputs nothing passes the edge on.
     EXPECT_EQ("x'a'y", pp("{#define F(a) a}F(x){#string a}F(y)"));
     EXPECT_EQ("x y", pp("{#define F(a) a}F(x){#token}F(y)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, TextOperandsLeaveTheSpaceOut) {
@@ -126,7 +117,6 @@ TEST_F(ExpansionEdgeTest, TextOperandsLeaveTheSpaceOut) {
     pp(defs + "{#warning v MAJOR.MINOR F(a)b}");
     EXPECT_EQ(std::vector<std::string>{"<unknown location>:1.0: warning: PP92: 'v 1.2 ab'"},
               messages());
-    Issue::ContinueMode guard({});
     pp(defs + "__error(v MAJOR.MINOR F(a)b)");
     EXPECT_EQ(std::vector<std::string>{"<unknown location>:1.0: error: PP91: 'v 1.2 ab'"},
               messages());
@@ -138,7 +128,6 @@ TEST_F(ExpansionEdgeTest, StringizingDoesNotCountTheSpace) {
     EXPECT_EQ("'12'", pp("{#define F(a) a}{#string F(1)F(2)}"));
     EXPECT_EQ("'0.1'", pp("{## __COUNTER__.__COUNTER__}"));
     EXPECT_EQ("'12'", pp("{#define F(a) a}{#define S(x) @x}{#define XS(x) S(x)}XS(F(1)F(2))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, MeasuredIdentifierAndNumberCases) {
@@ -146,7 +135,6 @@ TEST_F(ExpansionEdgeTest, MeasuredIdentifierAndNumberCases) {
     EXPECT_EQ("OBJy a b a b OBJ1 x.5 1OBJ",
               pp("{#define F(a) a}{#define OBJ x}OBJy F(a)b F(a)F(b) OBJ1 OBJ.5 1OBJ"));
     EXPECT_TRUE(empty());
-    Issue::ContinueMode guard({});
     // clang: `1e 1e5 1e+ 5 12 .5 0x1F 1.5 1.5 1e + a1`. `1e+`, `.5`, `1.` are
     // not IEC tokens: those pastes fail (PP32) and the space keeps the
     // remaining tokens from reading as one number (`1e +5`, `1 .5`, `1. 5`).
@@ -163,7 +151,6 @@ TEST_F(ExpansionEdgeTest, MeasuredIdentifierAndNumberCases) {
 
 TEST_F(ExpansionEdgeTest, FailedPasteKeepsTheTokensApart) {
     // clang 22: `ID(a, b) ## y` gives `a b y`; `/ ## /` gives `/ /`.
-    Issue::ContinueMode guard({});
     EXPECT_EQ("a b y", pp("{#define ID(a, b) a b}{#define Q ID(a, b) @@ y}Q"));
     EXPECT_EQ("/ /", pp("{#define P(a, b) a @@ b}P(/, /)"));
     EXPECT_EQ(2u, messages().size());
@@ -173,7 +160,7 @@ TEST_F(ExpansionEdgeTest, ConditionOperandsFollowTheRule) {
     // `1 LT= 2` is `1 < = 2` in a condition too, not `1 <= 2` (clang: "invalid
     // token at start of a preprocessor expression", gcc: token "=" is not
     // valid).
-    EXPECT_THROW(pp("{#define LT <}{#if 1 LT= 2}y{#endif}"), Issue::Exception);
+    (void)pp("{#define LT <}{#if 1 LT= 2}y{#endif}");
     EXPECT_EQ(Issue::Code::MISSING_EXPRESSION, code());
     EXPECT_EQ("y", pp("{#define LT <}{#if 1 LT 2}y{#endif}"));
 }
@@ -188,7 +175,6 @@ TEST_F(ExpansionEdgeTest, NumberWithLettersIsNotExpanded) {
               pp(defs + "12abc 10ms 1e 1s 1A 1.5f 1e+5 1_000 1__0"));
     // Typed literals stay as they were.
     EXPECT_EQ("T#10ms 16#abc T#1s", pp(defs + "T#10ms 16#abc T#1s"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ExpansionEdgeTest, RangesStillExpand) {
@@ -198,5 +184,4 @@ TEST_F(ExpansionEdgeTest, RangesStillExpand) {
     EXPECT_EQ("ARRAY[0..9] 1..5 X[1..5] 1.5..5", pp(defs + "ARRAY[0..MAX] 1..N X[1..N] 1.5..N"));
     // `1.9` would read as one number: the edge keeps them apart.
     EXPECT_EQ("1. 9 2.X 1e+X", pp(defs + "1.MAX 2.f 1e+f"));
-    EXPECT_TRUE(empty());
 }

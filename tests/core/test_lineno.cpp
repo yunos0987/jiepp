@@ -146,7 +146,6 @@ TEST_F(LinenoTest, LinenoAfterStringLiteral) {
     const std::string input = "A;\n'x';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n'x';\nX 3;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoAfterStringLiteralWithBlankLine) {
@@ -157,7 +156,6 @@ TEST_F(LinenoTest, LinenoAfterStringLiteralWithBlankLine) {
     const std::string input = "A;\n\n'a';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n\n'a';\nX 4;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoAfterMergedStringLiteralUnaffected) {
@@ -167,7 +165,6 @@ TEST_F(LinenoTest, LinenoAfterMergedStringLiteralUnaffected) {
     const std::string input = "A;\n'a' 'b';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n'ab' ;\nX 3;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoCumulativeDriftAcrossMultipleStringLiterals) {
@@ -177,7 +174,6 @@ TEST_F(LinenoTest, LinenoCumulativeDriftAcrossMultipleStringLiterals) {
     const std::string input = "L1 __LINE__;\n'a';\nL3 __LINE__;\n'b';\nL5 __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("L1 1;\n'a';\nL3 3;\n'b';\nL5 5;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, LinenoAfterStringLiteralMergedAcrossNewline) {
@@ -191,7 +187,6 @@ TEST_F(LinenoTest, LinenoAfterStringLiteralMergedAcrossNewline) {
     const std::string input = "A;\n'a'\n'b';\nX __LINE__;\n";
     const std::string output = pp(input);
     EXPECT_EQ("A;\n'ab'\n;\nX 4;\n", output);
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(LinenoTest, DiagnosticLineAfterStringLiteralIsAccurate) {
@@ -370,7 +365,6 @@ $
 namespace {
 
 std::vector<std::string> relex_diags(JieppTest& t, const std::string& src) {
-    Issue::ContinueMode guard({});
     (void)pp(src);
     return t.messages();
 }
@@ -463,7 +457,6 @@ TEST_F(RobustnessTestRelexLineno, T12_NestedDirectiveInPragmas) {
 // current Issue location. iec3_tokens_from_string() still counts the text's
 // own lines (source lexing is unchanged).
 TEST_F(RobustnessTestRelexLineno, T14_RelexUsesCurrentLocation) {
-    Issue::ContinueMode guard({});
     {
         Issue::LineGuard g(7, "f.iec");
         (void)iec3_relex("\n\n(* x", false);
@@ -509,7 +502,6 @@ TEST_F(RobustnessTestRelexLineno, T16_ManyLinesAreBinarySearched_TimingGuard) {
     for (int i = 0; i < kN; ++i)
         src += "\n{";
     src += "}\n";
-    Issue::ContinueMode guard({});
     const auto t0 = std::chrono::steady_clock::now();
     (void)pp(src);
     const double secs =

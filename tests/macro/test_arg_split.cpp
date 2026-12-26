@@ -34,33 +34,27 @@ const std::string kIn =
 
 TEST_F(ArgSplitTest, LhsOfAssignment) {
     EXPECT_EQ("PT", pp("__arg_lhs(PT := T#2s)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, RhsOfAssignment) {
     EXPECT_EQ("T#2s", pp("__arg_rhs(PT := T#2s)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, DirOfAssignmentIsZero) {
     EXPECT_EQ("0", pp("__arg_dir(PT := T#2s)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, DirOfOutputIsOne) {
     EXPECT_EQ("1", pp("__arg_dir(Q => Done)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, RhsKeepsNestedSeparatorInParentheses) {
     EXPECT_EQ("F(a := 1)", pp("__arg_rhs(IN := F(a := 1))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, LhsKeepsNestedSeparatorInBrackets) {
     EXPECT_EQ("v[i := 1]", pp("__arg_lhs(v[i := 1] := 2)"));
     EXPECT_EQ("2", pp("__arg_rhs(v[i := 1] := 2)"));
-    EXPECT_TRUE(empty());
 }
 
 // `<=>` is not an IEC operator: its `=>` part is the separator, so the left
@@ -69,48 +63,40 @@ TEST_F(ArgSplitTest, SpaceshipSplitsAtTheArrowPart) {
     EXPECT_EQ("a <", pp("__arg_lhs(a <=> b)"));
     EXPECT_EQ("b", pp("__arg_rhs(a <=> b)"));
     EXPECT_EQ("1", pp("__arg_dir(a <=> b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, RhsOfOutput) {
     EXPECT_EQ("Done", pp("__arg_rhs(Q => Done)"));
     EXPECT_EQ("Q", pp("__arg_lhs(Q => Done)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, FeedsXmlattrLhs) {
     EXPECT_EQ("\"PT\"", pp("__xmlattr(__arg_lhs(PT := T#2s))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, FeedsXmlattrRhsAndEscapes) {
     EXPECT_EQ("\"&apos;a&lt;b&apos;\"", pp("__xmlattr(__arg_rhs(S := 'a<b'))"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, DirInIfCondition) {
     EXPECT_EQ("y", pp("{#if __arg_dir(Q => D) = 1}y{#else}n{#endif}"));
     EXPECT_EQ("n", pp("{#if __arg_dir(Q := D) = 1}y{#else}n{#endif}"));
     EXPECT_EQ("y", pp("{#if __arg_dir(Q := D) = 0}y{#else}n{#endif}"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, DirInAssert) {
     EXPECT_EQ("", pp("__assert(__arg_dir(Q => D) = 1, m)"));
     EXPECT_TRUE(empty());
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__assert(__arg_dir(Q := D) = 1, wrong direction)"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
     EXPECT_THAT(msgs[0], HasSubstr("wrong direction"));
-    EXPECT_TRUE(empty());
 }
 
 // The result is an ordinary integer token, so it is not an operand of @@:
 // like any built-in there it is not evaluated (SPEC 12.13).
 TEST_F(ArgSplitTest, GuardDirIsNotEvaluatedAsOperandOfGlue) {
     EXPECT_EQ("v__arg_dir(a := 1)", pp("{#define G(x) v@@__arg_dir(x)}G(a := 1)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- through macros ----
@@ -118,7 +104,6 @@ TEST_F(ArgSplitTest, GuardDirIsNotEvaluatedAsOperandOfGlue) {
 TEST_F(ArgSplitTest, ThroughMacro) {
     EXPECT_EQ("<InputVariable parameterName=\"PT\"/>", pp(kIn + "IN(PT := T#2s)"));
     EXPECT_EQ("<InputVariable parameterName=\"Q\"/>", pp(kIn + "IN(Q => Done)"));
-    EXPECT_TRUE(empty());
 }
 
 // A parameter inside the call is pre-expanded like any other parameter.
@@ -128,13 +113,11 @@ TEST_F(ArgSplitTest, ParameterIsPreExpanded) {
     EXPECT_EQ("PT", pp("{#define ASSIGN PT := 1}__arg_lhs(ASSIGN)"));
     EXPECT_EQ("1", pp("{#define ASSIGN PT := 1}__arg_rhs(ASSIGN)"));
     EXPECT_EQ("0", pp("{#define ASSIGN PT := 1}__arg_dir(ASSIGN)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, SeparatorFromMacroBody) {
     EXPECT_EQ("a", pp("{#define SEP =>}__arg_lhs(a SEP b)"));
     EXPECT_EQ("1", pp("{#define SEP =>}__arg_dir(a SEP b)"));
-    EXPECT_TRUE(empty());
 }
 
 // A separator glued by @@ in a macro body is one token ':=' / '=>'.
@@ -142,7 +125,6 @@ TEST_F(ArgSplitTest, GluedSeparator) {
     EXPECT_EQ("0", pp("{#define D(x) __arg_dir(x :@@= 1)}D(a)"));
     EXPECT_EQ("1", pp("{#define D(x) __arg_dir(x =@@> 1)}D(a)"));
     EXPECT_EQ("a", pp("{#define L(x) __arg_lhs(x :@@= 1)}L(a)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, VaArgs) {
@@ -152,7 +134,6 @@ TEST_F(ArgSplitTest, VaArgs) {
     EXPECT_EQ("a, b", pp(v + "V(a, b := c, d)"));
     EXPECT_EQ("c, d", pp(v + "W(a, b := c, d)"));
     EXPECT_EQ("1", pp(v + "X(a, b => c)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, TwoArgumentsAreJoinedWithComma) {
@@ -161,26 +142,22 @@ TEST_F(ArgSplitTest, TwoArgumentsAreJoinedWithComma) {
     // The comma of the second argument is split from the first.
     EXPECT_EQ("a", pp("__arg_lhs(a := b, c)"));
     EXPECT_EQ("b, c", pp("__arg_rhs(a := b, c)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, CounterAdvancesOncePerCall) {
     EXPECT_EQ("0 1", pp("__arg_lhs(__COUNTER__ := 9) __COUNTER__"));
     EXPECT_EQ("0 1", pp("__arg_rhs(x := __COUNTER__) __COUNTER__"));
     EXPECT_EQ("1 0", pp("__arg_dir(a => b) __COUNTER__"));
-    EXPECT_TRUE(empty());
 }
 
 // The argument is expanded once, so a counter on both sides advances twice
 // (once per __COUNTER__ written) and the call itself adds nothing.
 TEST_F(ArgSplitTest, CounterOnBothSides) {
     EXPECT_EQ("1 2", pp("__arg_rhs(__COUNTER__ := __COUNTER__) __COUNTER__"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, CounterThroughMacroAdvancesOnce) {
     EXPECT_EQ("0 1", pp("{#define C(x) __arg_lhs(x)}C(__COUNTER__ := 5) __COUNTER__"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- where the separator is searched ----
@@ -191,7 +168,6 @@ TEST_F(ArgSplitTest, SeparatorInStringLiteralIsNotTaken) {
     EXPECT_EQ("':='", pp("__arg_lhs(':=' => x)"));
     EXPECT_EQ("1", pp("__arg_dir(':=' => x)"));
     EXPECT_EQ("0", pp("__arg_dir(\"=>\" := x)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, SeparatorInCommentIsNotTaken) {
@@ -199,14 +175,12 @@ TEST_F(ArgSplitTest, SeparatorInCommentIsNotTaken) {
     EXPECT_EQ("1", pp("__arg_dir(a (* := *) => b)"));
     EXPECT_EQ("1", pp("__arg_dir(a /* := */ => b)"));
     EXPECT_EQ("b", pp("__arg_rhs(a (* := *) => b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, SeparatorInPragmaIsNotTaken) {
     EXPECT_EQ("1", pp("__arg_dir(a {attribute x := y} => b)"));
     EXPECT_EQ("b", pp("__arg_rhs(a {attribute x := y} => b)"));
     EXPECT_EQ("a (*{attribute x := y}*)", pp("__arg_lhs(a {attribute x := y} => b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, SeparatorInParenthesesOrBracketsIsNotTaken) {
@@ -215,7 +189,6 @@ TEST_F(ArgSplitTest, SeparatorInParenthesesOrBracketsIsNotTaken) {
     EXPECT_EQ("1", pp("__arg_dir(v[i := 1] => b)"));
     EXPECT_EQ("0", pp("__arg_dir(f((a => 1)) [b => 2] := 3)"));
     EXPECT_EQ("f((a => 1)) [b => 2]", pp("__arg_lhs(f((a => 1)) [b => 2] := 3)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, FirstSeparatorWins) {
@@ -223,19 +196,16 @@ TEST_F(ArgSplitTest, FirstSeparatorWins) {
     EXPECT_EQ("1", pp("__arg_dir(a => b := c)"));
     EXPECT_EQ("b := c", pp("__arg_rhs(a := b := c)"));
     EXPECT_EQ("b => c", pp("__arg_rhs(a := b => c)"));
-    EXPECT_TRUE(empty());
 }
 
 // Only a ':' directly followed by '=' (or '=' by '>') is a separator.
 TEST_F(ArgSplitTest, SpacedCharactersAreNotASeparator) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_dir(a : = b)"));
     EXPECT_EQ("", pp("__arg_dir(a = > b)"));
     EXPECT_EQ(2u, messages().size());
 }
 
 TEST_F(ArgSplitTest, OtherOperatorsAreNotASeparator) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_dir(a <= b)"));
     EXPECT_EQ("", pp("__arg_dir(a >= b)"));
     EXPECT_EQ("", pp("__arg_dir(a = b)"));
@@ -253,7 +223,6 @@ TEST_F(ArgSplitTest, EdgeWhitespaceIsTrimmedInnerSpacingKept) {
     EXPECT_EQ("b", pp("__arg_rhs(a:=b)"));
     EXPECT_EQ("0", pp("__arg_dir(a:=b)"));
     EXPECT_EQ("1", pp("__arg_dir(a=>b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, EmptySideIsNotAnError) {
@@ -265,13 +234,11 @@ TEST_F(ArgSplitTest, EmptySideIsNotAnError) {
     EXPECT_EQ("", pp("__arg_rhs(Q =>)"));
     EXPECT_EQ("0", pp("__arg_dir(:=)"));
     EXPECT_EQ("1", pp("__arg_dir(=>)"));
-    EXPECT_TRUE(empty());
 }
 
 // ---- no separator: PP81 and no output ----
 
 TEST_F(ArgSplitTest, MissingSeparatorIsPP81) {
-    Issue::ContinueMode guard({});
     for (const auto& name : kNames) {
         EXPECT_EQ("[]", "[" + pp(name + "(a b)") + "]");
         auto msgs = messages();
@@ -282,7 +249,6 @@ TEST_F(ArgSplitTest, MissingSeparatorIsPP81) {
 }
 
 TEST_F(ArgSplitTest, EmptyArgumentIsPP81) {
-    Issue::ContinueMode guard({});
     for (const auto& name : kNames) {
         EXPECT_EQ("[]", "[" + pp(name + "()") + "]");
         EXPECT_EQ("[]", "[" + pp(name + "(   )") + "]");
@@ -294,7 +260,6 @@ TEST_F(ArgSplitTest, EmptyArgumentIsPP81) {
 }
 
 TEST_F(ArgSplitTest, SeparatorOnlyInsideLiteralCommentOrGroupIsPP81) {
-    Issue::ContinueMode guard({});
     const std::vector<std::string> inputs = {
         "'a := b'", "\"a => b\"", "a (* := *) b", "f(a := b)", "[a => b]", "f((a := b))",
     };
@@ -309,7 +274,6 @@ TEST_F(ArgSplitTest, SeparatorOnlyInsideLiteralCommentOrGroupIsPP81) {
 }
 
 TEST_F(ArgSplitTest, MissingSeparatorOutputDoesNotDisturbText) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("x  y", pp("x __arg_lhs(a) y"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -317,7 +281,6 @@ TEST_F(ArgSplitTest, MissingSeparatorOutputDoesNotDisturbText) {
 }
 
 TEST_F(ArgSplitTest, MissingSeparatorThroughMacroIsPP81) {
-    Issue::ContinueMode guard({});
     EXPECT_EQ("<InputVariable parameterName=\"\"/>", pp(kIn + "IN(PT)"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -329,10 +292,8 @@ TEST_F(ArgSplitTest, MissingSeparatorThroughMacroIsPP81) {
 // {#ignore PP81} hides the diagnostic like any other; the call still gives
 // no output.
 TEST_F(ArgSplitTest, IgnoreSuppressesPP81) {
-    Issue::ContinueMode guard({});
     Env env = setup();
     EXPECT_EQ("[]", "[" + pp("{#ignore PP81}__arg_lhs(a)", env) + "]");
-    EXPECT_TRUE(empty());
 }
 #endif
 
@@ -349,7 +310,6 @@ TEST_F(ArgSplitTest, NamesAreCaseSensitive) {
     EXPECT_EQ("__ARG_LHS(a := b)", pp("__ARG_LHS(a := b)"));
     EXPECT_EQ("__Arg_rhs(a := b)", pp("__Arg_rhs(a := b)"));
     EXPECT_EQ("__arg_DIR(a := b)", pp("__arg_DIR(a := b)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, FeatureTests) {
@@ -358,7 +318,6 @@ TEST_F(ArgSplitTest, FeatureTests) {
             << name;
         EXPECT_EQ("n", pp("{#if __has_builtin(" + name + "x)}y{#else}n{#endif}")) << name;
     }
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, UndefWarnsPP35AndRemovesIt) {
@@ -417,24 +376,20 @@ TEST_F(ArgSplitTest, GuardNotListedByDumpMacros) {
     std::ostringstream os;
     dump_macros(env, os);
     EXPECT_EQ(std::string::npos, os.str().find("__arg_"));
-    EXPECT_TRUE(empty());
 }
 
 // Guard (watchpoint): an identical redefinition stays silent.
 TEST_F(ArgSplitTest, GuardIdenticalRedefinitionIsSilent) {
     EXPECT_EQ("1", pp("{#define A 1}{#define A 1}A"));
-    EXPECT_TRUE(empty());
 }
 
 // Guard (watchpoint): a comma inside [...] stays in one argument.
 TEST_F(ArgSplitTest, GuardBracketCommaStaysOneArgument) {
     EXPECT_EQ("<a[x,y]>", pp("{#define F(x) <x>}F(a[x,y])"));
     EXPECT_EQ("a[x,y]", pp("__arg_lhs(a[x,y] := 1)"));
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(ArgSplitTest, UnclosedParenthesisIsPP34) {
-    Issue::ContinueMode guard({});
     for (const auto& name : kNames) {
         EXPECT_EQ("x ", pp("x " + name + "(a := b"));
         auto msgs = messages();
@@ -449,7 +404,6 @@ TEST_F(ArgSplitTest, GuardWithoutParenthesisPassesThrough) {
         EXPECT_EQ(name + " + 1", pp(name + " + 1")) << name;
         EXPECT_EQ("x " + name, pp("x " + name)) << name;
     }
-    EXPECT_TRUE(empty());
 }
 
 // ---- sandbox coverage ----
@@ -461,7 +415,6 @@ TEST_F(RobustnessTestArgSplit, WorksAndReportsMissingSeparator) {
     EXPECT_EQ("yz", pp("{#ifdef __arg_lhs}y{#endif}{#if __has_builtin(__arg_dir)}z{#endif}"));
     EXPECT_TRUE(empty());
 
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_rhs(a)"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());
@@ -481,7 +434,6 @@ TEST_F(RobustnessTestArgSplit, LongArgumentStaysBounded) {
     // Nested groups with no separator at the top level: a depth counter, not
     // a stack, so deep nesting is not a problem.
     std::string deep = std::string(200, '(') + ":=" + std::string(200, ')');
-    Issue::ContinueMode guard({});
     EXPECT_EQ("", pp("__arg_dir(" + deep + ")"));
     auto msgs = messages();
     ASSERT_EQ(1u, msgs.size());

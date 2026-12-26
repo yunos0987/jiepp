@@ -4,14 +4,14 @@
 class MessageDirectiveTest : public JieppTest {};
 
 TEST_F(MessageDirectiveTest, SevereMessage) {
-    // Fact: severe/error throw; warning/info do not throw
+    // Fact: severe throws; error is counted; warning/info are not
     EXPECT_THROW(pp("{#severe severe message}"), Issue::Exception);
     EXPECT_EQ("<unknown location>:1.0: error: PP90: 'severe message'", message());
 }
 
 TEST_F(MessageDirectiveTest, ErrorMessage) {
-    // Fact: severe/error throw; warning/info do not throw
-    EXPECT_THROW(pp("{#error error message}"), Issue::Exception);
+    // Fact: severe throws; error is counted; warning/info are not
+    (void)pp("{#error error message}");
     EXPECT_EQ("<unknown location>:1.0: error: PP91: 'error message'", message());
 }
 
@@ -26,40 +26,36 @@ TEST_F(MessageDirectiveTest, InfoMessage) {
 }
 
 TEST_F(MessageDirectiveTest, SevereCode) {
-    // Fact: severe/error throw; warning/info do not throw
+    // Fact: severe throws; error is counted; warning/info are not
     EXPECT_THROW(pp("{#severe severe message}"), Issue::Exception);
     EXPECT_EQ(Issue::Code::SEVERE_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, ErrorCode) {
-    // Fact: severe/error throw; warning/info do not throw
-    EXPECT_THROW(pp("{#error error message}"), Issue::Exception);
+    // Fact: severe throws; error is counted; warning/info are not
+    (void)pp("{#error error message}");
     EXPECT_EQ(Issue::Code::ERROR_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, WarningCode) {
     EXPECT_NO_THROW(pp("{#warning warning message}"));
     EXPECT_EQ(Issue::Code::WARNING_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, InfoCode) {
     EXPECT_NO_THROW(pp("{#info info message}"));
     EXPECT_EQ(Issue::Code::INFO_MESSAGE, code());
-    EXPECT_TRUE(empty());
 }
 
 TEST_F(MessageDirectiveTest, SevereCodename) {
-    // Fact: severe/error throw; warning/info do not throw
+    // Fact: severe throws; error is counted; warning/info are not
     EXPECT_THROW(pp("{#severe severe message}"), Issue::Exception);
     EXPECT_EQ("SEVERE_MESSAGE", codename());
 }
 
 TEST_F(MessageDirectiveTest, ErrorCodename) {
-    // Fact: severe/error throw; warning/info do not throw
-    EXPECT_THROW(pp("{#error error message}"), Issue::Exception);
+    // Fact: severe throws; error is counted; warning/info are not
+    (void)pp("{#error error message}");
     EXPECT_EQ("ERROR_MESSAGE", codename());
 }
 
@@ -78,7 +74,7 @@ TEST_F(MessageDirectiveTest, Regular) {
     EXPECT_NO_THROW(pp("\n{#if false}\n{#error message}\n{#endif}"));
     EXPECT_TRUE(empty());
 
-    EXPECT_THROW(pp("\n{#if true}\n{#error message}\n{#endif}"), Issue::Exception);
+    (void)pp("\n{#if true}\n{#error message}\n{#endif}");
     EXPECT_EQ(Issue::Code::ERROR_MESSAGE, code());
 }
 

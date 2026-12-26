@@ -20,6 +20,9 @@ std::vector<Token> iec3_tokens_from_string(const std::string& input, bool remove
 // newline token, as if the file had it, like gcc/clang: what follows the
 // file (the including file's next line, a line marker) starts on a line of
 // its own. An empty file (or one with only a UTF-8 BOM) gets none.
+// Called by Loader::tokens() (files) and jiepp.cpp (standard input); the
+// library's preprocess()/preprocess_text() input is lexed with
+// iec3_tokens_from_string() instead and gets no such newline.
 std::vector<Token> iec3_tokens_from_source(const std::string& input, bool remove_comments);
 
 // Re-lexes text that is not read verbatim from a source file: a decoded
@@ -89,7 +92,9 @@ bool iec3_may_join(std::string_view before_left, std::string_view left, char rig
 // `ident`, if not null: on entry, true when the caller knows that `left` is
 // identifier characters only (it is then not scanned); on return, whether
 // the pasted text is identifier characters only (false when the result is
-// nullopt).
+// nullopt). The identifier-characters case and the '#' case above are
+// decided without lexing; any other paste (the number "1.5" and "5", say)
+// lexes the whole pasted text, at every paste of a chain.
 std::optional<int> iec3_pasted_token_type(std::string_view left, std::string_view right,
                                           bool* ident = nullptr);
 
