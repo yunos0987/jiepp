@@ -141,6 +141,22 @@ Get-ChildItem iec_61131-3/samples/*.iec | Where-Object Name -notlike '_*' | ForE
 - **ケースの追加**: `bench/cases/<name>/<name>.py` に `ns`（サイズのタプル）と `file(o, n)`（または `generate(testid, dirpath)`）を書きます。同じディレクトリにあるほかのファイル（`samefile.dat` など）は入力と一緒にコピーされ、直接は実行されません（拡張子 `.gxxx`・`.gtxt`・`.txt` のファイルは入力として実行されるので、付けないでください）。`perftest.py run` は jiepp の終了コードが 0 以外だと失敗します。固定で渡すのは展開の深さなどの上限だけで、`--max-include-count` と `--error-limit` は既定値のままです。インクルードの回数を上限より少なくし、エラーを出さない入力にしてください（抑制できるコードなら `{#ignore}` を使えます）。`perftest_smoke` は 2 ケースだけの自己診断なので、ケースを足しても変更は要りません。
 - 計測値は必ず Release プリセットで取得してください。Debug ビルドでも動作しますが `WARNING` が出力され、数値は代表値になりません。
 
+## リリースの配布物 / Release Packages
+
+GitHub Release に添付する次の 3 つのファイルは、CI（`.github/workflows/release.yml`）が作ります。この 3 つのための手元でのビルドは要りません。`linux-portable-*` の静的バイナリは、このワークフローでは作りません。配布するときは、次の節「静的バイナリの配布」の手順で、手元で作って添付します。
+
+- `jiepp-<タグ>-windows-x64.zip`
+- `jiepp-<タグ>-linux-x64.tar.gz`
+- `SHA256SUMS.txt`
+
+1. `develop` から `main` への Pull Request を出し、CI（`.github/workflows/ci.yml`。Windows・Linux の Debug・Release の全テストと、サンドボックス版の Release でのサンドボックス用・堅牢性のテスト）が通ってから取り込みます。リリースのために、同じテストを手元でもう一度流す必要はありません。
+2. `main` のコミットにタグ `v<VERSION の内容>`（例: `v1.10.0`）を付けて push し、そのタグの GitHub Release を公開します。
+3. 公開をきっかけに `release.yml` が動き、タグから `windows-clang-ninja-release` と `linux-makefiles-release`（Ubuntu 22.04）をビルドして、それぞれの全テストが通った後、`jiepp-<タグ>-windows-x64.zip`・`jiepp-<タグ>-linux-x64.tar.gz`・`SHA256SUMS.txt` を Release に添付します。アーカイブの中身は、実行ファイル・`LICENSE`・`README.md` です。タグが `VERSION` と合わないとき、テストが失敗したとき、実行ファイルの `--version` が `VERSION` と違うときは、何も添付せずに失敗します。
+4. Actions の「Release binaries」の実行が成功し、Release に 3 つのファイルが付いたことを確かめます。失敗しても Release は公開されたままで、ファイルの無い Release が利用者に見えます。
+5. 添付をやり直すときは、Actions の「Release binaries」を `workflow_dispatch` でタグを指定して実行します（同じ名前のファイルを置き換えます）。
+
+`release.yml` を変える Pull Request では、同じビルドとパッケージ作成がその Pull Request のコミットで動き、できたアーカイブは実行の artifact に残ります（Release には何も添付しません）。
+
 ## 静的バイナリの配布
 
 `linux-portable-*` プリセットでビルドした静的バイナリを第三者へ配布する場合の手順です。自分のサーバーで使うだけなら不要です（背景は [README の「静的リンクについて」](README.md#静的リンクについて--static-linking-notice)）。glibc は LGPL v2.1 で、§6(d) の方式（対応するソースを同じ場所で提供する）を採ります。
